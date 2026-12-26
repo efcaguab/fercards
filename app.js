@@ -1,0 +1,374 @@
+// The screens: Review, Words, History and Data, and the window to add or edit a word.
+import * as store from './store.js';
+import * as sync from './sync.js';
+import { readFile } from './import.js';
+import { DIRECTIONS, answer, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
+
+let tab = 'review';
+let round = null;    // { cards: [{ id, dir }], total, shown, knew, forgot }, also kept while on another tab
+let undos = [];      // one entry per answer: how things were before it
+let editing = null;  // id of the word in the form, or null when adding
+
+function render() {
+  for (const name of ['review', 'words', 'history', 'data']) $(name).hidden = name !== tab;
+  for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === tab);
+  const due = available(store.words, today()).due.length;
+  $('due-badge').hidden = !due;
+  $('due-badge').textContent = due > 99 ? '99+' : due;
+  ({ review: renderReview, words: renderWords, history: renderHistory, data: renderData })[tab]();
+}
+
+function go(to) { tab = to; render(); $(to).scrollTop = 0; }
+
+// ---------- Dates in words ----------
+
+function span(days) {
+  if (days < 14) return count(days, 'day');
+  if (days < 60) return count(Math.round(days / 7), 'week');
+  if (days < 700) return count(Math.round(days / 30.4), 'month');
+  return count(Math.round(days / 365), 'year');
+}
+const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
+const until = day => { const n = day - today(); return n <= 0 ? 'due now' : n === 1 ? 'due tomorrow' : `due in ${span(n)}`; };
+const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New card';
+
+// ---------- Review ----------
+
+function startRound() {
+  const cards = makeRound(store.words, today());
+  round = cards.length ? { cards, total: cards.length, shown: false, knew: 0, forgot: 0 } : null;
+  undos = [];
+}
+
+// Colour by gender, only when the word has a single article.
+function gender(cs) {
+  const articles = new Set(cs.toLowerCase().split(/,\s*/).map(part => part.match(/^(ten|ta|to) /)?.[1]).filter(Boolean));
+  return articles.size === 1 ? [...articles][0] : '';
+}
+
+function side(el, w, lang) {
+  el.className = lang === 'cs' ? `cs ${gender(w.cs)}` : '';
+  el.lang = lang;
+  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '');
+}
+
+function renderReview() {
+  if (round) round.cards = round.cards.filter(c => store.get(c.id));  // a word can be deleted meanwhile
+  if (!round && !undos.length) startRound();
+  const playing = Boolean(round?.cards.length);
+  $('round').hidden = !playing;
+  $('between').hidden = playing || !store.words.size;
+  $('empty').hidden = store.words.size > 0;
+  $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
+  if (!playing) return renderBetween();
+
+  const { id, dir } = round.cards[0], w = store.get(id);
+  $('position').textContent = `${Math.min(round.total, round.total - round.cards.length + 1)} of ${round.total}`;
+  $('progress').max = round.total;
+  $('progress').value = Math.max(0, round.total - round.cards.length);
+  $('direction').textContent = DIRECTION[dir];
+  $('last').textContent = lastText(w[dir]);
+  side($('question'), w, dir === 'f' ? 'cs' : 'en');
+  if (round.shown) side($('reply'), w, dir === 'f' ? 'en' : 'cs');
+  else {
+    $('reply').className = 'covered';
+    $('reply').lang = 'en';
+    $('reply').textContent = dir === 'f' ? 'What does it mean?' : 'How do you say it in Czech?';
+  }
+  $('undo').disabled = !undos.length;
+  $('show').hidden = round.shown;
+  $('forgot').hidden = $('knew').hidden = !round.shown;
+}
+
+// Shown after a round, and when nothing is left to review.
+function renderBetween() {
+  const { due, fresh } = available(store.words, today()), left = due.length + fresh.length;
+  $('between-title').textContent = round ? 'Round done' : 'Nothing due';
+  const parts = [];
+  if (round) parts.push(`You knew ${round.knew} and forgot ${round.forgot}.`);
+  if (due.length) parts.push(`${count(due.length, 'card is', 'cards are')} still due.`);
+  if (fresh.length) parts.push(`${count(fresh.length, 'new card is', 'new cards are')} waiting.`);
+  if (!left) {
+    const next = Math.min(...[...store.words.values()].flatMap(w => DIRECTIONS.map(d => w[d]?.d ?? Infinity)));
+    parts.push(`The next cards are ${until(next)}.`);
+  }
+  $('between-text').textContent = parts.join(' ');
+  $('next-round').hidden = !left;
+  $('undo-last').hidden = !undos.length;
+}
+
+function show() {
+  if (!round?.cards.length || round.shown) return;
+  round.shown = true;
+  renderReview();
+}
+
+let moving = false;  // true while the answered card slides away
+async function grade(remembered) {
+  if (!round?.shown || moving) return;
+  moving = true;
+  const card = round.cards[0], before = store.get(card.id)[card.dir];
+  undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
+  $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
+  await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
+
+  round.cards.shift();
+  if (!remembered) round.cards.splice(5, 0, card);  // comes back after a few others
+  round.shown = false;
+  round[remembered ? 'knew' : 'forgot']++;
+  $('card').className = '';
+  moving = false;
+  const state = answer(before, remembered, { day: today(), fromMochi: store.get(card.id).from === 'mochi' });
+  save(store.setState(card.id, card.dir, state));
+}
+
+function undo() {
+  const last = moving ? null : undos.pop();
+  if (!last) return;
+  round = { ...last.round, shown: true };
+  if (!store.get(last.card.id)) return render();
+  // A new time makes the undone state win over the wrong answer if that was already synced.
+  save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { s: 0, d: 0, again: false, log: [] }), at: Date.now() }));
+}
+
+// ---------- Words ----------
+
+// Lower case without accents, so "cist" finds "číst".
+const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const byName = (a, b) => a.cs.replace(/^(ten|ta|to) /, '').localeCompare(b.cs.replace(/^(ten|ta|to) /, ''), 'cs');
+const lastDay = w => Math.max(...DIRECTIONS.map(d => lastSeen(w[d]) ?? -1));
+const nextDay = w => Math.min(...DIRECTIONS.map(d => seen(w[d]) ? w[d].d : Infinity));
+const ORDERS = {
+  az: byName,
+  recent: (a, b) => lastDay(b) - lastDay(a) || byName(a, b),
+  due: (a, b) => (nextDay(a) === nextDay(b) ? 0 : nextDay(a) - nextDay(b)) || byName(a, b),
+  newest: (a, b) => b.added - a.added || byName(a, b),
+};
+
+function renderWords() {
+  const q = plain($('search').value.trim());
+  const found = [...store.words.values()]
+    .filter(w => !q || plain(`${w.cs}\n${w.en}\n${w.note ?? ''}`).includes(q))
+    .sort(ORDERS[$('sort').value]);
+  $('words-count').textContent = q && !found.length ? 'No word matches.' : `${count(found.length, 'word')}. Tap one to edit it.`;
+  $('rows').innerHTML = found.map(w => {
+    const when = lastDay(w) < 0 ? 'Not reviewed yet' : `Last reviewed ${ago(lastDay(w))}, ${until(nextDay(w))}`;
+    return `<li><button type="button" data-id="${esc(w.id)}"><strong lang="cs">${esc(w.cs)}</strong><em>Edit</em>
+      <span>${esc(w.en.replace(/\n/g, '; '))}${w.note ? `, ${esc(w.note)}` : ''}</span><span class="when">${when}</span></button></li>`;
+  }).join('');
+}
+
+// ---------- Add and edit ----------
+
+function openEditor(id) {
+  editing = id;
+  const w = store.get(id);
+  $('editor-title').textContent = w ? 'Edit word' : 'Add word';
+  for (const k of ['cs', 'en', 'note']) $(k).value = w?.[k] ?? '';
+  $('delete').hidden = !w;
+  $('form-hint').textContent = '';
+  $('card-history').innerHTML = !w ? '' : DIRECTIONS.map(dir => {
+    const s = w[dir];
+    const past = seen(s) ? `${lastText(s)}, ${until(s.d)}. ${count(s.log.length, 'review')}, remembered ${s.log.filter(([, ok]) => ok).length}.` : 'Not reviewed yet.';
+    return `<p><strong>${DIRECTION[dir]}</strong><br>${past}</p>`;
+  }).join('');
+  $('editor').showModal();
+  if (!w) $('cs').focus(); else document.activeElement.blur();
+}
+
+function saveWord(event) {
+  event.preventDefault();
+  const text = { cs: $('cs').value.trim(), en: $('en').value.trim(), note: $('note').value.trim() };
+  if (!text.cs || !text.en) return void ($('form-hint').textContent = 'Fill in both Czech and English.');
+  if (editing) {
+    $('editor').close();
+    return save(store.edit(editing, text));
+  }
+  save(store.add(text));
+  $('form').reset();  // stay open for the next word
+  $('form-hint').textContent = `Added “${text.cs}”.`;
+  $('cs').focus();
+}
+
+function deleteWord() {
+  const word = store.get(editing);
+  $('editor').close();
+  save(store.remove(word.id));
+  toast(`Deleted “${word.cs}”`, () => save(store.restore(word)));
+}
+
+// Say so while adding a word that is already there.
+function checkDouble() {
+  const typed = plain($('cs').value.trim());
+  const same = typed && [...store.words.values()].find(w => w.id !== editing && plain(w.cs) === typed);
+  $('form-hint').textContent = same ? `Already in your list: ${same.cs}, ${same.en}` : '';
+}
+
+// ---------- History ----------
+
+const WEEKS = 26;
+
+function renderHistory() {
+  const day = today(), perDay = new Map();
+  let recent = 0, recentKnown = 0;
+  const levels = { known: 0, learning: 0, new: 0 };
+  for (const w of store.words.values()) {
+    levels[level(w)]++;
+    for (const dir of DIRECTIONS) for (const [d, ok] of w[dir]?.log ?? []) {
+      perDay.set(d, (perDay.get(d) ?? 0) + 1);
+      if (d > day - 30) { recent++; recentKnown += ok; }
+    }
+  }
+  $('numbers').innerHTML = [
+    [perDay.get(day) ?? 0, 'reviews today'],
+    [recent, 'reviews in 30 days'],
+    [recent ? `${Math.round(100 * recentKnown / recent)}%` : '–', 'remembered in 30 days'],
+  ].map(([n, label]) => `<div><dt>${label}</dt><dd>${n}</dd></div>`).join('');
+
+  // One column per week from Monday to Sunday, this week last. Day 4 was a Monday.
+  const start = day - (day + 3) % 7 - 7 * (WEEKS - 1);
+  let active = 0, total = 0, cells = '';
+  for (let d = start; d < start + 7 * WEEKS; d++) {
+    const n = perDay.get(d) ?? 0;
+    active += n > 0; total += n;
+    const date = new Date(d * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    cells += `<i ${d > day ? 'class="future"' : ''} data-n="${n && (n < 15 ? 1 : n < 40 ? 2 : 3)}" title="${date}: ${count(n, 'review')}"></i>`;
+  }
+  $('calendar').innerHTML = cells;
+  $('calendar-text').textContent = `Last ${WEEKS} weeks, this week on the right: ${count(total, 'review')} on ${count(active, 'day')}.`;
+  $('calendar').setAttribute('aria-label', $('calendar-text').textContent);
+  $('levels').innerHTML = Object.entries(levels).filter(([, n]) => n).map(([k, n]) => `<i class="${k}" style="flex:${n}"></i>`).join('');
+  $('levels-text').textContent = `${levels.known} well known, ${levels.learning} learning, ${levels.new} not reviewed yet`;
+}
+
+// ---------- Data ----------
+
+async function exportFile() {
+  const date = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `fercards-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
+  const file = new File([JSON.stringify(store.makeBackup())], name, { type: 'application/json' });
+  // On a phone, open the share sheet: AirDrop, Save to Files, mail.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    return navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('The file could not be shared.'); });
+  }
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+async function importFile() {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  toast('Reading the file…');
+  try {
+    const { words, skipped } = await readFile(file);
+    // A word that is already here under another id keeps the one it has.
+    const key = w => `${w.cs}\n${w.en}`.toLowerCase();
+    const known = new Map([...store.words.values()].map(w => [key(w), w.id]));
+    for (const w of words) if (!w.deleted && !store.get(w.id) && known.has(key(w))) w.id = known.get(key(w));
+    const { added, updated } = await store.mergeIn(words, 'user');
+    navigator.storage?.persist?.();
+    toast(`${count(added, 'word')} added, ${updated} updated${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`);
+  } catch (e) {
+    toast(e.message || 'This file could not be read.');
+  }
+}
+
+function renderData() {
+  const { on, repo, busy, last, problem } = sync.status;
+  $('sync-status').hidden = !on && !busy && !problem;
+  $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
+  $('sync-now').hidden = $('sync-off').hidden = !on;
+  $('sync-now').disabled = busy;
+  $('sync-form').hidden = on;
+}
+
+async function connectSync(event) {
+  event.preventDefault();
+  if (await sync.connect($('sync-repo').value, $('sync-token').value)) $('sync-token').value = '';
+  renderData();
+}
+
+// ---------- Messages ----------
+
+let toastTimer;
+function toast(text, undoIt) {
+  $('toast').firstElementChild.textContent = text;
+  $('toast').lastElementChild.hidden = !undoIt;
+  $('toast').lastElementChild.onclick = () => { $('toast').hidden = true; undoIt(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+
+const save = promise => promise.catch(() => toast('This change could not be stored on the device. Is it full?'));
+
+// ---------- Buttons and keys ----------
+
+const click = (id, fn) => $(id).addEventListener('click', fn);
+document.addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.dataset.tab) go(button.dataset.tab);
+  else if ('add' in button.dataset) openEditor(null);
+  else if ('import' in button.dataset) $('file').click();
+  else if (button.dataset.id) openEditor(button.dataset.id);
+});
+click('card', show);
+click('show', show);
+click('forgot', () => grade(false));
+click('knew', () => grade(true));
+click('undo', undo);
+click('undo-last', undo);
+click('next-round', () => { startRound(); render(); });
+click('edit-card', () => openEditor(round.cards[0].id));
+click('cancel', () => $('editor').close());
+click('delete', deleteWord);
+click('export', exportFile);
+click('sync-now', () => sync.sync());
+click('sync-off', () => sync.disconnect());
+$('form').addEventListener('submit', saveWord);
+$('sync-form').addEventListener('submit', connectSync);
+$('cs').addEventListener('input', checkDouble);
+$('search').addEventListener('input', renderWords);
+$('sort').addEventListener('change', renderWords);
+$('file').addEventListener('change', importFile);
+
+// While reviewing: Space only ever shows the answer (or starts the next round),
+// ← means forgot, → means knew it, Z undoes.
+addEventListener('keydown', e => {
+  if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
+    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo }[e.key];
+  if (!act || $('round').hidden && !$('empty').hidden) return;
+  e.preventDefault();
+  if (!e.repeat) act();
+});
+
+// ---------- Start ----------
+
+store.onChange(source => {
+  render();
+  if (source === 'user') sync.soon();
+});
+sync.watch(() => { if (tab === 'data') renderData(); });
+
+// Coming back to the app: another window may have changed the words, and a new
+// day may have begun. An untouched round starts over with the cards due now.
+let openedOn = today();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return;
+  await store.load();
+  if (openedOn !== today() && !(round && undos.length)) { openedOn = today(); round = null; undos = []; render(); }
+  sync.sync();
+});
+
+await store.load();
+sync.sync();
+navigator.serviceWorker?.register('sw.js');

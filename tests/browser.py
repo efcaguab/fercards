@@ -1,0 +1,162 @@
+"""Uses the app in a real browser, the way a person would. Needs playwright. Usage: python3 tests/browser.py [folder for screenshots]"""
+import base64, glob, http.server, functools, json, os, sys, threading
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{server.server_port}/'
+
+NOUNS = ['ten hrad castle', 'ta žába frog', 'to jezero lake', 'ten strom tree', 'ta kniha book', 'to okno window']
+def words(n):
+    out = []
+    for i in range(n):
+        a, cs, en = NOUNS[i % 6].split(' ')
+        out.append(dict(id=f'w{i:03}', cs=f'{a} {cs}{i or ""}', en=f'{en}{i or ""}', note='', **{'from': 'mochi'}, added=0, changed=0, f=None, r=None))
+    return dict(app='fercards', version=1, words=out)
+def as_file(name, data): return dict(name=name, mimeType='application/json', buffer=json.dumps(data).encode())
+
+class Remote:
+    """Stands in for api.github.com."""
+    def __init__(self): self.text, self.sha, self.puts, self.private = None, 0, 0, True
+    def handle(self, route):
+        r = route.request; path = r.url.split('/repos/')[1]
+        def reply(code, body): route.fulfill(status=code, content_type='application/json', headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'}, body=json.dumps(body))
+        if r.method == 'OPTIONS': return reply(200, {})
+        if r.headers.get('authorization') != 'Bearer good': return reply(401, {})
+        if not path.startswith('me/words'): return reply(404, {})
+        if path == 'me/words/': return reply(200, dict(private=self.private))
+        if r.method == 'PUT':
+            body = json.loads(r.post_data)
+            if self.text is not None and body.get('sha') != str(self.sha): return reply(409, {})
+            self.text = body['content']; self.sha += 1; self.puts += 1; return reply(200, {})
+        return reply(404, {}) if self.text is None else reply(200, dict(sha=str(self.sha), content=self.text))
+
+with sync_playwright() as p:
+    exe = os.environ.get('CHROME') or next(iter(glob.glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')), None)
+    browser = p.chromium.launch(executable_path=exe)
+    errors = []
+    def device(phone=True, **kw):
+        c = browser.new_context(**(dict(viewport=dict(width=390, height=760), has_touch=True, is_mobile=True) if phone else dict(viewport=dict(width=1200, height=800))), reduced_motion='reduce', accept_downloads=True, **kw)
+        page = c.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if 'Content Security' in m.text else None)
+        return c, page
+    def shot(page, name):
+        if SHOTS: page.screenshot(path=f'{SHOTS}/{name}.png')
+    def wait(page, expression):  # the page's security policy blocks playwright's own version
+        for _ in range(100):
+            if page.evaluate(expression): return
+            page.wait_for_timeout(50)
+        raise AssertionError('never happened: ' + expression)
+    stored = lambda pg: {w['id']: w for w in pg.evaluate("import('./store.js').then(s => s.everything())")}
+    done = lambda pg: {i + d: w[d] for i, w in stored(pg).items() for d in 'fr' if w.get(d) and w[d]['log']}
+
+    # ---- Phone ----
+    ctx, pg = device(); pg.goto(URL)
+    pg.wait_for_selector('#empty:visible'); shot(pg, '01-empty')
+    pg.set_input_files('#file', as_file('w.json', words(60))); pg.wait_for_selector('#card:visible')
+    assert '60 words added' in pg.inner_text('#toast')
+    text = lambda s: pg.inner_text(s)
+    # both directions show up in the first round
+    kinds = set()
+    shot(pg, '02-question')
+    def current(): return (text('#direction'), text('#question'))
+    first = current(); pg.tap('#card'); shot(pg, '03-answer')
+    pg.tap('#forgot'); assert len(done(pg)) == 1 and current() != first
+    # undo a wrong answer
+    pg.tap('#undo'); assert current() == first and pg.is_visible('#knew') and not done(pg)
+    pg.tap('#forgot'); seen = []
+    for i in range(5): seen.append(current()); pg.tap('#show'); pg.tap('#knew')
+    assert first not in seen and current() == first, 'a forgotten card returns after five others'
+    assert 'Forgot today' in text('#last')
+    # several undos in a row
+    pg.tap('#undo'); pg.tap('#undo'); assert current() == seen[3]; pg.tap('#knew'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
+    # leave in the middle, look around, come back to the same card
+    pg.tap('[data-tab=words]'); assert pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
+    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '6' in text('#numbers')
+    pg.tap('[data-tab=data]'); shot(pg, '06-data')
+    pg.tap('[data-tab=review]'); assert current() == first
+    # edit from inside the review
+    pg.tap('#edit-card'); shot(pg, '07-edit'); assert 'Forgot today' in text('#card-history')
+    pg.fill('#en', 'changed'); pg.fill('#note', 'noted'); pg.tap('#form [type=submit]')
+    pg.tap('#show'); assert 'changed' in text('#card') and 'noted' in text('#card')
+    pg.tap('#knew')
+    # add from any screen; the new word comes first in the next round
+    pg.tap('nav [data-add]'); pg.fill('#cs', 'TEN HRAD'); assert 'Already' in text('#form-hint')
+    pg.fill('#cs', '<b>nový'); pg.fill('#en', 'new'); pg.tap('#form [type=submit]'); assert 'Added' in text('#form-hint') and pg.input_value('#cs') == ''
+    pg.tap('#cancel')
+    for i in range(30):
+        if not pg.is_visible('#show'): break
+        kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#knew')
+    assert len(kinds) == 2 and 'Round done' in text('#between'); shot(pg, '08-between')
+    pg.tap('#undo-last'); assert pg.is_visible('#knew'); pg.tap('#knew')
+    pg.tap('#next-round'); assert text('#question') in ('<b>nový', 'new')
+    # words: search without accents, delete and bring back
+    pg.tap('[data-tab=words]'); pg.fill('#search', 'zaba1'); assert 'žába1' in text('#rows')
+    pg.fill('#search', 'novy'); pg.tap('#rows button'); pg.tap('#delete'); assert 'No word matches' in text('#words-count')
+    pg.tap('#toast button'); assert '<b>nový' in text('#rows')
+    pg.fill('#search', ''); pg.select_option('#sort', 'recent'); assert 'Last reviewed today' in pg.inner_text('#rows li >> nth=0')
+    assert pg.evaluate('document.documentElement.scrollWidth') <= 390
+    # everything works without a connection, also after closing the app
+    pg.evaluate('navigator.serviceWorker.ready.then(() => 1)'); pg.reload(); wait(pg, 'Boolean(navigator.serviceWorker.controller)')
+    pg.wait_for_selector('#card:visible'); before = len(done(pg)); ctx.set_offline(True)
+    pg.reload(); pg.wait_for_selector('#card:visible')
+    assert pg.evaluate("document.fonts.load('17px Jost').then(f => f.length)") == 1
+    pg.tap('#show'); pg.tap('#knew'); pg.tap('nav [data-add]'); pg.fill('#cs', 'offline'); pg.fill('#en', 'offline'); pg.tap('#form [type=submit]'); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_selector('#card:visible')
+    assert (len(done(pg)), any(w.get('cs') == 'offline' for w in stored(pg).values())) == (before + 1, True), (before, len(done(pg)), current()); ctx.set_offline(False)
+    backup = pg.evaluate("import('./store.js').then(s => s.makeBackup())")
+
+    # ---- Computer ----
+    ctx2, pc = device(phone=False); pc.goto(URL); pc.wait_for_selector('#empty:visible')
+    pc.set_input_files('#file', as_file('b.json', backup)); pc.wait_for_selector('#card:visible'); assert done(pc) == done(pg)
+    pc.set_input_files('#file', as_file('b.json', backup)); wait(pc, "document.querySelector('#toast').innerText.startsWith('0 words added, 0 updated')")
+    shot(pc, '10-computer-question')
+    n = len(done(pc)); q = pc.inner_text('#question')
+    pc.click('[data-tab=words]'); pc.click('[data-tab=review]')   # the tab button keeps the focus
+    pc.keyboard.press('ArrowRight'); assert len(done(pc)) == n, 'arrows do nothing before the answer shows'
+    pc.keyboard.press(' '); assert pc.is_visible('#knew'); shot(pc, '11-computer-answer')
+    pc.keyboard.press(' '); assert pc.is_visible('#knew') and pc.inner_text('#question') == q, 'space never grades'
+    pc.keyboard.press('ArrowRight'); assert len(done(pc)) == n + 1
+    pc.keyboard.press('z'); assert pc.inner_text('#question') == q and len(done(pc)) == n
+    pc.keyboard.press('ArrowLeft'); wait(pc, f"document.querySelector('#question').innerText !== {json.dumps(q)}")
+    pc.click('[data-tab=data]')
+    with pc.expect_download() as dl: pc.click('#export')
+    assert json.load(open(dl.value.path()))['app'] == 'fercards'
+    for bad in ({'x': 1}, {'app': 'fercards', 'words': [{'id': 'a'}]}):
+        pc.set_input_files('#file', as_file('x.json', bad)); wait(pc, "/not a Fercards|damaged/.test(document.querySelector('#toast').innerText)")
+
+    # ---- Mochi export with history ----
+    ctx3, mo = device(); mo.goto(URL); mo.set_input_files('#file', ROOT + '/tests/sample.mochi'); mo.wait_for_selector('#card:visible')
+    w = stored(mo); assert set(w) == {'aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3'}, w
+    a = w['aaaaaaa1']; assert (a['cs'], a['en']) == ('ten netopýr', 'bat') and [x[1] for x in a['f']['log']] == [0, 1, 1] and a['f']['s'] == 6 and a['f']['d'] - a['f']['log'][-1][0] == 48 and a['r']['log'][-1][1] == 0, a
+    assert (w['aaaaaaa2']['cs'], w['aaaaaaa2']['en'], w['aaaaaaa2']['note'], w['aaaaaaa2']['f']) == ('plavat, já plavu', 'to swim', 'imperfective', None)
+    assert w['aaaaaaa3']['note'] == 'colloquial'; assert '2 cards skipped' in mo.inner_text('#toast')
+
+    # ---- Sync between two devices ----
+    remote = Remote()
+    for c in (ctx, ctx2): c.route('https://api.github.com/**', remote.handle)
+    def connect(page, repo, token):
+        page.click('[data-tab=data]'); page.fill('#sync-repo', repo); page.fill('#sync-token', token); page.click('#sync-form button')
+        wait(page, "!document.querySelector('#sync-status').hidden && document.querySelector('#sync-status').innerText !== 'Syncing…'"); return page.inner_text('#sync-status')
+    assert 'token' in connect(pg, 'me/words', 'bad') and 'not found' in connect(pg, 'me/other', 'good')
+    remote.private = False; assert 'public' in connect(pg, 'me/words', 'good') and remote.text is None; remote.private = True
+    assert 'Connected' in connect(pg, 'https://github.com/me/words', 'good'); assert 'Connected' in connect(pc, 'me/words', 'good')
+    now = lambda page: page.evaluate("import('./sync.js').then(s => s.sync())")
+    now(pg); assert stored(pg) == stored(pc)
+    # different changes on both, one deletion, one undo
+    pg.evaluate("import('./store.js').then(async s => { await s.remove('w010'); await s.edit('w011', { cs: 'z telefonu', en: 'x', note: '' }); })")
+    pc.evaluate("import('./store.js').then(s => s.setState('w011', 'r', { s: 2, d: 30000, again: false, at: Date.now(), log: [[20000, 1]] }))")
+    now(pg); now(pc); now(pg); a, b = stored(pg), stored(pc)
+    assert a == b and a['w010'].get('deleted') and a['w011']['cs'] == 'z telefonu' and a['w011']['r']['s'] == 2
+    puts = remote.puts; now(pg); now(pc); assert remote.puts == puts, 'nothing new, nothing written'
+    shot(pc, '12-computer-data')
+    ctx2.unroute('https://api.github.com/**'); ctx2.route('https://api.github.com/**', lambda r: r.abort()); now(pc); assert 'No connection' in pc.inner_text('#sync-status')
+
+    # ---- Small phone, dark ----
+    ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); sm.wait_for_selector('#card:visible'); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
+    assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top")
+    assert not errors, errors
+    print('ok')

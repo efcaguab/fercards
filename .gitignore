@@ -1,0 +1,7 @@
+__pycache__/
+*.mochi
+!tests/sample.mochi
+*.zip
+*.mov
+*words*.json
+fercards-*.json
