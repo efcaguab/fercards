@@ -5,6 +5,7 @@
 //   f, r     what is known about each direction, see schedule.js
 // A deleted word stays as { id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
+import { rescheduled } from './schedule.js';
 
 const db = await new Promise((resolve, reject) => {
   const open = indexedDB.open('fercards', 1);
@@ -32,7 +33,7 @@ export async function load() {
     read.onsuccess = () => resolve(read.result);
     read.onerror = () => reject(read.error);
   });
-  all = new Map(list.map(w => [w.id, w]));
+  all = new Map(list.map(w => [w.id, rescheduled(w)]));
   refresh('load');
 }
 
@@ -60,7 +61,8 @@ export const restore = word => put([{ ...word, changed: Date.now() }], 'user');
 
 // Two copies of the same word: the newest text wins, and separately for each
 // direction the newest answer wins. Answers from before the winner's first one
-// (such as Mochi history imported later) are kept in its log.
+// (such as Mochi history imported later) are kept in its log, and count for when
+// the card is due.
 export function mergeWord(a, b) {
   const text = b.changed > a.changed ? b : a, other = text === a ? b : a;
   if (text.deleted) return text;
@@ -70,14 +72,14 @@ export function mergeWord(a, b) {
     const earlier = newer?.log.length && older ? older.log.filter(([day]) => day < newer.log[0][0]) : [];
     merged[dir] = earlier.length ? { ...newer, log: [...earlier, ...newer.log] } : newer;
   }
-  return merged;
+  return rescheduled(merged);
 }
 
 // Brings in words from a file or a sync. Returns how many were added and updated.
 export async function mergeIn(incoming, source) {
   const list = [];
   let added = 0, updated = 0;
-  for (const w of incoming) {
+  for (const w of incoming.map(rescheduled)) {
     const mine = all.get(w.id);
     const merged = mine ? mergeWord(mine, w) : w;
     if (mine && JSON.stringify(merged) === JSON.stringify(mine)) continue;
@@ -91,7 +93,8 @@ export async function mergeIn(incoming, source) {
 // Checks that a file really holds words before it is brought in.
 export function readBackup(data) {
   if (data?.app !== 'fercards' || !Array.isArray(data.words)) throw new Error('This is not a Fercards file.');
-  const okState = s => s == null || (Array.isArray(s.log) && Number.isFinite(s.at) && Number.isFinite(s.s) && Number.isFinite(s.d));
+  const okAnswer = a => Array.isArray(a) && Number.isInteger(a[0]) && [0, 1, 2].includes(a[1]);
+  const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));
   for (const w of data.words) {
     if (typeof w?.id !== 'string' || !Number.isFinite(w.changed) ||
         !(w.deleted || (typeof w.cs === 'string' && typeof w.en === 'string' && okState(w.f) && okState(w.r)))) {

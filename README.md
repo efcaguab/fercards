@@ -9,6 +9,7 @@ Plain JavaScript, no framework, no build step.
 | File | What it does |
 | --- | --- |
 | `schedule.js` | The repetition rules: when a card comes back, and which cards are next. Start reading here. |
+| `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
@@ -17,7 +18,22 @@ Plain JavaScript, no framework, no build step.
 
 ## The rules
 
-A card you know comes back after 1, 3, 7, 14, 30, 60, 120, then 240 days, with waits of a week or more shifted by up to 15%. A forgotten card returns in the same round and again the next day, then goes on from halfway down. Each word is asked in both directions, and each direction has its own schedule.
+When a card comes back is decided by [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm). For every card it estimates two things from your answers:
+
+- **Difficulty**, from 1 to 10. Forgetting raises it, and difficult cards get waits that grow more slowly.
+- **Stability**, the number of days until the chance that you still know the card has dropped to 90%. Knowing a card raises it, more so when you were close to forgetting. Forgetting lowers it.
+
+The card comes back when that chance reaches the target, 90%. A card you always know waits about 3, 14, 57 and 196 days, then a year, which is the longest wait. A card you forget the first time and then know waits about 1, 3, 8, 22 and 54 days.
+
+What the app decides itself, all in `schedule.js`:
+
+- “Forgot” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
+- A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
+- A forgotten card returns in the same round until you recall it. Only the first answer of a day counts for the estimates.
+- Waits of a week or more shift by up to 15%, so words learned together spread out.
+- Each word is asked in both directions, and each direction has its own schedule.
+
+The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
 ## Put it online
 
@@ -32,5 +48,7 @@ Run it on a computer with `python3 -m http.server`, then open http://localhost:8
 ## Keep private things out
 
 Never commit word lists or tokens. A sync token should reach only the private words repository. It is stored in the browser, where other pages on the same `github.io` address could read it, so only host pages there that you trust.
+
+The repetition formulas are [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) 5.4.2 (FSRS-6), under the MIT License. `vendor/ts-fsrs/ts-fsrs.js` is `dist/index.mjs` from its npm package.
 
 The font is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License.

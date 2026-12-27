@@ -123,8 +123,7 @@ async function grade(remembered) {
   round[remembered ? 'knew' : 'forgot']++;
   $('card').className = '';
   moving = false;
-  const state = answer(before, remembered, { day: today(), fromMochi: store.get(card.id).from === 'mochi' });
-  save(store.setState(card.id, card.dir, state));
+  save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
 }
 
 function undo() {
@@ -133,7 +132,7 @@ function undo() {
   round = { ...last.round, shown: true };
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
-  save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { s: 0, d: 0, again: false, log: [] }), at: Date.now() }));
+  save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() }));
 }
 
 // ---------- Words ----------
@@ -221,7 +220,7 @@ function renderHistory() {
     levels[level(w)]++;
     for (const dir of DIRECTIONS) for (const [d, ok] of w[dir]?.log ?? []) {
       perDay.set(d, (perDay.get(d) ?? 0) + 1);
-      if (d > day - 30) { recent++; recentKnown += ok; }
+      if (d > day - 30) { recent++; recentKnown += ok > 0; }
     }
   }
   $('numbers').innerHTML = [

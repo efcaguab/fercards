@@ -1,6 +1,6 @@
 // Reads words from a file: a Fercards export (.json), a Mochi export (.mochi),
 // or a Mochi markdown export (.zip).
-import { today, stepFor } from './schedule.js';
+import { today } from './schedule.js';
 import { readBackup } from './store.js';
 
 // Returns { words, skipped } or throws an Error with a message to show.
@@ -134,15 +134,8 @@ const dayOf = ms => Math.min(Math.round(ms / 864e5), today());
 export function fromMochiReviews(reviews) {
   const list = (reviews || []).filter(r => Number.isFinite(r.date)).sort((a, b) => a.date - b.date);
   if (!list.length) return null;
-  const last = list.at(-1), day = dayOf(last.date);
-  const interval = Number(last.interval) || 1;
-  return {
-    s: stepFor(interval),
-    d: Number.isFinite(last.due) ? Math.round(last.due / 864e5) : day + interval,
-    again: false,
-    at: last.date,
-    log: list.map(r => [dayOf(r.date), r['remembered?'] ? 1 : 0]),
-  };
+  // Only the answers are taken over. When the card is due follows from them, see schedule.js.
+  return { at: list.at(-1).date, log: list.map(r => [dayOf(r.date), r['remembered?'] ? 1 : 0]) };
 }
 
 function fromMochi(data) {

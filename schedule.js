@@ -1,22 +1,32 @@
 // Spaced repetition rules. No screen or saving code here.
 //
+// When a card comes back is decided by FSRS. From the answers so far it estimates
+// how hard a card is and how fast it fades from memory, and picks the day when the
+// chance of still knowing it has dropped to TARGET. The formulas are in the
+// ts-fsrs library, used unchanged; schedule() below is the only place that calls it.
+//
 // Every word is learned in two directions, each with its own state:
 //   f = Czech → English,  r = English → Czech
 //
 // A state is null until the first answer, then:
-//   s      step on the ladder below
-//   d      day it is due
-//   again  true when forgotten and not yet recalled
+//   log    every answer as [day, 0 forgotten | 1 remembered | 2 remembered, and
+//          known from before], oldest first
 //   at     when it last changed, in milliseconds (decides which copy wins in a sync)
-//   log    every answer as [day, 1 remembered | 0 forgotten], oldest first
+//   d      day it is due                                  } always worked out from
+//   again  true when forgotten and not yet recalled       } the log by schedule()
 //
 // Days are whole numbers: days since 1 January 1970.
+import { Rating, createEmptyCard, fsrs } from './vendor/ts-fsrs/ts-fsrs.js';
 
-export const LADDER = [1, 3, 7, 14, 30, 60, 120, 240]; // days until the next review, by step
-export const DIRECTIONS = ['f', 'r'];
-const KNOWN_START = 3;  // a word brought from Mochi without history, recalled first time, starts here (7 days)
-const WELL_KNOWN = 5;   // from this step (30 days) on, a direction counts as well known
+const TARGET = 0.9;      // chance of still knowing a card when it comes back; higher means more reviews
+const LONGEST = 365;     // no wait is longer than this, in days
+const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
 const ROUND_SIZE = 20;
+export const DIRECTIONS = ['f', 'r'];
+
+// Short-term steps are off because waits here are whole days. The library's own
+// random shift is off because it would move cards with the same answers together.
+const scheduler = fsrs({ request_retention: TARGET, maximum_interval: LONGEST, enable_short_term: false, enable_fuzz: false });
 
 // A state with an empty log is what undoing the very first answer leaves behind.
 export const seen = state => Boolean(state?.log?.length);
@@ -28,36 +38,57 @@ export function today(now = new Date()) {
   return Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
 }
 
-// Longer waits get up to 15% added or removed, so words learned together spread out.
-function spread(days, random) {
-  return days < 7 ? days : Math.round(days * (0.85 + 0.3 * random));
+// Waits of a week or more get up to 15% added or removed, so words learned together
+// spread out. The shift depends only on the card and its number of answers, so
+// every device works out the same day.
+function spread(days, key) {
+  const shift = 0.85 + 0.3 * shuffleKey(key) / 2 ** 32;
+  return Math.min(LONGEST, days < 7 ? days : Math.round(days * shift));
 }
 
-// The new state after answering a card.
-export function answer(state, remembered, { day, fromMochi, now = Date.now(), random = Math.random() }) {
-  const isNew = !seen(state);
-  const old = isNew ? { s: 0, again: false, log: [] } : state;
-  const next = { s: old.s, d: day, again: false, at: now, log: [...old.log, [day, remembered ? 1 : 0]] };
-  if (!remembered) {
-    // Forgotten: fall halfway down the ladder and stay due until recalled.
-    if (!old.again) next.s = Math.floor(old.s / 2);
-    next.again = true;
-  } else if (old.again) {
-    // Recalled after forgetting: check again tomorrow before climbing.
-    next.s = Math.max(1, old.s);
-    next.d = day + 1;
-  } else {
-    next.s = isNew && fromMochi ? KNOWN_START : Math.min(old.s + 1, LADDER.length);
-    next.d = day + spread(LADDER[next.s - 1], random);
+// Goes through all answers of a card and returns { d, again }. `key` names the card.
+export function schedule(log, key) {
+  if (!log.length) return { d: 0, again: false };
+  let card = createEmptyCard(new Date(0)), counted = -Infinity;
+  for (const [day, result] of log) {
+    // Only the first answer of a day says something about memory. Recalling a card
+    // minutes after seeing its answer does not.
+    if (day <= counted) continue;
+    const rating = !result ? Rating.Again : result === 2 && !card.reps ? Rating.Easy : Rating.Good;
+    card = scheduler.next(card, new Date(day * 864e5), rating).card;
+    counted = day;
   }
-  return next;
+  // A forgotten card stays due until it is recalled.
+  const [last, result] = log.at(-1);
+  return result ? { d: last + spread(card.scheduled_days, key + log.length), again: false } : { d: last, again: true };
 }
 
-// The step whose wait is closest to an interval from another app.
-export function stepFor(interval) {
-  let step = 1;
-  LADDER.forEach((days, i) => { if (Math.abs(days - interval) < Math.abs(LADDER[step - 1] - interval)) step = i + 1; });
-  return step;
+const cardKey = (id, dir) => dir + id;
+
+// The new state of one direction of a word after an answer.
+export function answer(word, dir, remembered, day, now = Date.now()) {
+  const old = seen(word[dir]) ? word[dir].log : [];
+  // A word brought from Mochi was studied there. Known at the first answer here, it
+  // starts with a longer wait (about 8 days) than a word that is really new (3 days).
+  const result = !remembered ? 0 : !old.length && word.from === 'mochi' ? 2 : 1;
+  const log = [...old, [day, result]];
+  return { ...schedule(log, cardKey(word.id, dir)), at: now, log };
+}
+
+// Works out both directions of a word again from their logs. This is also how
+// states from before FSRS are carried over: those have a step `s`, which is dropped.
+export function rescheduled(word) {
+  if (word.deleted) return word;
+  const result = { ...word };
+  for (const dir of DIRECTIONS) {
+    const state = word[dir];
+    if (!state) continue;
+    let { at, log } = state;
+    // Before FSRS, the log did not tell which first answers were for a known Mochi word.
+    if ('s' in state && word.from === 'mochi' && log[0]?.[1] === 1) log = [[log[0][0], 2], ...log.slice(1)];
+    result[dir] = { ...schedule(log, cardKey(word.id, dir)), at, log };
+  }
+  return result;
 }
 
 // A fixed shuffle: the same text always lands in the same place.
@@ -77,7 +108,7 @@ export function available(words, day) {
       else if (w[dir].d <= day) due.push({ id, dir });
     }
   }
-  const order = c => shuffleKey(c.dir + c.id);
+  const order = c => shuffleKey(cardKey(c.id, c.dir));
   const state = c => words.get(c.id)[c.dir];
   const mochi = c => words.get(c.id).from === 'mochi';
   due.sort((a, b) => state(a).d - state(b).d || order(a) - order(b));
@@ -103,5 +134,5 @@ export function makeRound(words, day) {
 // 'new' (never answered), 'learning', or 'known' (both directions well known).
 export function level(w) {
   if (!DIRECTIONS.some(dir => seen(w[dir]))) return 'new';
-  return DIRECTIONS.every(dir => seen(w[dir]) && w[dir].s >= WELL_KNOWN) ? 'known' : 'learning';
+  return DIRECTIONS.every(dir => seen(w[dir]) && w[dir].d - lastSeen(w[dir]) >= WELL_KNOWN) ? 'known' : 'learning';
 }

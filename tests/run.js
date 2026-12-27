@@ -4,28 +4,61 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as S from '../schedule.js';
 
-const go = (state, ok, day, fromMochi = false) => S.answer(state, ok, { day, fromMochi, now: 1, random: 0.5 });
+const DAY = 100;
+const word = (from = 'me', f = null) => ({ id: 'w', from, f, r: null });
+// Answers a word on the day it is due, once for each 1 (knew it) or 0 (forgot).
+// A forgotten card is recalled later in the same round. Returns the waits in days.
+function waits(answers, w = word()) {
+  let day = DAY;
+  return answers.map(ok => {
+    w.f = S.answer(w, 'f', Boolean(ok), day, 1);
+    if (!ok) {
+      assert.deepEqual([w.f.d, w.f.again], [day, true], 'a forgotten card stays due');
+      w.f = S.answer(w, 'f', true, day, 1);
+    }
+    const wait = w.f.d - day;
+    day = w.f.d;
+    return wait;
+  });
+}
+const near = (actual, expected) => actual.forEach((n, i) => {
+  const e = expected[i];
+  assert(e < 7 ? n === e : n >= Math.floor(e * 0.85) && n <= Math.ceil(e * 1.15) && n <= 365, `${actual} is not close to ${expected}`);
+});
 
-// Knowing a card again and again climbs the ladder.
-let s = null, day = 100;
-const gaps = [];
-for (let i = 0; i < 10; i++) { s = go(s, true, day); gaps.push(s.d - day); day = s.d; }
-assert.deepEqual(gaps, [1, 3, 7, 14, 30, 60, 120, 240, 240, 240]);
-assert.equal(s.log.length, 10);
+// The first waits, without the shift: 3, 14 days when known, 1 when forgotten, 8 for a known Mochi word.
+near(waits([1, 1]), [3, 14]);
+near(waits([0, 1, 1]), [1, 3, 8]);
+near(waits([1], word('mochi')), [8]);
+near(waits([0], word('mochi')), [1]);
+// Waits grow, but never past a year. Forgetting makes them short again.
+const long = waits(Array(12).fill(1));
+assert(long.every((n, i) => !i || n > long[i - 1] || n > 300) && Math.max(...long) <= 365, `${long}`);
+const lapse = waits([1, 1, 1, 0, 1]);
+assert(lapse[3] < 7 && lapse[4] > lapse[3], `${lapse}`);
 
-// A Mochi word without history starts at a week if known, at a day if not.
-assert.equal(go(null, true, 5, true).d, 12);
-let m = go(null, false, 5, true);
-assert(m.again && m.d === 5);
-m = go(m, true, 5, true);
-assert.deepEqual([m.d, m.s, m.again], [6, 1, false]);
+// Only the first answer of a day counts, however often a card is forgotten in a round.
+assert.deepEqual(S.schedule([[1, 0], [1, 0], [1, 0], [1, 1]], 'k').d, S.schedule([[1, 0], [1, 1]], 'k').d);
+// Remembering a card that is overdue earns a longer wait.
+assert(S.schedule([[0, 1], [30, 1]], 'k').d - 30 > S.schedule([[0, 1], [3, 1]], 'k').d - 3);
+// Words with the same answers don't all come back on the same day.
+assert(new Set(Array.from({ length: 50 }, (_, i) => S.schedule([[0, 1], [3, 1]], 'k' + i).d)).size > 3);
 
-// Forgetting halves the step once, however often it is forgotten that day.
-let l = go({ s: 6, d: 9, again: false, at: 0, log: [[1, 1]] }, false, 9);
-l = go(l, false, 9);
-assert.equal(l.s, 3);
-l = go(l, true, 9); assert.equal(l.d, 10);
-l = go(l, true, 10); assert.equal(l.d, 24);
+// States from before FSRS: the step goes, the answers stay, and doing it twice changes nothing.
+const old = word('mochi', { s: 3, d: 107, again: false, at: 5, log: [[100, 1]] });
+const carried = S.rescheduled(old);
+assert.deepEqual(Object.keys(carried.f), ['d', 'again', 'at', 'log']);
+assert.deepEqual([carried.f.at, carried.f.log, carried.r], [5, [[100, 2]], null]);
+near([carried.f.d - 100], [8]);
+assert.deepEqual(S.rescheduled(carried), carried);
+assert.deepEqual(S.rescheduled(word('me', { s: 1, d: 101, again: false, at: 5, log: [[100, 1]] })).f, { d: 103, again: false, at: 5, log: [[100, 1]] });
+assert.deepEqual(S.rescheduled(word('me', { s: 0, d: 0, again: false, at: 5, log: [] })).f, { d: 0, again: false, at: 5, log: [] });
+
+// Well known: both directions wait 30 days or more.
+const w = { ...word(), f: { d: 40, log: [[10, 1]] }, r: { d: 39, log: [[10, 1]] } };
+assert.equal(S.level(w), 'learning');
+w.r.d = 40; assert.equal(S.level(w), 'known');
+assert.equal(S.level(word()), 'new');
 
 // Both directions are there from the first round, never the same word twice in one.
 const words = new Map(Array.from({ length: 100 }, (_, i) => ['w' + i, { from: 'mochi', f: null, r: null }]));
@@ -38,13 +71,12 @@ assert(reverse >= 5 && reverse <= 15, `reverse cards in the first round: ${rever
 
 // Due cards come before new ones, and own words before Mochi ones.
 words.set('mine', { from: 'me', f: null, r: null });
-words.get('w7').r = { s: 1, d: 4, again: false, at: 1, log: [[3, 1]] };
+words.get('w7').r = { d: 4, again: false, at: 1, log: [[3, 1]] };
 assert.deepEqual(S.makeRound(words, 5).slice(0, 2).map(c => c.id), ['w7', 'mine']);
 
 // Days change at local midnight, also across a clock change.
 assert.equal(S.today(new Date(2026, 11, 27, 0, 5)) - S.today(new Date(2026, 11, 26, 23, 55)), 1);
 assert.equal(S.today(new Date(2026, 2, 30)) - S.today(new Date(2026, 2, 28)), 2);
-assert.deepEqual([1, 2.4, 10, 48, 136, 900].map(S.stepFor), [1, 2, 3, 6, 7, 8]);
 
 // The offline copy must get a new version whenever a file changes.
 const sw = readFileSync('sw.js', 'utf8');

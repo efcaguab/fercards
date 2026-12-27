@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # ---- Mochi export with history ----
     ctx3, mo = device(); mo.goto(URL); mo.set_input_files('#file', ROOT + '/tests/sample.mochi'); mo.wait_for_selector('#card:visible')
     w = stored(mo); assert set(w) == {'aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3'}, w
-    a = w['aaaaaaa1']; assert (a['cs'], a['en']) == ('ten netopýr', 'bat') and [x[1] for x in a['f']['log']] == [0, 1, 1] and a['f']['s'] == 6 and a['f']['d'] - a['f']['log'][-1][0] == 48 and a['r']['log'][-1][1] == 0, a
+    a = w['aaaaaaa1']; assert (a['cs'], a['en']) == ('ten netopýr', 'bat') and [x[1] for x in a['f']['log']] == [0, 1, 1] and 's' not in a['f'] and a['f']['d'] > a['f']['log'][-1][0] and a['r']['log'][-1][1] == 0 and a['r']['again'], a
     assert (w['aaaaaaa2']['cs'], w['aaaaaaa2']['en'], w['aaaaaaa2']['note'], w['aaaaaaa2']['f']) == ('plavat, já plavu', 'to swim', 'imperfective', None)
     assert w['aaaaaaa3']['note'] == 'colloquial'; assert '2 cards skipped' in mo.inner_text('#toast')
 
@@ -148,10 +148,19 @@ with sync_playwright() as p:
     now(pg); assert stored(pg) == stored(pc)
     # different changes on both, one deletion, one undo
     pg.evaluate("import('./store.js').then(async s => { await s.remove('w010'); await s.edit('w011', { cs: 'z telefonu', en: 'x', note: '' }); })")
-    pc.evaluate("import('./store.js').then(s => s.setState('w011', 'r', { s: 2, d: 30000, again: false, at: Date.now(), log: [[20000, 1]] }))")
+    pc.evaluate("import('./store.js').then(s => s.setState('w011', 'r', { d: 20003, again: false, at: Date.now(), log: [[20000, 1]] }))")
     now(pg); now(pc); now(pg); a, b = stored(pg), stored(pc)
-    assert a == b and a['w010'].get('deleted') and a['w011']['cs'] == 'z telefonu' and a['w011']['r']['s'] == 2
+    assert a == b and a['w010'].get('deleted') and a['w011']['cs'] == 'z telefonu' and a['w011']['r']['log'] == [[20000, 1]]
     puts = remote.puts; now(pg); now(pc); assert remote.puts == puts, 'nothing new, nothing written'
+    # a file written before FSRS: its answers come in, and its steps go
+    file = json.loads(base64.b64decode(remote.text)); before_fsrs = next(w for w in file['words'] if w['id'] == 'w012')
+    before_fsrs['f'] = dict(s=3, d=20007, again=False, at=4e12, log=[[20000, 1]])
+    remote.text = base64.b64encode(json.dumps(file).encode()).decode(); remote.sha += 1
+    now(pg); now(pc); f = stored(pg)['w012']['f']; assert 's' not in f and f['log'] == [[20000, 2]] and 20006 <= f['d'] <= 20010, f
+    assert stored(pg) == stored(pc) and all('s' not in (w.get(d) or {}) for w in json.loads(base64.b64decode(remote.text))['words'] for d in 'fr')
+    # undoing on one device reaches the other, and then nothing more is written
+    before = done(pg); pg.tap('[data-tab=review]'); pg.tap('#show'); pg.tap('#forgot'); now(pg); now(pc); assert done(pc) != before
+    pg.tap('#undo'); now(pg); now(pc); assert done(pc).keys() == before.keys(); puts = remote.puts; now(pg); now(pc); assert remote.puts == puts and stored(pg) == stored(pc)
     shot(pc, '12-computer-data')
     ctx2.unroute('https://api.github.com/**'); ctx2.route('https://api.github.com/**', lambda r: r.abort()); now(pc); assert 'No connection' in pc.inner_text('#sync-status')
 
