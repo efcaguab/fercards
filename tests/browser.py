@@ -154,9 +154,9 @@ with sync_playwright() as p:
     puts = remote.puts; now(pg); now(pc); assert remote.puts == puts, 'nothing new, nothing written'
     # a file written before FSRS: its answers come in, and its steps go
     file = json.loads(base64.b64decode(remote.text)); before_fsrs = next(w for w in file['words'] if w['id'] == 'w012')
-    before_fsrs['f'] = dict(s=3, d=20007, again=False, at=4e12, log=[[20000, 1]])
+    before_fsrs['f'] = dict(s=3, d=20827, again=False, at=4e12, log=[[20820, 1]])
     remote.text = base64.b64encode(json.dumps(file).encode()).decode(); remote.sha += 1
-    now(pg); now(pc); f = stored(pg)['w012']['f']; assert 's' not in f and f['log'] == [[20000, 2]] and 20006 <= f['d'] <= 20010, f
+    now(pg); now(pc); f = stored(pg)['w012']['f']; assert 's' not in f and f['log'] == [[20820, 2]] and 20826 <= f['d'] <= 20830, f
     assert stored(pg) == stored(pc) and all('s' not in (w.get(d) or {}) for w in json.loads(base64.b64decode(remote.text))['words'] for d in 'fr')
     # undoing on one device reaches the other, and then nothing more is written
     before = done(pg); pg.tap('[data-tab=review]'); pg.tap('#show'); pg.tap('#forgot'); now(pg); now(pc); assert done(pc) != before

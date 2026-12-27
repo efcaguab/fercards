@@ -39,20 +39,27 @@ assert(lapse[3] < 7 && lapse[4] > lapse[3], `${lapse}`);
 
 // Only the first answer of a day counts, however often a card is forgotten in a round.
 assert.deepEqual(S.schedule([[1, 0], [1, 0], [1, 0], [1, 1]], 'k').d, S.schedule([[1, 0], [1, 1]], 'k').d);
+// An answer dated earlier, after the device's date went back, doesn't bring the card back sooner.
+assert.equal(S.schedule([[100, 1], [99, 1]], 'k').d, S.schedule([[100, 1]], 'k').d);
 // Remembering a card that is overdue earns a longer wait.
 assert(S.schedule([[0, 1], [30, 1]], 'k').d - 30 > S.schedule([[0, 1], [3, 1]], 'k').d - 3);
 // Words with the same answers don't all come back on the same day.
 assert(new Set(Array.from({ length: 50 }, (_, i) => S.schedule([[0, 1], [3, 1]], 'k' + i).d)).size > 3);
 
 // States from before FSRS: the step goes, the answers stay, and doing it twice changes nothing.
-const old = word('mochi', { s: 3, d: 107, again: false, at: 5, log: [[100, 1]] });
+const old = word('mochi', { s: 3, d: 20821, again: false, at: 5, log: [[20814, 1]] });
 const carried = S.rescheduled(old);
 assert.deepEqual(Object.keys(carried.f), ['d', 'again', 'at', 'log']);
-assert.deepEqual([carried.f.at, carried.f.log, carried.r], [5, [[100, 2]], null]);
-near([carried.f.d - 100], [8]);
+assert.deepEqual([carried.f.at, carried.f.log, carried.r], [5, [[20814, 2]], null]);
+near([carried.f.d - 20814], [8]);
 assert.deepEqual(S.rescheduled(carried), carried);
 assert.deepEqual(S.rescheduled(word('me', { s: 1, d: 101, again: false, at: 5, log: [[100, 1]] })).f, { d: 103, again: false, at: 5, log: [[100, 1]] });
 assert.deepEqual(S.rescheduled(word('me', { s: 0, d: 0, again: false, at: 5, log: [] })).f, { d: 0, again: false, at: 5, log: [] });
+
+// History imported from Mochi before FSRS gives the same days as when it is imported now.
+const history = [[20700, 1], [20703, 1], [20717, 1]];
+assert.deepEqual(S.rescheduled(word('mochi', { s: 4, d: 20731, again: false, at: 5, log: history })),
+  S.rescheduled(word('mochi', { at: 5, log: history })));
 
 // Well known: both directions wait 30 days or more.
 const w = { ...word(), f: { d: 40, log: [[10, 1]] }, r: { d: 39, log: [[10, 1]] } };

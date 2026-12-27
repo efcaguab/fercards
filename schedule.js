@@ -22,6 +22,7 @@ const TARGET = 0.9;      // chance of still knowing a card when it comes back; h
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
 const ROUND_SIZE = 20;
+const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 
 // Short-term steps are off because waits here are whole days. The library's own
@@ -58,9 +59,10 @@ export function schedule(log, key) {
     card = scheduler.next(card, new Date(day * 864e5), rating).card;
     counted = day;
   }
-  // A forgotten card stays due until it is recalled.
+  // A forgotten card stays due until it is recalled. The wait starts on the last day
+  // that counted, which is later than the last answer if the device's date went back.
   const [last, result] = log.at(-1);
-  return result ? { d: last + spread(card.scheduled_days, key + log.length), again: false } : { d: last, again: true };
+  return result ? { d: counted + spread(card.scheduled_days, key + log.length), again: false } : { d: last, again: true };
 }
 
 const cardKey = (id, dir) => dir + id;
@@ -85,7 +87,8 @@ export function rescheduled(word) {
     if (!state) continue;
     let { at, log } = state;
     // Before FSRS, the log did not tell which first answers were for a known Mochi word.
-    if ('s' in state && word.from === 'mochi' && log[0]?.[1] === 1) log = [[log[0][0], 2], ...log.slice(1)];
+    // A first answer that was given in Mochi itself stays as it is.
+    if ('s' in state && word.from === 'mochi' && log[0]?.[1] === 1 && log[0][0] >= APP_BEGAN) log = [[log[0][0], 2], ...log.slice(1)];
     result[dir] = { ...schedule(log, cardKey(word.id, dir)), at, log };
   }
   return result;

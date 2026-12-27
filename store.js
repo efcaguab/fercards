@@ -79,9 +79,9 @@ export function mergeWord(a, b) {
 export async function mergeIn(incoming, source) {
   const list = [];
   let added = 0, updated = 0;
-  for (const w of incoming.map(rescheduled)) {
+  for (const w of incoming) {
     const mine = all.get(w.id);
-    const merged = mine ? mergeWord(mine, w) : w;
+    const merged = mine ? mergeWord(mine, w) : rescheduled(w);
     if (mine && JSON.stringify(merged) === JSON.stringify(mine)) continue;
     list.push(merged);
     if (!mine) added += w.deleted ? 0 : 1; else updated++;
