@@ -69,14 +69,17 @@ with sync_playwright() as p:
     # undo a wrong answer
     pg.tap('#undo'); assert current() == first and pg.is_visible('#knew') and not done(pg)
     pg.tap('#forgot'); seen = []
-    for i in range(5): seen.append(current()); pg.tap('#show'); pg.tap('#knew')
-    assert first not in seen and current() == first, 'a forgotten card returns after five others'
+    assert text('#position') == '2 of 20'
+    for i in range(19): seen.append(current()); kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#forgot' if i == 9 else '#knew')
+    assert first not in seen and current() == first and text('#position') == 'Missed: 2 left', 'forgotten cards return after all others'
+    shot(pg, '03-missed'); pg.tap('#show'); pg.tap('#forgot'); assert current() == seen[9]; pg.tap('#show'); pg.tap('#knew')
+    assert current() == first and text('#position') == 'Missed: 1 left', 'and again, until recalled'
     assert 'Forgot today' in text('#last')
     # several undos in a row
-    pg.tap('#undo'); pg.tap('#undo'); assert current() == seen[3]; pg.tap('#knew'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
+    pg.tap('#undo'); pg.tap('#undo'); assert current() == first; pg.tap('#forgot'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
     # leave in the middle, look around, come back to the same card
     pg.tap('[data-tab=words]'); assert pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
-    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '6' in text('#numbers')
+    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '22' in text('#numbers')
     pg.tap('[data-tab=data]'); shot(pg, '06-data')
     pg.tap('[data-tab=review]'); assert current() == first
     # edit from inside the review

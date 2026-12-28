@@ -30,7 +30,7 @@ What the app decides itself, all in `schedule.js`:
 
 - “Forgot” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
-- A forgotten card returns in the same round until you recall it. Only the first answer of a day counts for the estimates.
+- Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - Each word is asked in both directions, and each direction has its own schedule.
 
