@@ -17,13 +17,19 @@ function drop() {
 // the app goes to the background, and made again at the next tap.
 document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
 
-// Call it during a tap or key press, or the browser may refuse to play.
-export function playKnew() {
+// Call it during a tap or key press, or the browser may refuse to play later. An iPhone may
+// not count a swipe as a tap, so the tap that shows the answer already gets the sound ready.
+export function readySound() {
   if (!window.AudioContext) return;
   // Notes given to a paused one, after a call for example, would all play at once later.
   if (audio?.state !== 'running') drop();
   audio ??= new AudioContext();
   if (audio.state !== 'running') audio.resume().catch(() => {});
+}
+
+export function playKnew() {
+  readySound();
+  if (!audio) return;
   for (const [pitch, start] of NOTES) for (const [multiple, loud, fade] of WAVES) {
     const wave = audio.createOscillator(), volume = audio.createGain(), at = audio.currentTime + start;
     wave.frequency.value = pitch * multiple;

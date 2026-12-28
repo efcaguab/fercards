@@ -309,6 +309,40 @@ with sync_playwright() as p:
     so.evaluate("audio.suspend(); window.AudioContext = class { constructor() { throw new Error('no sound'); } }; 0"); wait(so, "audio.state === 'suspended'")
     so.wait_for_timeout(200); n = len(done(so)); so.tap('#show'); so.tap('#knew'); so.wait_for_selector('#show:visible'); so.wait_for_timeout(200); assert len(done(so)) == n + 1
 
+    # ---- Swiping ----
+    ctx8, sp = device(); sp.add_init_script(STAND_IN + "window.notes = []; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { notes.push(this.context.state); start.call(this, at); };")
+    sp.goto(URL); sp.set_input_files('#file', as_file('w.json', words(60))); sp.wait_for_selector('#card:visible')
+    finger = ctx8.new_cdp_session(sp)
+    def touch(kind, x=0, y=0): finger.send('Input.dispatchTouchEvent', dict(type=kind, touchPoints=[] if kind in ('touchEnd', 'touchCancel') else [dict(x=x, y=y)]))
+    def drag(dx, dy=0, x=190, y=300, pause=30, end='touchEnd', steps=8):
+        touch('touchStart', x, y)
+        for i in range(1, steps + 1): touch('touchMove', x + dx * i / steps, y + dy * i / steps); sp.wait_for_timeout(pause)
+        if end: touch(end)
+        sp.wait_for_timeout(50)
+    question, still = lambda: sp.inner_text('#question'), lambda: sp.evaluate("document.querySelector('#card').style.transform") == ''
+    q = question(); drag(150); assert question() == q and sp.is_visible('#show') and not done(sp) and still(), 'nothing before the answer shows'
+    sp.wait_for_timeout(300); sp.tap('#question'); assert sp.is_visible('#knew')
+    for dx, dy, end in ((50, 0, 'touchEnd'), (-50, 0, 'touchEnd'), (20, 150, 'touchEnd'), (150, 0, 'touchCancel')):
+        drag(dx, dy, end=end); assert question() == q and not done(sp) and still(), (dx, dy, end)
+    drag(150, end=None); assert sp.evaluate("document.querySelector('#card').className") == 'to-right'; shot(sp, '12-swipe'); touch('touchEnd'); wait(sp, "!document.querySelector('#show').hidden")
+    assert question() != q and still() and [s['log'][-1][1] > 0 for s in done(sp).values()] == [True] and sp.evaluate('notes.length') == 6
+    assert set(sp.evaluate('notes')) == {'running'}, 'the tap that shows the answer has made the sound ready'
+    q = question(); sp.tap('#card'); sp.evaluate('notes.length = 0'); drag(-150); assert question() != q and len(done(sp)) == 2 and sp.evaluate('notes.length') == 0
+    assert sorted(s['log'][-1][1] > 0 for s in done(sp).values()) == [False, True]
+    sp.tap('#card'); assert sp.is_visible('#knew'), 'a tap right after a swipe counts'
+    sp.tap('#undo'); assert question() == q and len(done(sp)) == 1
+    drag(60, pause=1, steps=3); assert question() != q and len(done(sp)) == 2, 'a quick flick is enough'
+    # from the speaker button, a swipe answers and doesn't speak
+    while True:
+        sp.tap('#card')
+        if 'Czech →' in sp.inner_text('#direction'): break
+        sp.tap('#knew')
+    b = sp.evaluate("(r => [r.x + 24, r.y + 24])(document.querySelector('[data-speak]').getBoundingClientRect())")
+    n = len(done(sp)); sp.wait_for_timeout(500); drag(-150, x=b[0], y=b[1]); assert len(done(sp)) == n + 1
+    # a mouse doesn't swipe
+    pc.click('[data-tab=review]'); pc.wait_for_selector('#card:visible'); pc.click('#card'); n, q = len(done(pc)), pc.inner_text('#question')
+    pc.mouse.move(600, 300); pc.mouse.down(); pc.mouse.move(800, 300, steps=5); pc.mouse.up(); assert len(done(pc)) == n and pc.inner_text('#question') == q
+
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
     assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top")
