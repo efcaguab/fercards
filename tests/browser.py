@@ -235,11 +235,11 @@ with sync_playwright() as p:
     ty.tap('#box'); assert ty.is_visible('#show'); ty.tap('#show'); assert not ty.locator('#typed').count() and not ty.is_visible('#box'); ty.tap('#knew'); assert ty.input_value('#box') == ''
     # typed right, with the phone's own Enter; what was typed survives other tabs, a sync and undo
     ty.fill('#box', bare(right())); ty.tap('[data-tab=words]'); ty.tap('[data-tab=review]'); ty.evaluate("import('./store.js').then(s => s.load())"); assert ty.input_value('#box') == bare(right())
-    ty.press('#box', 'Enter'); assert 'Spelled right' in ty.inner_text('#reply') and not ty.locator('mark').count(); ty.tap('#knew')
+    ty.press('#box', 'Enter'); assert 'Spelled right' in ty.inner_text('#reply') and not ty.locator('mark').count(); assert not ty.is_visible('#forgot') and ty.inner_text('#knew') == 'Next'; shot(ty, '14-right'); ty.tap('#knew')
     ty.tap('#undo'); assert 'Spelled right' in ty.inner_text('#reply'); ty.tap('#knew'); assert ty.input_value('#box') == ''
     # only the accents wrong: known, and back once at the end, also after closing the app
-    first = slip(); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'comes back once' in ty.inner_text('#reply'); shot(ty, '15-accent'); ty.tap('#knew')
-    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); ty.tap('#knew')
+    first = slip(); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'comes back once' in ty.inner_text('#reply'); shot(ty, '15-accent'); assert not ty.is_visible('#forgot'); ty.tap('#knew')
+    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); assert ty.is_visible('#forgot') and ty.inner_text('#knew') == 'Knew it'; ty.tap('#knew')
     assert ty.inner_text('#position') == '5 of 8', ty.inner_text('#position')
     ty.wait_for_timeout(200); ty.reload(); ty.wait_for_selector('#box:visible'); assert ty.inner_text('#position') == '5 of 8'
     for _ in range(4): ty.tap('#show'); ty.tap('#knew')
@@ -250,7 +250,12 @@ with sync_playwright() as p:
     ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', as_file('w.json', typing)); tc.wait_for_selector('#box:visible')
     tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
     tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
-    tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#knew') and not tc.locator('#typed').count()
+    tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#forgot') and not tc.locator('#typed').count()
+    tc.keyboard.press('Enter'); assert tc.is_visible('#forgot'), 'Enter never grades by itself'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
+    # typed right: Enter goes on, and there is no Forgot, not even with its key
+    answer = tc.evaluate("import('./store.js').then(s => [...s.words.values()].find(w => w.en === document.querySelector('#question strong').innerText).cs)")
+    at = tc.inner_text('#position'); tc.keyboard.press('Enter'); tc.keyboard.type(answer); tc.keyboard.press('Enter'); tc.keyboard.press('ArrowLeft'); assert not tc.is_visible('#forgot') and tc.is_visible('#knew') and tc.inner_text('#position') == at
+    tc.keyboard.press('Enter'); tc.wait_for_selector('#box:visible'); assert tc.inner_text('#position') != at
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
