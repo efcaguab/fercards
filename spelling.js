@@ -4,18 +4,21 @@
 export const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // Capitals and punctuation never count as mistakes.
-const letters = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+const letters = s => s.normalize('NFC').toLowerCase().replace(/[-–]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+const withoutBrackets = s => s.replace(/\([^)]*\)/g, ' ');
 
 // Every answer that is right for a card. "přijít, já přijdu" takes either form or both, and
 // "ten", "ta", "to" or "já" in front, and the part in brackets, can be left out. A sentence,
 // which ends in a full stop, question mark or exclamation mark, has to be complete.
 function accepted(cs) {
-  const text = cs.replace(/…|\.{2,}/g, ' ').trim();
-  if (/[.?!]$/.test(text)) return [letters(text)];
-  const answers = [text.replace(/\([^)]*\)/g, ' '), text].flatMap(version => {
-    const forms = version.split(/[,;/\n]/).map(letters).filter(Boolean);
-    const short = forms.map(form => form.replace(/^(ten|ta|to|já) /, ''));
-    return [forms.join(' '), short.join(' '), ...forms, ...short];
+  const text = cs.replace(/…|\.{2,}/g, ' ');
+  const sentence = /[.?!]\s*$/.test(withoutBrackets(text));
+  // Only a "/" separates two sentences. Nothing is separated inside brackets.
+  const forms = text.split(sentence ? /\/(?![^(]*\))/ : /[,;/\n](?![^(]*\))/);
+  const answers = [forms.map(withoutBrackets), forms].flatMap(version => {
+    const full = version.map(letters).filter(Boolean);
+    const short = sentence ? full : full.map(form => form.replace(/^(ten|ta|to|já) /, ''));
+    return [full.join(' '), short.join(' '), ...full, ...short];
   });
   return [...new Set(answers)];
 }

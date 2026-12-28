@@ -154,6 +154,9 @@ for (const [text, cs, result, shown] of [
   ['přijít', 'přijít, já přijdu', 'right', 'přijít'], ['prijdu', 'přijít, já přijdu', 'accents', 'p[r]ijdu'], ['přijít, já přijdu', 'přijít, já přijdu', 'right', 'přijít já přijdu'],
   ['žák, žačka', 'ten žák, ta žačka', 'right', 'žák žačka'], ['napsat', '(na)psat', 'right', 'napsat'], ['psat', '(na)psat', 'right', 'psat'], ['ne', 'ne...', 'right', 'ne'],
   ['kde je vlak', 'Kde je vlak?', 'right', 'kde je vlak'], ['kde vlak', 'Kde je vlak?', 'wrong', 'kde [_]vlak'], ['ahoj', 'Ahoj, kde je vlak?', 'different', 'ahoj'], ['je tady', 'To je tady.', 'wrong', '[_]je tady'],
+  ['jít', 'jít (jdu, šel)', 'right', 'jít'], ['šel', 'jít (jdu, šel)', 'different', 'šel'], ['přítelkyně', 'ten přítel, ta přítel(kyně)', 'right', 'přítelkyně'],
+  ['ahoj', 'Ahoj, kde je vlak? (hovorově)', 'different', 'ahoj'], ['ahoj kde je vlak', 'Ahoj, kde je vlak? (hovorově)', 'right', 'ahoj kde je vlak'],
+  ['kde je vlak', 'Kde je vlak? / Kde stojí vlak?', 'right', 'kde je vlak'], ['česko anglický', 'česko-anglický', 'right', 'česko anglický'],
 ]) assert.deepEqual(typed(text, cs), [result, shown], `${text} for ${cs}`);
 assert.equal(check(' . ', 'ta žába'), null);
 assert.equal(check('x', '...').result, 'different');

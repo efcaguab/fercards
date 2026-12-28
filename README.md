@@ -32,7 +32,7 @@ What the app decides itself, all in `schedule.js`:
 - “Forgot” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
-- A card typed with only its accents wrong counts as known, and comes back once at the end of the round.
+- A card typed with only its accents wrong counts as known, and comes back once at the end of the round, among the missed ones. If you forget it then, it comes back until recalled, but the first answer still decides the wait.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - A day is 20 cards, counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives 20 more.
 - Up to 5 cards a day are new ones from words you added yourself. They come first, so they don't wait behind the due cards. New words from Mochi come after the due cards.
@@ -42,9 +42,9 @@ The app stores your answers, and works out every due date again from them when i
 
 ## Typing the answer
 
-From English to Czech you can tap the lower half of the card and type the answer there, or just show it. The typed text then appears above the right one with the wrong letters marked, and “_” where letters are missing. If it is right, or only its accents are wrong, there is just “Next”. Otherwise you still choose “Forgot” or “Knew it” yourself, because another word can be right too.
+From English to Czech you can tap the lower half of the card and type the answer there, or just show it. The typed text then appears above the right one with the wrong letters marked, and “_” where letters are missing. A mostly different word gets no marks. If it is right, or only its accents are wrong, there is just “Next”. Otherwise you still choose “Forgot” or “Knew it” yourself, because another word can be right too.
 
-Capitals and punctuation don't count. “ten”, “ta”, “to” or “já” in front can be left out, but a wrong one is marked. A card with several forms, such as “přijít, já přijdu”, accepts any one of them. A sentence, which ends in a full stop, question mark or exclamation mark, has to be complete.
+Capitals and punctuation don't count. “ten”, “ta”, “to” or “já” in front can be left out, but a wrong one is marked. So can a part in brackets. A card with several forms, such as “přijít, já přijdu”, accepts any one of them. A sentence, which ends in a full stop, question mark or exclamation mark, has to be complete.
 
 On a computer, Enter goes to the box, Enter again shows the answer, and after a right one Enter is also “Next”.
 

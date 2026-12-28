@@ -74,22 +74,22 @@ function side(el, w, lang) {
     (lang === 'cs' && canSpeak ? `<button type="button" data-speak aria-label="Hear the Czech">${SPEAKER}</button>` : '');
 }
 
-const VERDICT = { right: 'Spelled right', accents: 'Wrong accents', wrong: '', different: '' };
-
 // What was typed for the card on the screen, compared with it. Null when nothing was typed.
-const typedCheck = () => check(round.typed ?? '', store.get(round.cards[0].id).cs);
+const typedCheck = () => check(round.typed, store.get(round.cards[0].id).cs);
 
 // What was typed, above the right answer.
-function typedAnswer(w, dir) {
-  const checked = typedCheck();
-  if (!checked) return '';
-  const back = checked.result === 'accents' && comesBack(answer(w, dir, true, today(), 0, true), today());
-  return `<p id="typed" aria-label="You typed">${checked.parts.map(([text, wrong]) => wrong ? `<mark>${esc(text)}</mark>` : esc(text)).join('')}</p>` +
-    `<small>${VERDICT[checked.result]}${back ? ', so it comes back once' : ''}</small>`;
+function typedAnswer(w, dir, { result, parts }) {
+  const back = comesBack(answer(w, dir, true, today(), 0, true), today());
+  const verdict = { right: 'Spelled right', accents: back ? 'Wrong accents, so it comes back once' : 'Wrong accents' }[result];
+  return `<p id="typed">${parts.map(([text, wrong]) => wrong ? `<mark>${esc(text)}</mark>` : esc(text)).join('')}</p>` +
+    (verdict ? `<small>${verdict}</small>` : '');
 }
 
 function renderReview() {
-  if (round) round.cards = round.cards.filter(c => store.get(c.id));  // a word can be deleted meanwhile
+  if (round?.cards.some(c => !store.get(c.id))) {  // a word was deleted meanwhile
+    if (!store.get(round.cards[0].id)) { round.shown = false; round.typed = ''; }
+    round.cards = round.cards.filter(c => store.get(c.id));
+  }
   if (!moving && roundDay !== today()) { roundDay = today(); goal = ROUND_SIZE; round = null; undos = []; }
   if (stale && !moving) {
     for (const u of undos) u.stale = true;  // what is left to do has changed since those answers
@@ -116,9 +116,10 @@ function renderReview() {
   $('typing').hidden = !typing;
   $('reply').hidden = typing;
   if (boxFor !== round.cards[0]) { boxFor = round.cards[0]; $('box').value = ''; }
+  const checked = round.shown ? typedCheck() : null;
   if (round.shown) {
     side($('reply'), w, dir === 'f' ? 'en' : 'cs');
-    if (dir === 'r') $('reply').insertAdjacentHTML('afterbegin', typedAnswer(w, dir));
+    if (checked) $('reply').insertAdjacentHTML('afterbegin', typedAnswer(w, dir, checked));
   } else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
@@ -132,7 +133,7 @@ function renderReview() {
   $('undo').disabled = !undos.length;
   $('show').hidden = round.shown;
   // Typed right, or with only the accents wrong, there is nothing left to ask.
-  const proven = round.shown && ['right', 'accents'].includes(typedCheck()?.result);
+  const proven = ['right', 'accents'].includes(checked?.result);
   $('knew').hidden = !round.shown;
   $('forgot').hidden = !round.shown || proven;
   $('knew').firstChild.data = proven ? 'Next' : 'Knew it';
@@ -412,14 +413,18 @@ $('file').addEventListener('change', importFile);
 // While reviewing: Space only ever shows the answer (or starts the next round),
 // ← means forgot, → means knew it, Z undoes. Enter goes to the answer box, from there
 // shows the answer, and is Next. In the box all other keys type, except Space while it is empty.
+function enter(inBox) {
+  if (inBox) show();
+  else if (!$('typing').hidden) $('box').focus();
+  else if (!$('knew').hidden && $('forgot').hidden) grade(true);
+}
 addEventListener('keydown', e => {
   if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const inBox = e.target === $('box');
   if (inBox && e.key !== 'Enter' && (e.key !== ' ' || $('box').value)) return;
-  const next = !$('knew').hidden && $('forgot').hidden;
-  if (e.key === 'Enter' && !inBox && ($('round').hidden || $('typing').hidden && !next || e.target.closest('button'))) return;
+  if (e.key === 'Enter' && ($('round').hidden || e.target.closest('button'))) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
-    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo, Enter: inBox ? show : next ? () => grade(true) : () => $('box').focus() }[e.key];
+    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo, Enter: () => enter(inBox) }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
   e.preventDefault();
   if (!e.repeat) act();

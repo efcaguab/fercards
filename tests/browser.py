@@ -248,7 +248,8 @@ with sync_playwright() as p:
     assert 'You knew 8 and forgot 0 today' in ty.inner_text('#between'), ty.inner_text('#between')
     # on a computer, Enter goes to the box and then shows the answer, and letters and spaces are typed
     ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', as_file('w.json', typing)); tc.wait_for_selector('#box:visible')
-    tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
+    tc.click('#typing kbd', force=True); assert tc.is_visible('#show') and tc.evaluate('document.activeElement.id') == 'box', 'the key hint is part of the box'
+    tc.evaluate('document.activeElement.blur()'); tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
     tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
     tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#forgot') and not tc.locator('#typed').count()
     tc.keyboard.press('Enter'); assert tc.is_visible('#forgot'), 'Enter never grades by itself'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
@@ -256,6 +257,9 @@ with sync_playwright() as p:
     answer = tc.evaluate("import('./store.js').then(s => [...s.words.values()].find(w => w.en === document.querySelector('#question strong').innerText).cs)")
     at = tc.inner_text('#position'); tc.keyboard.press('Enter'); tc.keyboard.type(answer); tc.keyboard.press('Enter'); tc.keyboard.press('ArrowLeft'); assert not tc.is_visible('#forgot') and tc.is_visible('#knew') and tc.inner_text('#position') == at
     tc.keyboard.press('Enter'); tc.wait_for_selector('#box:visible'); assert tc.inner_text('#position') != at
+    # deleting a word while its answer shows leaves the next card covered, without what was typed
+    tc.keyboard.press('Enter'); tc.keyboard.type('abc'); tc.keyboard.press('Enter'); tc.click('#edit-card'); tc.click('#delete')
+    assert tc.is_visible('#box') and not tc.is_visible('#knew') and tc.input_value('#box') == ''; tc.click('#show'); assert not tc.locator('#typed').count()
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
