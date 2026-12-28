@@ -38,7 +38,7 @@ The app stores your answers, and works out every due date again from them when i
 
 ## The voice
 
-“Show answer” also reads the Czech aloud, in both directions, and the speaker button on the Czech side repeats it. The voice comes with the phone or computer, so it differs between devices. Without a Czech voice the app stays silent, and the speaker button says so.
+“Show answer” also reads the Czech aloud, in both directions, and the speaker button on the Czech side repeats it. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a Czech voice the app stays silent, and the speaker button says so.
 
 ## Put it online
 

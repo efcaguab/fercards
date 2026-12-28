@@ -24,7 +24,7 @@ function render() {
   ({ review: renderReview, words: renderWords, history: renderHistory, data: renderData })[tab]();
 }
 
-function go(to) { tab = to; render(); $(to).scrollTop = 0; }
+function go(to) { stop(); tab = to; render(); $(to).scrollTop = 0; }
 
 // ---------- Dates in words ----------
 
@@ -115,7 +115,7 @@ function show() {
 
 // The speaker button. It is only on the Czech side, so it can't give away an answer.
 function hear() {
-  if (!speak(store.get(round.cards[0].id).cs)) toast('No Czech voice found on this device.');
+  speak(store.get(round.cards[0].id).cs, () => toast('No working Czech voice on this device.'));
 }
 
 let moving = false;  // true while the answered card slides away
@@ -140,6 +140,7 @@ async function grade(remembered) {
 function undo() {
   const last = moving ? null : undos.pop();
   if (!last) return;
+  stop();
   round = { ...last.round, shown: true };
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
@@ -176,6 +177,7 @@ function renderWords() {
 // ---------- Add and edit ----------
 
 function openEditor(id) {
+  stop();
   editing = id;
   const w = store.get(id);
   $('editor-title').textContent = w ? 'Edit word' : 'Add word';

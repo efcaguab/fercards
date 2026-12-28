@@ -166,10 +166,10 @@ with sync_playwright() as p:
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
-    vo.add_init_script('''window.said = []; window.voices = [];
+    vo.add_init_script('''window.said = []; window.voices = []; window.last = null;
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, cancel() { this.speaking = false; said.push('stop'); },
-        speak(u) { this.speaking = true; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });''')
+        speak(u) { this.speaking = true; last = u; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });''')
     said = lambda: vo.evaluate('said.splice(0)')
     talk = words(20)
     for w in talk['words']: w['cs'] += ' (nebo\ntak)...'
@@ -185,9 +185,20 @@ with sync_playwright() as p:
         vo.tap('#knew'); assert said() == ['stop'], 'the next card starts silent'
     assert len(directions) == 2; vo.tap('#undo-last'); assert said() == []
     vo.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en' })"); vo.tap('[data-speak]')
-    assert said() == [] and 'No Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
-    vo.evaluate("voices.push({ lang: 'cs_CZ', voiceURI: 'plain' })"); vo.tap('[data-speak]'); assert said()[-1][2] == 'plain'
-    vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'com.apple.voice.enhanced.cs-CZ.Zuzana' })"); vo.tap('[data-speak]'); assert 'enhanced' in said()[-1][2]
+    assert said() == [] and 'No working Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
+    vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'online', localService: false })"); vo.tap('[data-speak]'); assert said() == [], 'no online voices'
+    vo.evaluate("voices.push({ lang: 'cs_CZ', voiceURI: 'plain', localService: true })"); vo.tap('[data-speak]'); assert said()[-1][2] == 'plain'
+    vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'com.apple.voice.enhanced.cs-CZ.Zuzana', localService: true })"); vo.tap('[data-speak]'); assert 'enhanced' in said()[-1][2]
+    # leaving the card stops the voice, and a voice that fails says so, but not when it was only stopped
+    for leave, back in (('[data-tab=words]', '[data-tab=review]'), ('#edit-card', '#cancel')):
+        vo.tap('[data-speak]'); said(); vo.tap(leave); assert said() == ['stop'], leave
+        vo.tap(back)
+    hidden = lambda: vo.evaluate("document.querySelector('#toast').hidden")
+    vo.evaluate("document.querySelector('#toast').hidden = true; last.onerror({ error: 'canceled' })"); assert hidden()
+    vo.evaluate("last.onerror({ error: 'synthesis-failed' })"); assert not hidden()
+    vo.tap('#knew'); vo.tap('#next-round'); vo.tap('#show'); vo.tap('#knew'); vo.tap('#show'); said(); vo.tap('#undo'); assert said() == ['stop'], 'undo stops it too'
+    for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
+        assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
 
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); sm.wait_for_selector('#card:visible'); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
