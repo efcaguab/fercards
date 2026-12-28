@@ -14,6 +14,7 @@ Plain JavaScript, no framework, no build step.
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
 | `speech.js` | Reads the Czech aloud with the voice built into the device. |
+| `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | The screens and buttons. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 
@@ -41,6 +42,10 @@ The app stores your answers, and works out every due date again from them when i
 ## The voice
 
 The Czech is read aloud as soon as it shows: with the question from Czech to English, and with the answer from English to Czech. The speaker button on the Czech side repeats it. An iPhone stays silent until the first tap after the app opens, so a Czech question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a Czech voice the app stays silent, and the speaker button says so.
+
+## The sound
+
+“Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with Czech, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
 
 ## Put it online
 

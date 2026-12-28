@@ -2,7 +2,8 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
-import { canSpeak, speak, stop } from './speech.js';
+import { canSpeak, speak, speakAfter, stop } from './speech.js';
+import { playKnew, soundLeft } from './sound.js';
 import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
@@ -105,7 +106,7 @@ function renderReview() {
   // Read the Czech once, as soon as it shows: with the question, or with the answer.
   if (heard !== round.cards[0] && (dir === 'f' || round.shown) && !$('editor').open) {
     heard = round.cards[0];
-    speak(w.cs);
+    speakAfter(soundLeft(), w.cs);
   }
   $('undo').disabled = !undos.length;
   $('show').hidden = round.shown;
@@ -146,6 +147,7 @@ async function grade(remembered) {
   if (!round?.shown || moving) return;
   moving = true;
   stop();
+  if (remembered) try { playKnew(); } catch {}  // without the sound, the answer still counts
   const card = round.cards[0], before = store.get(card.id)[card.dir];
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');

@@ -45,7 +45,16 @@ export function speak(text, failed = () => {}) {
   synth.speak(words);
 }
 
+// The same, after a pause in milliseconds. stop() also ends the pause.
+let pause;
+export function speakAfter(ms, text) {
+  if (!ms) return speak(text);
+  stop();
+  pause = setTimeout(() => speak(text), ms);
+}
+
 export function stop() {
   early = null;
+  clearTimeout(pause);
   if (synth?.speaking || synth?.pending) synth.cancel();
 }
