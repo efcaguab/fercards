@@ -141,12 +141,15 @@ export function answeredOn(words, day) {
 // alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
-export function makeRound(words, day, goal = ROUND_SIZE) {
+// `current` is the card on the screen, which keeps its place if it can still be reviewed.
+export function makeRound(words, day, goal = ROUND_SIZE, current = null) {
   const { due, fresh } = available(words, day);
   const answered = answeredOn(words, day), missed = answered.filter(c => c.again);
   const own = c => words.get(c.id).from !== 'mochi';
   const startedToday = answered.filter(c => own(c) && words.get(c.id)[c.dir].log[0][0] === day).length;
-  let places = NEW_FIRST - startedToday;
+  let places = Math.max(0, NEW_FIRST - startedToday);
+  // Words with a due card that gets its turn today: their new direction must not take its place.
+  const dueToday = new Set(due.slice(0, Math.max(0, goal - answered.length - places)).map(c => c.id));
   const used = new Set((goal > ROUND_SIZE ? missed : answered).map(c => c.id)), cards = [];
   const take = card => {
     if (answered.length + cards.length >= goal || used.has(card.id)) return false;
@@ -154,7 +157,9 @@ export function makeRound(words, day, goal = ROUND_SIZE) {
     cards.push(card);
     return true;
   };
-  for (const card of fresh.filter(own)) if (places > 0 && take(card)) places--;
+  const onScreen = [...due, ...fresh].find(c => c.id === current?.id && c.dir === current.dir);
+  if (onScreen && take(onScreen) && own(onScreen) && fresh.includes(onScreen)) places--;
+  for (const card of fresh) if (places > 0 && own(card) && !dueToday.has(card.id) && take(card)) places--;
   for (const card of [...due, ...fresh]) take(card);
   return [...cards, ...missed.map(({ id, dir }) => ({ id, dir }))];
 }

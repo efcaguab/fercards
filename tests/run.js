@@ -115,6 +115,21 @@ mixed.slice(2).forEach(c => reply(c, true, DAY));
 assert.equal(ownIn(S.makeRound(busy, DAY, 40)), 0, 'another round gives no more than the 5 of the day');
 assert.equal(ownIn(S.makeRound(busy, DAY + 1)), 5, 'the next day has 5 again');
 
+// A due card of an own word is asked before that word's new direction, unless many older cards are due.
+const halfway = [['a', { id: 'a', from: 'me', f: { d: DAY - 1, again: true, at: 1, log: [[DAY - 1, 0]] }, r: null }]];
+assert.deepEqual(names(S.makeRound(new Map(halfway), DAY)), ['fa']);
+const older = Array.from({ length: 60 }, (_, i) => ['m' + i, { id: 'm' + i, from: 'mochi', f: { d: 50, again: false, at: 1, log: [[40, 1]] }, r: null }]);
+assert.equal(names(S.makeRound(new Map([...older, ...halfway]), DAY))[0], 'ra');
+
+// The card on the screen keeps its place when new own words arrive near the end of the 20.
+const late = new Map(older);
+S.makeRound(late, DAY).slice(0, 17).forEach(c => { late.get(c.id)[c.dir] = S.answer(late.get(c.id), c.dir, true, DAY, 1); });
+const onScreen = S.makeRound(late, DAY)[0];
+for (let i = 0; i < 5; i++) late.set('o' + i, { id: 'o' + i, from: 'me', f: null, r: null });
+assert.deepEqual([names(S.makeRound(late, DAY, 20, onScreen))[0], ownIn(S.makeRound(late, DAY, 20, onScreen))], [names([onScreen])[0], 2]);
+const newOne = S.makeRound(busy, DAY + 1)[3];
+assert.equal(ownIn(S.makeRound(busy, DAY + 1, 20, newOne)), 5, 'a new card on the screen is one of the 5');
+
 // Days change at local midnight, also across a clock change.
 assert.equal(S.today(new Date(2026, 11, 27, 0, 5)) - S.today(new Date(2026, 11, 26, 23, 55)), 1);
 assert.equal(S.today(new Date(2026, 2, 30)) - S.today(new Date(2026, 2, 28)), 2);
