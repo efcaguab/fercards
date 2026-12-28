@@ -81,6 +81,7 @@ function renderReview() {
   $('position').textContent = missed(w[dir]) ? `Missed: ${round.cards.length - left} left` : `${round.total - left + 1} of ${round.total}`;
   $('progress').max = round.total;
   $('progress').value = Math.max(0, round.total - round.cards.length);
+  $('progress').style.setProperty('--answered', `${100 * (round.total - left) / round.total}%`);  // the missed part is red
   $('direction').textContent = DIRECTION[dir];
   $('last').textContent = lastText(w[dir]);
   side($('question'), w, dir === 'f' ? 'cs' : 'en');

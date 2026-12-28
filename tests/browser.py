@@ -72,6 +72,8 @@ with sync_playwright() as p:
     assert text('#position') == '2 of 20'
     for i in range(19): seen.append(current()); kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#forgot' if i == 9 else '#knew')
     assert first not in seen and current() == first and text('#position') == 'Missed: 2 left', 'forgotten cards return after all others'
+    bar = lambda: pg.evaluate("[progress.value, progress.max, progress.style.getPropertyValue('--answered')]")
+    assert bar() == [18, 20, '100%'], bar()  # 18 done, and red up to the end for the 2 missed
     shot(pg, '03-missed'); pg.tap('#show'); pg.tap('#forgot'); assert current() == seen[9]; pg.tap('#show'); pg.tap('#knew')
     assert current() == first and text('#position') == 'Missed: 1 left', 'and again, until recalled'
     assert 'Forgot today' in text('#last')
