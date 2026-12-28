@@ -320,13 +320,18 @@ with sync_playwright() as p:
         if end: touch(end)
         sp.wait_for_timeout(50)
     question, still = lambda: sp.inner_text('#question'), lambda: sp.evaluate("document.querySelector('#card').style.transform") == ''
-    q = question(); drag(150); assert question() == q and sp.is_visible('#show') and not done(sp) and still(), 'nothing before the answer shows'
-    sp.wait_for_timeout(300); sp.tap('#question'); assert sp.is_visible('#knew')
+    # before the answer shows: a short drag leaves it covered, a long one answers, and undo doesn't give the answer away
+    q = question(); drag(50); assert question() == q and sp.is_visible('#show') and not done(sp) and still()
+    for dx, known in ((150, True), (-150, False)):
+        drag(dx); assert question() != q and [s['log'][-1][1] > 0 for s in done(sp).values()] == [known]
+        sp.tap('#undo'); assert question() == q and sp.is_visible('#show') and 'covered' in sp.get_attribute('#reply', 'class') and not done(sp)
+    # after it shows
+    sp.evaluate('notes.length = 0'); sp.tap('#question'); assert sp.is_visible('#knew')
     for dx, dy, end in ((50, 0, 'touchEnd'), (-50, 0, 'touchEnd'), (20, 150, 'touchEnd'), (150, 0, 'touchCancel')):
         drag(dx, dy, end=end); assert question() == q and not done(sp) and still(), (dx, dy, end)
     drag(150, end=None); assert sp.evaluate("document.querySelector('#card').className") == 'to-right'; shot(sp, '12-swipe'); touch('touchEnd'); wait(sp, "!document.querySelector('#show').hidden")
     assert question() != q and still() and [s['log'][-1][1] > 0 for s in done(sp).values()] == [True] and sp.evaluate('notes.length') == 6
-    assert set(sp.evaluate('notes')) == {'running'}, 'the tap that shows the answer has made the sound ready'
+    assert set(sp.evaluate('notes')) == {'running'}, 'an earlier tap has made the sound ready'
     q = question(); sp.tap('#card'); sp.evaluate('notes.length = 0'); drag(-150); assert question() != q and len(done(sp)) == 2 and sp.evaluate('notes.length') == 0
     assert sorted(s['log'][-1][1] > 0 for s in done(sp).values()) == [False, True]
     sp.tap('#card'); assert sp.is_visible('#knew'), 'a tap right after a swipe counts'

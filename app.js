@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
 import { canSpeak, speak, speakAfter, stop } from './speech.js';
-import { playKnew, readySound, soundLeft } from './sound.js';
+import { playKnew, soundLeft } from './sound.js';
 import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
@@ -134,7 +134,6 @@ function renderBetween() {
 function show() {
   if (!round?.cards.length || round.shown) return;
   round.shown = true;
-  try { readySound(); } catch {}
   renderReview();
 }
 
@@ -145,7 +144,7 @@ function hear() {
 
 let moving = false;  // true while the answered card slides away
 async function grade(remembered) {
-  if (!round?.shown || moving) return;
+  if (!round?.cards.length || moving) return;
   moving = true;
   stop();
   if (remembered) try { playKnew(); } catch {}  // without the sound, the answer still counts
@@ -167,21 +166,21 @@ function undo() {
   const last = moving ? null : undos.pop();
   if (!last) return;
   stop();
-  try { readySound(); } catch {}
-  round = { ...last.round, shown: true };
+  round = { ...last.round };  // an answer that was not shown stays covered
   stale ||= Boolean(last.stale);
-  heard = last.card;  // it was just read, so stay silent
+  heard = round.shown || last.card.dir === 'f' ? last.card : null;  // if it was just read, stay silent
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
   save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() }));
 }
 
-// Once the answer shows, a finger can swipe the card: right for "Knew it", left for "Forgot".
+// A finger can swipe the card: right for "Knew it", left for "Forgot". Also before the
+// answer shows, for a word you are sure about.
 // A mouse can't, so that it can still select text.
 let swipe = null;  // { card, pointer, x, y, at, dx }; dx is 0 until the finger clearly goes sideways
 
 function swipeStart(e) {
-  if (e.pointerType === 'mouse' || !e.isPrimary || !round?.shown || moving) return;
+  if (e.pointerType === 'mouse' || !e.isPrimary || !round?.cards.length || moving) return;
   swipe = { card: round.cards[0], pointer: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dx: 0 };
 }
 
@@ -207,7 +206,7 @@ function swipeEnd(e) {
   if (!dx) return;
   $('card').className = '';
   // Sync can have put another card on the screen meanwhile.
-  if (counts && round?.shown && round.cards[0] === card && !moving) return void grade(dx > 0);
+  if (counts && round?.cards[0] === card && !moving) return void grade(dx > 0);
   const from = $('card').style.transform;
   $('card').style.transform = '';
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('card').animate([{ transform: from }, { transform: 'none' }], 150);
@@ -430,7 +429,7 @@ $('file').addEventListener('change', importFile);
 addEventListener('keydown', e => {
   if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
-    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo }[e.key];
+    ArrowLeft: () => round?.shown && grade(false), ArrowRight: () => round?.shown && grade(true), z: undo, Z: undo }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
   e.preventDefault();
   if (!e.repeat) act();

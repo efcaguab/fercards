@@ -41,7 +41,7 @@ The app stores your answers, and works out every due date again from them when i
 
 ## Answering
 
-Tap the card to show the answer. Then swipe it right if you knew it, or left if you forgot. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←. A swipe does nothing until the answer shows.
+Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens.
 
 ## The voice
 
