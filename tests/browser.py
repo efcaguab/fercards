@@ -247,6 +247,7 @@ with sync_playwright() as p:
         vo.tap('#show'); assert said() == ([] if czech_first else [czech()]), 'read only once'
         vo.tap('[data-tab=words]'); vo.tap('[data-tab=review]'); assert said() == ['stop'], 'not read again after a look around'
         vo.tap('[data-speak]'); said(); vo.tap('#knew')
+        vo.wait_for_timeout(400)  # the voice waits for the sound
     assert len(directions) == 2 and said() == ['stop']; vo.tap('#undo-last'); assert said() == []
     vo.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en' })"); vo.tap('[data-speak]')
     assert said() == [] and 'No working Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
@@ -279,6 +280,27 @@ with sync_playwright() as p:
     one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[2:] == [['ahoj', 'cs-CZ', 'cs']]
     for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
+
+    # ---- Sound: only for "Knew it", and the voice waits for it ----
+    ctx7, so = device(); so.add_init_script(STAND_IN + '''window.notes = []; const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (at) { notes.push([this.context.state, this.frequency.value]); start.call(this, at); };
+      window.tappedAt = 0; window.spokeAfter = null; addEventListener('click', () => { tappedAt = performance.now(); spokeAfter = null; }, true);
+      const say = speechSynthesis.speak; speechSynthesis.speak = function (u) { if (u.text) spokeAfter ??= performance.now() - tappedAt; say.call(this, u); };''')
+    so.goto(URL); so.set_input_files('#file', as_file('w.json', words(60))); so.wait_for_selector('#card:visible')
+    def until_czech_next(button):  # answers cards until one is followed by a Czech question
+        for _ in range(20):
+            so.tap('#show'); so.evaluate('notes.length = 0'); so.tap(button)
+            played = so.evaluate('notes.length')
+            assert played == (6 if button == '#knew' else 0), (button, played)
+            if 'Czech →' in so.inner_text('#direction'): return
+        raise AssertionError('no Czech question')
+    until_czech_next('#knew'); wait(so, 'spokeAfter !== null'); assert 335 <= so.evaluate('spokeAfter') < 600, so.evaluate('spokeAfter')
+    until_czech_next('#forgot'); wait(so, 'spokeAfter !== null'); assert so.evaluate('spokeAfter') < 300, so.evaluate('spokeAfter')
+    until_czech_next('#knew'); so.evaluate("said.length = 0; document.querySelector('[data-tab=words]').click()"); so.wait_for_timeout(500)
+    assert not [s for s in so.evaluate('said') if isinstance(s, list)], 'leaving the card during the sound keeps the voice silent'
+    # after the app was in the background, the sound is made anew
+    so.tap('[data-tab=review]'); so.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
+    so.tap('#show'); so.evaluate('notes.length = 0'); so.tap('#knew'); assert so.evaluate('notes.length') == 6 and so.evaluate('notes[0][0]') != 'closed'
 
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
