@@ -13,7 +13,8 @@ const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 let tab = 'review';
 let round = null;    // { cards: [{ id, dir }], total, shown }, also kept while on another tab
 let goal = ROUND_SIZE;  // cards to answer today; asking for another round raises it
-let stale = false;   // true when the round must be worked out again: a new day, or answers from another device
+let roundDay = today();  // the day that the round and the goal are for
+let stale = false;   // true when the round must be worked out again, because of answers from another device
 let heard = null;    // the card of the round whose Czech was read aloud last
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
@@ -50,7 +51,6 @@ function startRound() {
   const current = round?.cards[0], at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
   if (at >= 0) { cards.splice(at, 1); cards.unshift(current); }
   round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown } : null;
-  undos = [];
   stale = false;
 }
 
@@ -71,7 +71,11 @@ function side(el, w, lang) {
 
 function renderReview() {
   if (round) round.cards = round.cards.filter(c => store.get(c.id));  // a word can be deleted meanwhile
-  if (stale ? !moving : !round && !undos.length) startRound();
+  if (!moving && roundDay !== today()) { roundDay = today(); goal = ROUND_SIZE; round = null; undos = []; }
+  if (stale && !moving) {
+    for (const u of undos) u.stale = true;  // what is left to do has changed since those answers
+    startRound();
+  } else if (!round && !undos.length) startRound();
   const playing = Boolean(round?.cards.length);
   $('round').hidden = !playing;
   $('between').hidden = playing || !store.words.size;
@@ -155,6 +159,7 @@ function undo() {
   if (!last) return;
   stop();
   round = { ...last.round, shown: true };
+  stale ||= Boolean(last.stale);
   heard = last.card;  // it was just read, so stay silent
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
@@ -353,7 +358,7 @@ click('forgot', () => grade(false));
 click('knew', () => grade(true));
 click('undo', undo);
 click('undo-last', undo);
-click('next-round', () => { goal = answeredOn(store.words, today()).length + ROUND_SIZE; startRound(); render(); });
+click('next-round', () => { goal = answeredOn(store.words, today()).length + ROUND_SIZE; undos = []; startRound(); render(); });
 click('edit-card', () => openEditor(round.cards[0].id));
 click('cancel', () => $('editor').close());
 click('delete', deleteWord);
@@ -389,11 +394,9 @@ store.onChange(source => {
 sync.watch(() => { if (tab === 'data') renderData(); });
 
 // Coming back to the app: another window may have changed the words, and a new
-// day may have begun, with its own round.
-let openedOn = today();
+// day may have begun, which renderReview notices.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return;
-  if (openedOn !== today()) { openedOn = today(); goal = ROUND_SIZE; stale = true; }
   await store.load();
   sync.sync();
 });

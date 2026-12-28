@@ -187,9 +187,13 @@ with sync_playwright() as p:
     now(da); db.tap('#show'); back(db); assert at(db) == '7 of 20' and db.is_visible('#show'), at(db)
     # news from the other device leaves a card that is still to do on the screen, with its answer
     db.tap('#show'); q = db.inner_text('#card')
-    da.evaluate("import('./schedule.js').then(async r => { const s = await import('./store.js'), c = r.makeRound(s.words, r.today())[4]; await s.setState(c.id, c.dir, r.answer(s.get(c.id), c.dir, true, r.today())); })")
-    now(da); now(db); assert at(db) == '8 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    other = "import('./schedule.js').then(async r => { const s = await import('./store.js'), c = r.makeRound(s.words, r.today())[4]; await s.setState(c.id, c.dir, r.answer(s.get(c.id), c.dir, true, r.today())); })"
+    da.evaluate(other); now(da); now(db); assert at(db) == '8 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
     db.tap('#knew'); assert at(db) == '9 of 20'
+    # and it leaves undo alone: the undone card is back, and what the other device did still counts
+    da.evaluate(other); now(da); now(db); assert at(db) == '10 of 20' and db.is_enabled('#undo'), at(db)
+    db.tap('#undo'); assert at(db) == '9 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    db.tap('#knew'); assert at(db) == '10 of 20'
     for _ in range(30):
         if not db.is_visible('#show'): break
         do(db, 1)
@@ -200,6 +204,10 @@ with sync_playwright() as p:
     db.tap('#next-round'); assert at(db) == '21 of 40'; do(db, 2); assert at(db) == '23 of 40'; db.reload(); db.wait_for_selector('#between:visible')
     # the next day starts over, also when the app was never closed
     da.clock.set_system_time('2027-01-11T00:05:00'); back(da); assert da.is_visible('#card') and at(da) == '1 of 20', at(da)
+    # an answer that was left showing is covered again the next day
+    da.tap('#show'); da.clock.set_system_time('2027-01-12T08:00:00'); back(da); assert da.is_visible('#show') and at(da) == '1 of 20', at(da)
+    # midnight in the middle of an extra round, with the app on the screen all the time
+    db.tap('#next-round'); assert at(db) == '23 of 42'; db.tap('#show'); db.clock.set_system_time('2027-01-11T00:05:00'); db.tap('#knew'); db.wait_for_timeout(200); assert at(db) == '2 of 20', at(db)
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
