@@ -12,6 +12,7 @@ const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 
 let tab = 'review';
 let round = null;    // { cards: [{ id, dir }], total, shown, knew, forgot }, also kept while on another tab
+let heard = null;    // the card of the round whose Czech was read aloud last
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
 
@@ -84,6 +85,11 @@ function renderReview() {
     $('reply').lang = 'en';
     $('reply').textContent = dir === 'f' ? 'What does it mean?' : 'How do you say it in Czech?';
   }
+  // Read the Czech once, as soon as it shows: with the question, or with the answer.
+  if (heard !== round.cards[0] && (dir === 'f' || round.shown) && !$('editor').open) {
+    heard = round.cards[0];
+    speak(w.cs);
+  }
   $('undo').disabled = !undos.length;
   $('show').hidden = round.shown;
   $('forgot').hidden = $('knew').hidden = !round.shown;
@@ -110,7 +116,6 @@ function show() {
   if (!round?.cards.length || round.shown) return;
   round.shown = true;
   renderReview();
-  speak(store.get(round.cards[0].id).cs);  // here and not earlier: an iPhone only starts to speak after a tap
 }
 
 // The speaker button. It is only on the Czech side, so it can't give away an answer.
@@ -132,6 +137,7 @@ async function grade(remembered) {
   if (!remembered) round.cards.splice(5, 0, card);  // comes back after a few others
   round.shown = false;
   round[remembered ? 'knew' : 'forgot']++;
+  heard = null;  // the last card of a round can come back at once
   $('card').className = '';
   moving = false;
   save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
@@ -142,6 +148,7 @@ function undo() {
   if (!last) return;
   stop();
   round = { ...last.round, shown: true };
+  heard = last.card;  // it was just read, so stay silent
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
   save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() }));
@@ -347,6 +354,7 @@ click('export', exportFile);
 click('sync-now', () => sync.sync());
 click('sync-off', () => sync.disconnect());
 $('form').addEventListener('submit', saveWord);
+$('editor').addEventListener('close', () => { if (tab === 'review') renderReview(); });  // a card that came up behind it is read now
 $('sync-form').addEventListener('submit', connectSync);
 $('cs').addEventListener('input', checkDouble);
 $('search').addEventListener('input', renderWords);

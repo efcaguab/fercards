@@ -5,6 +5,11 @@ export const canSpeak = Boolean(synth);
 // Some browsers load their voices only after the first time they are asked for.
 synth?.getVoices();
 
+// An iPhone only lets a page speak once it has done so during a tap. The first tap
+// or key therefore "speaks" an empty text, so that later cards can speak by themselves.
+const unlock = () => { if (synth && !synth.speaking) synth.speak(new SpeechSynthesisUtterance('')); };
+for (const first of ['click', 'keydown']) window.addEventListener(first, unlock, { once: true });
+
 // "(na)psat" is read as one word. "už (už ne)" and "no..." are read with a pause.
 export const spoken = text => text.replace(/(\p{L})\((\p{L}+)\)|\((\p{L}+)\)(?=\p{L})/gu, '$1$2$3')
   .replace(/[()\n…]|\.{2,}/g, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '').trim();

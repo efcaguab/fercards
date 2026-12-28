@@ -166,24 +166,28 @@ with sync_playwright() as p:
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
-    vo.add_init_script('''window.said = []; window.voices = []; window.last = null;
+    STAND_IN = '''window.said = []; window.voices = []; window.last = null;
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, cancel() { this.speaking = false; said.push('stop'); },
-        speak(u) { this.speaking = true; last = u; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });''')
+        speak(u) { if (!u.text) return said.push('empty'); this.speaking = true; last = u; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });'''
+    vo.add_init_script(STAND_IN)
     said = lambda: vo.evaluate('said.splice(0)')
     talk = words(20)
     for w in talk['words']: w['cs'] += ' (nebo\ntak)...'
     vo.goto(URL); vo.set_input_files('#file', as_file('w.json', talk)); vo.wait_for_selector('#card:visible')
-    directions = set()
+    czech = lambda: [vo.inner_text('#card .cs strong').replace(' (nebo\ntak)...', ', nebo, tak'), 'cs-CZ', None]  # an empty list of voices still speaks
+    directions, first = set(), said()
+    vo.evaluate("document.querySelector('#position').click()"); assert said() == ([] if first else ['empty']), 'the first tap lets an iPhone speak later'
     for i in range(20):
         czech_first = 'Czech →' in vo.inner_text('#direction'); directions.add(czech_first)
-        assert said() == [] and vo.locator('#card [data-speak]').count() == czech_first, 'silent, and no button, until the Czech shows'
+        now_said = first if i == 0 else said()[1:]
+        assert vo.locator('#card [data-speak]').count() == czech_first and now_said == ([czech()] if czech_first else []), 'the Czech is read when it shows, and not before'
         if czech_first:
-            vo.tap('[data-speak]'); assert len(said()) == 1 and vo.is_visible('#show'), 'hearing the question does not show the answer'
-        vo.tap('#show'); cs = vo.inner_text('#card .cs strong').replace(' (nebo\ntak)...', ', nebo, tak')
-        assert said()[-1] == [cs, 'cs-CZ', None], 'an empty list of voices still speaks'
-        vo.tap('#knew'); assert said() == ['stop'], 'the next card starts silent'
-    assert len(directions) == 2; vo.tap('#undo-last'); assert said() == []
+            vo.tap('[data-speak]'); assert said() == ['stop', czech()] and vo.is_visible('#show'), 'hearing the question again does not show the answer'
+        vo.tap('#show'); assert said() == ([] if czech_first else [czech()]), 'read only once'
+        vo.tap('[data-tab=words]'); vo.tap('[data-tab=review]'); assert said() == ['stop'], 'not read again after a look around'
+        vo.tap('[data-speak]'); said(); vo.tap('#knew')
+    assert len(directions) == 2 and said() == ['stop']; vo.tap('#undo-last'); assert said() == []
     vo.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en' })"); vo.tap('[data-speak]')
     assert said() == [] and 'No working Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
     vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'online', localService: false })"); vo.tap('[data-speak]'); assert said() == [], 'no online voices'
@@ -196,7 +200,15 @@ with sync_playwright() as p:
     hidden = lambda: vo.evaluate("document.querySelector('#toast').hidden")
     vo.evaluate("document.querySelector('#toast').hidden = true; last.onerror({ error: 'canceled' })"); assert hidden()
     vo.evaluate("last.onerror({ error: 'synthesis-failed' })"); assert not hidden()
-    vo.tap('#knew'); vo.tap('#next-round'); vo.tap('#show'); vo.tap('#knew'); vo.tap('#show'); said(); vo.tap('#undo'); assert said() == ['stop'], 'undo stops it too'
+    vo.tap('#knew'); vo.tap('#next-round'); vo.tap('#show'); vo.tap('#knew'); vo.tap('#show'); said(); vo.tap('[data-speak]'); said(); vo.tap('#undo'); assert said() == ['stop'], 'undo stops it, and stays silent'
+    # a single forgotten card comes back at once and is read again; one that comes up behind the form is read when the form closes
+    ctx6, one = device(); one.add_init_script(STAND_IN); one.goto(URL)
+    one.tap('nav [data-add]'); one.evaluate('''Promise.all([import('./store.js'), import('./schedule.js')]).then(([s, { today }]) =>
+      s.mergeIn([{ id: 'a', cs: 'ahoj', en: 'hi', note: '', from: 'me', added: 0, changed: 0, f: null, r: { at: 1, log: [[today(), 1]] } }], 'user'))''')
+    spoken = lambda: [s for s in one.evaluate('said') if isinstance(s, list)]
+    assert spoken() == []; one.tap('#cancel'); wait(one, 'said.some(Array.isArray)'); assert spoken() == [['ahoj', 'cs-CZ', None]]
+    one.reload(); one.wait_for_selector('#card:visible'); assert 'Czech →' in one.inner_text('#direction') and spoken() == [['ahoj', 'cs-CZ', None]]
+    one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[-2:] == ['stop', ['ahoj', 'cs-CZ', None]]
     for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
 
