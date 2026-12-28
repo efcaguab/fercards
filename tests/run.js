@@ -77,10 +77,10 @@ assert.equal(new Set(first.map(c => c.id)).size, 20);
 const reverse = first.filter(c => c.dir === 'r').length;
 assert(reverse >= 5 && reverse <= 15, `reverse cards in the first round: ${reverse}`);
 
-// Due cards come before new ones, and own words before Mochi ones.
+// New cards of own words come first, then due cards, then new Mochi ones.
 words.set('mine', { from: 'me', f: null, r: null });
 words.get('w7').r = { d: 4, again: false, at: 1, log: [[3, 1]] };
-assert.deepEqual(S.makeRound(words, 5).slice(0, 2).map(c => c.id), ['w7', 'mine']);
+assert.deepEqual(S.makeRound(words, 5).slice(0, 2).map(c => c.id), ['mine', 'w7']);
 
 // The day's 20 go on where they stopped, whichever cards were answered.
 const deck = new Map(Array.from({ length: 60 }, (_, i) => ['w' + i, { id: 'w' + i, from: 'me', f: null, r: null }]));
@@ -99,6 +99,37 @@ assert.equal(S.makeRound(deck, DAY + 1).length, 20, 'a new day has its own 20');
 // With few words, the other directions wait for the next round.
 const few = new Map([['a', { id: 'a', from: 'me', f: S.answer(word(), 'f', true, DAY, 1), r: null }]]);
 assert.deepEqual([S.makeRound(few, DAY).length, S.makeRound(few, DAY, 21).length], [0, 1]);
+
+// With many cards due, up to 5 a day are new ones of own words, also when the round is worked out again.
+const busy = new Map(Array.from({ length: 60 }, (_, i) => ['m' + i, { id: 'm' + i, from: 'mochi', f: { d: 50, again: false, at: 1, log: [[40, 1]] }, r: null }]));
+const reply = (c, ok, day) => { busy.get(c.id)[c.dir] = S.answer(busy.get(c.id), c.dir, ok, day, 1); };
+const ownIn = cards => cards.filter(c => c.id[0] === 'o').length;
+assert.equal(ownIn(S.makeRound(busy, DAY)), 0);
+S.makeRound(busy, DAY).slice(0, 2).forEach(c => reply(c, true, DAY));
+for (let i = 0; i < 10; i++) busy.set('o' + i, { id: 'o' + i, from: 'me', f: null, r: null });  // added partway through the day
+const mixed = S.makeRound(busy, DAY);
+assert.deepEqual([mixed.length, ownIn(mixed), ownIn(mixed.slice(0, 5))], [18, 5, 5]);
+reply(mixed[0], false, DAY); reply(mixed[1], true, DAY);
+assert.deepEqual(names(S.makeRound(busy, DAY)), names([...mixed.slice(2), mixed[0]]), 'a forgotten one keeps its place');
+reply(mixed[0], true, DAY);
+mixed.slice(2).forEach(c => reply(c, true, DAY));
+assert.equal(ownIn(S.makeRound(busy, DAY, 40)), 0, 'another round gives no more than the 5 of the day');
+assert.equal(ownIn(S.makeRound(busy, DAY + 1)), 5, 'the next day has 5 again');
+
+// A due card of an own word is asked before that word's new direction, unless many older cards are due.
+const halfway = [['a', { id: 'a', from: 'me', f: { d: DAY - 1, again: true, at: 1, log: [[DAY - 1, 0]] }, r: null }]];
+assert.deepEqual(names(S.makeRound(new Map(halfway), DAY)), ['fa']);
+const older = Array.from({ length: 60 }, (_, i) => ['m' + i, { id: 'm' + i, from: 'mochi', f: { d: 50, again: false, at: 1, log: [[40, 1]] }, r: null }]);
+assert.equal(names(S.makeRound(new Map([...older, ...halfway]), DAY))[0], 'ra');
+
+// The card on the screen keeps its place when new own words arrive near the end of the 20.
+const late = new Map(older);
+S.makeRound(late, DAY).slice(0, 17).forEach(c => { late.get(c.id)[c.dir] = S.answer(late.get(c.id), c.dir, true, DAY, 1); });
+const onScreen = S.makeRound(late, DAY)[0];
+for (let i = 0; i < 5; i++) late.set('o' + i, { id: 'o' + i, from: 'me', f: null, r: null });
+assert.deepEqual([names(S.makeRound(late, DAY, 20, onScreen))[0], ownIn(S.makeRound(late, DAY, 20, onScreen))], [names([onScreen])[0], 2]);
+const newOne = S.makeRound(busy, DAY + 1)[3];
+assert.equal(ownIn(S.makeRound(busy, DAY + 1, 20, newOne)), 5, 'a new card on the screen is one of the 5');
 
 // Known with wrong accents: known for the schedule, and back once that day, also when wrong again.
 const slip = (w, day) => S.answer(w, 'f', true, day, 1, true);

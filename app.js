@@ -48,9 +48,9 @@ const lastText = state => seen(state) ? `${!lastAnswer(state) ? 'Forgot' : state
 
 // Starts or continues today's round. A card that is on the screen stays there if it is still to do.
 function startRound() {
-  const cards = makeRound(store.words, today(), goal);
+  const current = round?.cards[0], cards = makeRound(store.words, today(), goal, current);
   const finished = answeredOn(store.words, today()).filter(c => !c.back).length;
-  const current = round?.cards[0], at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
+  const at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
   if (at >= 0) { cards.splice(at, 1); cards.unshift(current); }
   round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown, typed: at >= 0 ? round.typed : '' } : null;
   stale = false;
