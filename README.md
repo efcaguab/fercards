@@ -42,11 +42,11 @@ The app stores your answers, and works out every due date again from them when i
 
 ## Typing the answer
 
-From English to Czech you can tap the lower half of the card and type the answer there, or just show it. The typed text then appears above the right one with the wrong letters marked, and “_” where letters are missing. A mostly different word gets no marks. If it is right, or only its accents are wrong, there is just “Next”. Otherwise you still choose “Forgot” or “Knew it” yourself, because another word can be right too.
+From English to Czech you can tap the lower half of the card and type the answer there, or just show it. The typed text then appears above the right one with the wrong letters marked, and “_” where letters are missing. A mostly different word gets no marks. If it is right, or only its accents are wrong, “Next” counts it as known. Otherwise “Next” counts it as forgotten, and “I was right” overrules that, because another word can be right too.
 
 Capitals and punctuation don't count. “ten”, “ta”, “to” or “já” in front can be left out, but a wrong one is marked. So can a part in brackets. A card with several forms, such as “přijít, já přijdu”, accepts any one of them. A sentence, which ends in a full stop, question mark or exclamation mark, has to be complete.
 
-On a computer, Enter goes to the box, Enter again shows the answer, and after a right one Enter is also “Next”.
+On a computer, Enter goes to the box, Enter again shows the answer, and then Enter is “Next”.
 
 ## The voice
 

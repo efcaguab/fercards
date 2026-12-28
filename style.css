@@ -75,6 +75,9 @@ progress::-moz-progress-bar { background: var(--ink) }
 #undo { border-color: var(--line); font-size: 16px !important; padding: 0 12px }
 #show, #forgot, #knew { flex: 1 }
 #show, #knew { background: var(--ink); color: var(--bg) }
+/* Next is always the black button on the right, also when it means Forgot */
+#forgot.next { order: 1; background: var(--ink); color: var(--bg) }
+#forgot.next ~ #knew { background: none; color: inherit }
 @media (prefers-reduced-motion: no-preference) {
   #card { animation: arrive .16s ease-out }
   #card.gone-right { animation: right .17s ease-in forwards; border-color: #2f9e55 }

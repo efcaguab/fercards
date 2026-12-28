@@ -18,6 +18,7 @@ let roundDay = today();  // the day that the round and the goal are for
 let stale = false;   // true when the round must be worked out again, because of answers from another device
 let heard = null;    // the card of the round whose Czech was read aloud last
 let boxFor = null;   // the card of the round that the text in the answer box is for
+let next = null;     // 'knew' or 'forgot': the button that is Next, after a typed answer
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
 
@@ -132,11 +133,16 @@ function renderReview() {
   }
   $('undo').disabled = !undos.length;
   $('show').hidden = round.shown;
-  // Typed right, or with only the accents wrong, there is nothing left to ask.
-  const proven = ['right', 'accents'].includes(checked?.result);
+  // After a typed answer, one of the two buttons becomes Next. A wrong one can still be
+  // overruled, because another word can be right too.
+  next = !checked ? null : ['right', 'accents'].includes(checked.result) ? 'knew' : 'forgot';
   $('knew').hidden = !round.shown;
-  $('forgot').hidden = !round.shown || proven;
-  $('knew').firstChild.data = proven ? 'Next' : 'Knew it';
+  $('forgot').hidden = !round.shown || next === 'knew';
+  for (const [id, text, key] of [['forgot', 'Forgot', '←'], ['knew', next ? 'I was right' : 'Knew it', '→']]) {
+    $(id).classList.toggle('next', id === next);
+    $(id).firstChild.data = id === next ? 'Next' : text;
+    $(id).lastChild.textContent = id === next ? 'Enter' : key;
+  }
 }
 
 // Shown after a round, and when nothing is left to review.
@@ -173,7 +179,7 @@ function hear() {
 
 let moving = false;  // true while the answered card slides away
 async function grade(remembered) {
-  if (!round?.shown || moving || !remembered && $('forgot').hidden) return;
+  if (!round?.shown || moving || !remembered && next === 'knew') return;
   moving = true;
   stop();
   const card = round.cards[0], before = store.get(card.id)[card.dir];
@@ -412,11 +418,11 @@ $('file').addEventListener('change', importFile);
 
 // While reviewing: Space only ever shows the answer (or starts the next round),
 // ← means forgot, → means knew it, Z undoes. Enter goes to the answer box, from there
-// shows the answer, and is Next. In the box all other keys type, except Space while it is empty.
+// shows the answer, and then is Next. In the box all other keys type, except Space while it is empty.
 function enter(inBox) {
   if (inBox) show();
   else if (!$('typing').hidden) $('box').focus();
-  else if (!$('knew').hidden && $('forgot').hidden) grade(true);
+  else if (round.shown && next) grade(next === 'knew');
 }
 addEventListener('keydown', e => {
   if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;

@@ -239,7 +239,8 @@ with sync_playwright() as p:
     ty.tap('#undo'); assert 'Spelled right' in ty.inner_text('#reply'); ty.tap('#knew'); assert ty.input_value('#box') == ''
     # only the accents wrong: known, and back once at the end, also after closing the app
     first = slip(); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'comes back once' in ty.inner_text('#reply'); shot(ty, '15-accent'); assert not ty.is_visible('#forgot'); ty.tap('#knew')
-    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); assert ty.is_visible('#forgot') and ty.inner_text('#knew') == 'Knew it'; ty.tap('#knew')
+    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); assert (ty.inner_text('#forgot'), ty.inner_text('#knew')) == ('Next', 'I was right')
+    ty.tap('#forgot'); assert 'Missed' not in ty.inner_text('#position'); ty.tap('#undo'); assert ty.inner_text('#forgot') == 'Next', 'undo brings back the same buttons'; ty.tap('#knew')
     assert ty.inner_text('#position') == '5 of 8', ty.inner_text('#position')
     ty.wait_for_timeout(200); ty.reload(); ty.wait_for_selector('#box:visible'); assert ty.inner_text('#position') == '5 of 8'
     for _ in range(4): ty.tap('#show'); ty.tap('#knew')
@@ -250,7 +251,7 @@ with sync_playwright() as p:
     ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', as_file('w.json', typing)); tc.wait_for_selector('#box:visible')
     tc.click('#typing kbd', force=True); assert tc.is_visible('#show') and tc.evaluate('document.activeElement.id') == 'box', 'the key hint is part of the box'
     tc.evaluate('document.activeElement.blur()'); tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
-    tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
+    tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; shot(tc, '18-computer-wrong'); tc.keyboard.press('Enter'); assert tc.evaluate("import('./store.js').then(s => [...s.words.values()].filter(w => w.r?.again).length)") == 1, 'Next after a wrong answer means forgotten'; tc.wait_for_selector('#box:visible')
     tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#forgot') and not tc.locator('#typed').count()
     tc.keyboard.press('Enter'); assert tc.is_visible('#forgot'), 'Enter never grades by itself'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
     # typed right: Enter goes on, and there is no Forgot, not even with its key
