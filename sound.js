@@ -8,15 +8,20 @@ const LENGTH = 345;  // milliseconds until the last note has faded
 
 let audio = null, end = 0;
 
+function drop() {
+  audio?.close().catch(() => {});
+  audio = null;
+}
+
 // An iPhone can leave the sound stuck after switching apps. So it is dropped when
 // the app goes to the background, and made again at the next tap.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { audio?.close().catch(() => {}); audio = null; }
-});
+document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
 
 // Call it during a tap or key press, or the browser may refuse to play.
 export function playKnew() {
   if (!window.AudioContext) return;
+  // Notes given to a paused one, after a call for example, would all play at once later.
+  if (audio?.state !== 'running') drop();
   audio ??= new AudioContext();
   if (audio.state !== 'running') audio.resume().catch(() => {});
   for (const [pitch, start] of NOTES) for (const [multiple, loud, fade] of WAVES) {

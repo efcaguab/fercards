@@ -283,7 +283,7 @@ with sync_playwright() as p:
 
     # ---- Sound: only for "Knew it", and the voice waits for it ----
     ctx7, so = device(); so.add_init_script(STAND_IN + '''window.notes = []; const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (at) { notes.push([this.context.state, this.frequency.value]); start.call(this, at); };
+      OscillatorNode.prototype.start = function (at) { notes.push(this.frequency.value); window.audio = this.context; start.call(this, at); };
       window.tappedAt = 0; window.spokeAfter = null; addEventListener('click', () => { tappedAt = performance.now(); spokeAfter = null; }, true);
       const say = speechSynthesis.speak; speechSynthesis.speak = function (u) { if (u.text) spokeAfter ??= performance.now() - tappedAt; say.call(this, u); };''')
     so.goto(URL); so.set_input_files('#file', as_file('w.json', words(60))); so.wait_for_selector('#card:visible')
@@ -299,8 +299,15 @@ with sync_playwright() as p:
     until_czech_next('#knew'); so.evaluate("said.length = 0; document.querySelector('[data-tab=words]').click()"); so.wait_for_timeout(500)
     assert not [s for s in so.evaluate('said') if isinstance(s, list)], 'leaving the card during the sound keeps the voice silent'
     # after the app was in the background, the sound is made anew
+    fresh = lambda: (so.evaluate('window.old = window.audio; notes.length = 0'), so.tap('#show'), so.tap('#knew'), so.evaluate('notes.length === 6 && audio !== old'))[-1]
     so.tap('[data-tab=review]'); so.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
-    so.tap('#show'); so.evaluate('notes.length = 0'); so.tap('#knew'); assert so.evaluate('notes.length') == 6 and so.evaluate('notes[0][0]') != 'closed'
+    wait(so, "audio.state === 'closed'"); assert fresh()
+    # also after it was paused, so that no notes pile up; and while it runs, the same one is used
+    wait(so, "audio.state === 'running'"); assert not fresh()
+    so.evaluate('audio.suspend()'); wait(so, "audio.state === 'suspended'"); assert fresh(); wait(so, "old.state === 'closed'")
+    # a sound that fails doesn't get in the way of the answer
+    so.evaluate("audio.suspend(); window.AudioContext = class { constructor() { throw new Error('no sound'); } }; 0"); wait(so, "audio.state === 'suspended'")
+    so.wait_for_timeout(200); n = len(done(so)); so.tap('#show'); so.tap('#knew'); so.wait_for_selector('#show:visible'); so.wait_for_timeout(200); assert len(done(so)) == n + 1
 
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')

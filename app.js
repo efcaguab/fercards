@@ -147,7 +147,7 @@ async function grade(remembered) {
   if (!round?.shown || moving) return;
   moving = true;
   stop();
-  if (remembered) playKnew();
+  if (remembered) try { playKnew(); } catch {}  // without the sound, the answer still counts
   const card = round.cards[0], before = store.get(card.id)[card.dir];
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
