@@ -46,8 +46,8 @@ nav [aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 3p
 #round header { display: flex; align-items: center; gap: 12px }
 #position { white-space: nowrap; font-variant-numeric: tabular-nums }
 #edit-card { border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px }
-progress { appearance: none; -webkit-appearance: none; flex: 1; height: 6px; border: 0; background: var(--line); border-radius: 3px; overflow: hidden }
-progress::-webkit-progress-bar { background: var(--line) }
+progress { appearance: none; -webkit-appearance: none; flex: 1; height: 6px; border: 0; background: var(--track); --track: linear-gradient(to right, var(--ta) var(--answered, 0%), var(--line) 0); border-radius: 3px; overflow: hidden }
+progress::-webkit-progress-bar { background: var(--track) }
 progress::-webkit-progress-value { background: var(--ink) }
 progress::-moz-progress-bar { background: var(--ink) }
 #card { flex: 1; min-height: 240px; max-height: 620px; display: grid; grid-template-rows: auto 1fr 1fr; border-radius: 18px; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; border: 2px solid var(--line) }

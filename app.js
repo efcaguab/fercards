@@ -54,6 +54,9 @@ function startRound() {
   stale = false;
 }
 
+// Forgotten today and not yet recalled.
+const missed = state => Boolean(state?.again) && lastSeen(state) === today();
+
 // Colour by gender, only when the word has a single article.
 function gender(cs) {
   const articles = new Set(cs.toLowerCase().split(/,\s*/).map(part => part.match(/^(ten|ta|to) /)?.[1]).filter(Boolean));
@@ -84,9 +87,12 @@ function renderReview() {
   if (!playing) return renderBetween();
 
   const { id, dir } = round.cards[0], w = store.get(id);
-  $('position').textContent = `${Math.min(round.total, round.total - round.cards.length + 1)} of ${round.total}`;
+  // First every card once, then the missed ones until each is recalled.
+  const left = round.cards.filter(c => !missed(store.get(c.id)[c.dir])).length;
+  $('position').textContent = missed(w[dir]) ? `Missed: ${round.cards.length - left} left` : `${round.total - left + 1} of ${round.total}`;
   $('progress').max = round.total;
   $('progress').value = Math.max(0, round.total - round.cards.length);
+  $('progress').style.setProperty('--answered', `${100 * (round.total - left) / round.total}%`);  // the missed part is red
   $('direction').textContent = DIRECTION[dir];
   $('last').textContent = lastText(w[dir]);
   side($('question'), w, dir === 'f' ? 'cs' : 'en');
@@ -146,7 +152,7 @@ async function grade(remembered) {
   await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
 
   round.cards.shift();
-  if (!remembered) round.cards.splice(5, 0, card);  // comes back after a few others
+  if (!remembered) round.cards.push(card);  // comes back at the end, until it is recalled
   round.shown = false;
   heard = null;  // the last card of a round can come back at once
   $('card').className = '';

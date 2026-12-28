@@ -72,14 +72,19 @@ with sync_playwright() as p:
     # undo a wrong answer
     pg.tap('#undo'); assert current() == first and pg.is_visible('#knew') and not done(pg)
     pg.tap('#forgot'); seen = []
-    for i in range(5): seen.append(current()); pg.tap('#show'); pg.tap('#knew')
-    assert first not in seen and current() == first, 'a forgotten card returns after five others'
+    assert text('#position') == '2 of 20'
+    for i in range(19): seen.append(current()); kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#forgot' if i == 9 else '#knew')
+    assert first not in seen and current() == first and text('#position') == 'Missed: 2 left', 'forgotten cards return after all others'
+    bar = lambda: pg.evaluate("[progress.value, progress.max, progress.style.getPropertyValue('--answered')]")
+    assert bar() == [18, 20, '100%'], bar()  # 18 done, and red up to the end for the 2 missed
+    shot(pg, '03-missed'); pg.tap('#show'); pg.tap('#forgot'); assert current() == seen[9]; pg.tap('#show'); pg.tap('#knew')
+    assert current() == first and text('#position') == 'Missed: 1 left', 'and again, until recalled'
     assert 'Forgot today' in text('#last')
     # several undos in a row
-    pg.tap('#undo'); pg.tap('#undo'); assert current() == seen[3]; pg.tap('#knew'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
+    pg.tap('#undo'); pg.tap('#undo'); assert current() == first; pg.tap('#forgot'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
     # leave in the middle, look around, come back to the same card
     pg.tap('[data-tab=words]'); assert pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
-    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '6' in text('#numbers')
+    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '22' in text('#numbers')
     pg.tap('[data-tab=data]'); shot(pg, '06-data')
     pg.tap('[data-tab=review]'); assert current() == first
     # edit from inside the review
@@ -94,7 +99,7 @@ with sync_playwright() as p:
     for i in range(30):
         if not pg.is_visible('#show'): break
         kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#knew')
-    assert len(kinds) == 2 and 'Done for today' in text('#between') and 'forgot 1 today' in text('#between'); shot(pg, '08-between')
+    assert len(kinds) == 2 and 'Done for today' in text('#between') and 'forgot 2 today' in text('#between'); shot(pg, '08-between')
     pg.tap('#undo-last'); assert pg.is_visible('#knew'); pg.tap('#knew')
     pg.tap('#next-round'); assert text('#question') in ('<b>nový', 'new')
     # words: search without accents, delete and bring back
@@ -182,18 +187,26 @@ with sync_playwright() as p:
     connect(da, 'me/words', 'good'); connect(db, 'me/words', 'good')
     da.tap('[data-tab=review]'); db.tap('[data-tab=review]'); assert at(da) == at(db) == '1 of 20'
     do(da, 6); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '7 of 20', at(da)
-    do(da, 1, '#forgot'); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '7 of 20', 'a forgotten card is not finished'
+    do(da, 1, '#forgot'); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '8 of 20', 'a forgotten card is counted once'
     # the other device was open all along, with its answer showing: it goes on from there
-    now(da); db.tap('#show'); back(db); assert at(db) == '7 of 20' and db.is_visible('#show'), at(db)
+    now(da); db.tap('#show'); back(db); assert at(db) == '8 of 20' and db.is_visible('#show'), at(db)
     # news from the other device leaves a card that is still to do on the screen, with its answer
     db.tap('#show'); q = db.inner_text('#card')
     other = "import('./schedule.js').then(async r => { const s = await import('./store.js'), c = r.makeRound(s.words, r.today())[4]; await s.setState(c.id, c.dir, r.answer(s.get(c.id), c.dir, true, r.today())); })"
-    da.evaluate(other); now(da); now(db); assert at(db) == '8 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
-    db.tap('#knew'); assert at(db) == '9 of 20'
-    # and it leaves undo alone: the undone card is back, and what the other device did still counts
-    da.evaluate(other); now(da); now(db); assert at(db) == '10 of 20' and db.is_enabled('#undo'), at(db)
-    db.tap('#undo'); assert at(db) == '9 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    da.evaluate(other); now(da); now(db); assert at(db) == '9 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
     db.tap('#knew'); assert at(db) == '10 of 20'
+    # and it leaves undo alone: the undone card is back, and what the other device did still counts
+    da.evaluate(other); now(da); now(db); assert at(db) == '11 of 20' and db.is_enabled('#undo'), at(db)
+    db.tap('#undo'); assert at(db) == '10 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    db.tap('#knew'); assert at(db) == '11 of 20'
+    # the same for a card that was forgotten by mistake: it is not a missed one any more
+    db.tap('#show'); q = db.inner_text('#card'); db.tap('#forgot'); assert at(db) == '12 of 20'
+    da.evaluate(other); now(da); now(db); assert at(db) == '13 of 20', at(db)
+    db.tap('#undo'); assert at(db) == '12 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    db.tap('#knew'); assert at(db) == '13 of 20'
+    # closing the app with only missed cards left goes on with those
+    while 'of 20' in at(db): do(db, 1)
+    db.reload(); db.wait_for_selector('#card:visible'); assert at(db) == 'Missed: 1 left' and 'Forgot today' in db.inner_text('#last'), at(db)
     for _ in range(30):
         if not db.is_visible('#show'): break
         do(db, 1)
