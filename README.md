@@ -13,6 +13,7 @@ Plain JavaScript, no framework, no build step.
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
+| `speech.js` | Reads the Czech aloud with the voice built into the device. |
 | `app.js` | The screens and buttons. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 
@@ -34,6 +35,10 @@ What the app decides itself, all in `schedule.js`:
 - Each word is asked in both directions, and each direction has its own schedule.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
+
+## The voice
+
+“Show answer” also reads the Czech aloud, in both directions, and the speaker button on the Czech side repeats it. The voice comes with the phone or computer, so it differs between devices. Without a Czech voice the app stays silent, and the speaker button says so.
 
 ## Put it online
 

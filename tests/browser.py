@@ -164,6 +164,31 @@ with sync_playwright() as p:
     shot(pc, '12-computer-data')
     ctx2.unroute('https://api.github.com/**'); ctx2.route('https://api.github.com/**', lambda r: r.abort()); now(pc); assert 'No connection' in pc.inner_text('#sync-status')
 
+    # ---- Voice, with a stand-in that writes down what it is asked to say ----
+    ctx5, vo = device()
+    vo.add_init_script('''window.said = []; window.voices = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, cancel() { this.speaking = false; said.push('stop'); },
+        speak(u) { this.speaking = true; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });''')
+    said = lambda: vo.evaluate('said.splice(0)')
+    talk = words(20)
+    for w in talk['words']: w['cs'] += ' (nebo\ntak)...'
+    vo.goto(URL); vo.set_input_files('#file', as_file('w.json', talk)); vo.wait_for_selector('#card:visible')
+    directions = set()
+    for i in range(20):
+        czech_first = 'Czech →' in vo.inner_text('#direction'); directions.add(czech_first)
+        assert said() == [] and vo.locator('#card [data-speak]').count() == czech_first, 'silent, and no button, until the Czech shows'
+        if czech_first:
+            vo.tap('[data-speak]'); assert len(said()) == 1 and vo.is_visible('#show'), 'hearing the question does not show the answer'
+        vo.tap('#show'); cs = vo.inner_text('#card .cs strong').replace(' (nebo\ntak)...', ', nebo, tak')
+        assert said()[-1] == [cs, 'cs-CZ', None], 'an empty list of voices still speaks'
+        vo.tap('#knew'); assert said() == ['stop'], 'the next card starts silent'
+    assert len(directions) == 2; vo.tap('#undo-last'); assert said() == []
+    vo.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en' })"); vo.tap('[data-speak]')
+    assert said() == [] and 'No Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
+    vo.evaluate("voices.push({ lang: 'cs_CZ', voiceURI: 'plain' })"); vo.tap('[data-speak]'); assert said()[-1][2] == 'plain'
+    vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'com.apple.voice.enhanced.cs-CZ.Zuzana' })"); vo.tap('[data-speak]'); assert 'enhanced' in said()[-1][2]
+
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); sm.wait_for_selector('#card:visible'); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
     assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top")

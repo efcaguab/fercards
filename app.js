@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
+import { canSpeak, speak, stop } from './speech.js';
 import { DIRECTIONS, answer, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
@@ -51,10 +52,13 @@ function gender(cs) {
   return articles.size === 1 ? [...articles][0] : '';
 }
 
+const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
+
 function side(el, w, lang) {
   el.className = lang === 'cs' ? `cs ${gender(w.cs)}` : '';
   el.lang = lang;
-  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '');
+  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '') +
+    (lang === 'cs' && canSpeak ? `<button type="button" data-speak aria-label="Hear the Czech">${SPEAKER}</button>` : '');
 }
 
 function renderReview() {
@@ -106,12 +110,19 @@ function show() {
   if (!round?.cards.length || round.shown) return;
   round.shown = true;
   renderReview();
+  speak(store.get(round.cards[0].id).cs);  // here and not earlier: an iPhone only starts to speak after a tap
+}
+
+// The speaker button. It is only on the Czech side, so it can't give away an answer.
+function hear() {
+  if (!speak(store.get(round.cards[0].id).cs)) toast('No Czech voice found on this device.');
 }
 
 let moving = false;  // true while the answered card slides away
 async function grade(remembered) {
   if (!round?.shown || moving) return;
   moving = true;
+  stop();
   const card = round.cards[0], before = store.get(card.id)[card.dir];
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
@@ -317,9 +328,10 @@ document.addEventListener('click', e => {
   if (button.dataset.tab) go(button.dataset.tab);
   else if ('add' in button.dataset) openEditor(null);
   else if ('import' in button.dataset) $('file').click();
+  else if ('speak' in button.dataset) hear();
   else if (button.dataset.id) openEditor(button.dataset.id);
 });
-click('card', show);
+click('card', e => { if (!e.target.closest('button')) show(); });
 click('show', show);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
