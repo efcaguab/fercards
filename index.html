@@ -27,16 +27,16 @@
     </header>
     <div id="card">
       <p id="meta"><span id="direction"></span><span id="last"></span></p>
-      <section id="question"></section>
-      <section id="typing" hidden>
-        <input id="box" lang="cs" maxlength="200" aria-label="Your answer in Czech, optional" placeholder="How do you say it in Czech?" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        <kbd>Enter</kbd>
-      </section>
+      <div id="ask">
+        <section id="question"></section>
+        <p id="typed" lang="cs" hidden></p>
+      </div>
+      <section id="keys" hidden></section>
       <section id="reply"></section>
     </div>
     <footer>
-      <button id="undo" type="button">Undo<kbd>Z</kbd></button>
-      <button id="show" type="button">Show answer<kbd>Space</kbd></button>
+      <button id="undo" type="button">Undo<kbd data-undo></kbd></button>
+      <button id="show" type="button">Show answer<kbd>Enter</kbd></button>
       <button id="forgot" type="button">Forgot<kbd>←</kbd></button>
       <button id="knew" type="button">Knew it<kbd>→</kbd></button>
     </footer>
@@ -45,7 +45,7 @@
     <h1 id="between-title"></h1>
     <p id="between-text"></p>
     <button id="next-round" type="button" class="main">Next round<kbd>Space</kbd></button>
-    <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
+    <button id="undo-last" type="button">Undo last answer<kbd data-undo></kbd></button>
   </div>
   <div id="empty" hidden>
     <h1>No words yet</h1>
@@ -119,6 +119,7 @@
   <form id="form">
     <h2 id="editor-title"></h2>
     <label>Czech <input id="cs" lang="cs" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button id="accept" type="button" hidden></button>
     <label>English <textarea id="en" rows="2" required autocapitalize="off"></textarea></label>
     <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="perfective, adjective, informal…"></label>
     <p id="form-hint" role="status"></p>

@@ -1,5 +1,5 @@
 """Uses the app in a real browser, the way a person would. Needs playwright. Usage: python3 tests/browser.py [folder for screenshots]"""
-import base64, glob, http.server, functools, json, os, sys, threading
+import base64, glob, http.server, functools, json, os, sys, threading, unicodedata
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     kinds = set()
     shot(pg, '02-question')
     def current(): return (text('#direction'), text('#question'))
-    first = current(); pg.tap('#card'); shot(pg, '03-answer')
+    first = current(); pg.tap('#question'); shot(pg, '03-answer')
     pg.tap('#forgot'); assert len(done(pg)) == 1 and current() != first
     # undo a wrong answer
     pg.tap('#undo'); assert current() == first and pg.is_visible('#knew') and not done(pg)
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     assert bar() == [18, 20, '100%'], bar()  # 18 done, and red up to the end for the 2 missed
     shot(pg, '03-missed'); pg.tap('#show'); pg.tap('#forgot'); assert current() == seen[9]; pg.tap('#show'); pg.tap('#knew')
     assert current() == first and text('#position') == 'Missed: 1 left', 'and again, until recalled'
-    assert 'Forgot today' in text('#last')
+    assert 'Missed today' in text('#last')
     # several undos in a row
     pg.tap('#undo'); pg.tap('#undo'); assert current() == first; pg.tap('#forgot'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
     # leave in the middle, look around, come back to the same card
@@ -88,7 +88,7 @@ with sync_playwright() as p:
     pg.tap('[data-tab=data]'); shot(pg, '06-data')
     pg.tap('[data-tab=review]'); assert current() == first
     # edit from inside the review
-    pg.tap('#edit-card'); shot(pg, '07-edit'); assert 'Forgot today' in text('#card-history')
+    pg.tap('#edit-card'); shot(pg, '07-edit'); assert 'Missed today' in text('#card-history')
     pg.fill('#en', 'changed'); pg.fill('#note', 'noted'); pg.tap('#form [type=submit]')
     pg.tap('#show'); assert 'changed' in text('#card') and 'noted' in text('#card')
     pg.tap('#knew')
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     for i in range(30):
         if not pg.is_visible('#show'): break
         kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#knew')
-    assert len(kinds) == 2 and 'Done for today' in text('#between') and 'forgot 2 today' in text('#between'); shot(pg, '08-between')
+    assert len(kinds) == 2 and 'Done for today' in text('#between') and 'missed 2 today' in text('#between'); shot(pg, '08-between')
     pg.tap('#undo-last'); assert pg.is_visible('#knew'); pg.tap('#knew')
     pg.tap('#next-round'); assert text('#question') in ('<b>nový', 'new')
     # words: search without accents, delete and bring back
@@ -128,7 +128,7 @@ with sync_playwright() as p:
     pc.keyboard.press(' '); assert pc.is_visible('#knew'); shot(pc, '11-computer-answer')
     pc.keyboard.press(' '); assert pc.is_visible('#knew') and pc.inner_text('#question') == q, 'space never grades'
     pc.keyboard.press('ArrowRight'); assert len(done(pc)) == n + 1
-    pc.keyboard.press('z'); assert pc.inner_text('#question') == q and len(done(pc)) == n
+    pc.keyboard.press('Control+z'); assert pc.inner_text('#question') == q and len(done(pc)) == n
     pc.keyboard.press('ArrowLeft'); wait(pc, f"document.querySelector('#question').innerText !== {json.dumps(q)}")
     pc.click('[data-tab=data]')
     with pc.expect_download() as dl: pc.click('#export')
@@ -206,11 +206,11 @@ with sync_playwright() as p:
     db.tap('#knew'); assert at(db) == '13 of 20'
     # closing the app with only missed cards left goes on with those
     while 'of 20' in at(db): do(db, 1)
-    db.reload(); db.wait_for_selector('#card:visible'); assert at(db) == 'Missed: 1 left' and 'Forgot today' in db.inner_text('#last'), at(db)
+    db.reload(); db.wait_for_selector('#card:visible'); assert at(db) == 'Missed: 1 left' and 'Missed today' in db.inner_text('#last'), at(db)
     for _ in range(30):
         if not db.is_visible('#show'): break
         do(db, 1)
-    assert 'Done for today' in db.inner_text('#between') and 'You knew 19 and forgot 1 today' in db.inner_text('#between') and len(done(db)) == 20, db.inner_text('#between')
+    assert 'Done for today' in db.inner_text('#between') and 'You knew 19 and missed 1 today' in db.inner_text('#between') and len(done(db)) == 20, db.inner_text('#between')
     db.reload(); db.wait_for_selector('#between:visible'); assert 'Done for today' in db.inner_text('#between'); shot(db, '13-done')
     now(db); now(da); assert 'Done for today' in da.inner_text('#between') and stored(da) == stored(db)
     # another round only when asked for, and it doesn't come back by itself
@@ -221,46 +221,6 @@ with sync_playwright() as p:
     da.tap('#show'); da.clock.set_system_time('2027-01-12T08:00:00'); back(da); assert da.is_visible('#show') and at(da) == '1 of 20', at(da)
     # midnight in the middle of an extra round, with the app on the screen all the time
     db.tap('#next-round'); assert at(db) == '23 of 42'; db.tap('#show'); db.clock.set_system_time('2027-01-11T00:05:00'); db.tap('#knew'); db.wait_for_timeout(200); assert at(db) == '2 of 20', at(db)
-
-    # ---- Typed answers, English to Czech only ----
-    ctx10, ty = device(); ty.goto(URL)
-    typing = words(8)
-    for w in typing['words']: w['f'] = dict(at=1, log=[[99999, 1]])  # known until far in the future, so only English to Czech is asked
-    ty.set_input_files('#file', as_file('w.json', typing)); ty.wait_for_selector('#box:visible'); shot(ty, '14-type')
-    right = lambda: ty.evaluate("import('./store.js').then(s => [...s.words.values()].find(w => w.en === document.querySelector('#question strong').innerText).cs)")
-    bare = lambda cs: cs.split(' ')[1]
-    def slip():  # types a plain vowel with an accent
-        word = bare(right()); at = next(i for i, c in enumerate(word) if c in 'aeiouy'); ty.fill('#box', word[:at + 1] + '\u0301' + word[at + 1:]); return ty.inner_text('#question')
-    # the box can stay empty, and tapping it does not show the answer
-    ty.tap('#box'); assert ty.is_visible('#show'); ty.tap('#show'); assert not ty.locator('#typed').count() and not ty.is_visible('#box'); ty.tap('#knew'); assert ty.input_value('#box') == ''
-    # typed right, with the phone's own Enter; what was typed survives other tabs, a sync and undo
-    ty.fill('#box', bare(right())); ty.tap('[data-tab=words]'); ty.tap('[data-tab=review]'); ty.evaluate("import('./store.js').then(s => s.load())"); assert ty.input_value('#box') == bare(right())
-    ty.press('#box', 'Enter'); assert 'Spelled right' in ty.inner_text('#reply') and not ty.locator('mark').count(); assert not ty.is_visible('#forgot') and ty.inner_text('#knew') == 'Next'; shot(ty, '14-right'); ty.tap('#knew')
-    ty.tap('#undo'); assert 'Spelled right' in ty.inner_text('#reply'); ty.tap('#knew'); assert ty.input_value('#box') == ''
-    # only the accents wrong: known, and back once at the end, also after closing the app
-    first = slip(); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'comes back once' in ty.inner_text('#reply'); shot(ty, '15-accent'); assert not ty.is_visible('#forgot'); ty.tap('#knew')
-    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); assert (ty.inner_text('#forgot'), ty.inner_text('#knew')) == ('Next', 'I was right')
-    ty.tap('#forgot'); assert 'Missed' not in ty.inner_text('#position'); ty.tap('#undo'); assert ty.inner_text('#forgot') == 'Next', 'undo brings back the same buttons'; ty.tap('#knew')
-    assert ty.inner_text('#position') == '5 of 8', ty.inner_text('#position')
-    ty.wait_for_timeout(200); ty.reload(); ty.wait_for_selector('#box:visible'); assert ty.inner_text('#position') == '5 of 8'
-    for _ in range(4): ty.tap('#show'); ty.tap('#knew')
-    assert ty.inner_text('#position') == 'Missed: 1 left' and ty.inner_text('#question') == first and 'Wrong accents today' in ty.inner_text('#last')
-    slip(); ty.tap('#show'); assert 'Wrong accents' in ty.inner_text('#reply') and 'comes back' not in ty.inner_text('#reply'); ty.tap('#knew')
-    assert 'You knew 8 and forgot 0 today' in ty.inner_text('#between'), ty.inner_text('#between')
-    # on a computer, Enter goes to the box and then shows the answer, and letters and spaces are typed
-    ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', as_file('w.json', typing)); tc.wait_for_selector('#box:visible')
-    tc.click('#typing kbd', force=True); assert tc.is_visible('#show') and tc.evaluate('document.activeElement.id') == 'box', 'the key hint is part of the box'
-    tc.evaluate('document.activeElement.blur()'); tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
-    tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; shot(tc, '18-computer-wrong'); tc.keyboard.press('Enter'); assert tc.evaluate("import('./store.js').then(s => [...s.words.values()].filter(w => w.r?.again).length)") == 1, 'Next after a wrong answer means forgotten'; tc.wait_for_selector('#box:visible')
-    tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#forgot') and not tc.locator('#typed').count()
-    tc.keyboard.press('Enter'); assert tc.is_visible('#forgot'), 'Enter never grades by itself'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
-    # typed right: Enter goes on, and there is no Forgot, not even with its key
-    answer = tc.evaluate("import('./store.js').then(s => [...s.words.values()].find(w => w.en === document.querySelector('#question strong').innerText).cs)")
-    at = tc.inner_text('#position'); tc.keyboard.press('Enter'); tc.keyboard.type(answer); tc.keyboard.press('Enter'); tc.keyboard.press('ArrowLeft'); assert not tc.is_visible('#forgot') and tc.is_visible('#knew') and tc.inner_text('#position') == at
-    tc.keyboard.press('Enter'); tc.wait_for_selector('#box:visible'); assert tc.inner_text('#position') != at
-    # deleting a word while its answer shows leaves the next card covered, without what was typed
-    tc.keyboard.press('Enter'); tc.keyboard.type('abc'); tc.keyboard.press('Enter'); tc.click('#edit-card'); tc.click('#delete')
-    assert tc.is_visible('#box') and not tc.is_visible('#knew') and tc.input_value('#box') == ''; tc.click('#show'); assert not tc.locator('#typed').count()
 
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
@@ -287,6 +247,7 @@ with sync_playwright() as p:
         vo.tap('#show'); assert said() == ([] if czech_first else [czech()]), 'read only once'
         vo.tap('[data-tab=words]'); vo.tap('[data-tab=review]'); assert said() == ['stop'], 'not read again after a look around'
         vo.tap('[data-speak]'); said(); vo.tap('#knew')
+        vo.wait_for_timeout(400)  # the voice waits for the sound
     assert len(directions) == 2 and said() == ['stop']; vo.tap('#undo-last'); assert said() == []
     vo.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en' })"); vo.tap('[data-speak]')
     assert said() == [] and 'No working Czech voice' in vo.inner_text('#toast'), 'no Czech in an English voice'
@@ -319,6 +280,88 @@ with sync_playwright() as p:
     one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[2:] == [['ahoj', 'cs-CZ', 'cs']]
     for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
+
+    # ---- Sound: only for "Knew it", and the voice waits for it ----
+    ctx7, so = device(); so.add_init_script(STAND_IN + '''window.notes = []; const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (at) { notes.push(this.frequency.value); window.audio = this.context; start.call(this, at); };
+      window.tappedAt = 0; window.spokeAfter = null; addEventListener('click', () => { tappedAt = performance.now(); spokeAfter = null; }, true);
+      const say = speechSynthesis.speak; speechSynthesis.speak = function (u) { if (u.text) spokeAfter ??= performance.now() - tappedAt; say.call(this, u); };''')
+    so.goto(URL); so.set_input_files('#file', as_file('w.json', words(60))); so.wait_for_selector('#card:visible')
+    def until_czech_next(button):  # answers cards until one is followed by a Czech question
+        for _ in range(20):
+            so.tap('#show'); so.evaluate('notes.length = 0'); so.tap(button)
+            played = so.evaluate('notes.length')
+            assert played == (6 if button == '#knew' else 0), (button, played)
+            if 'Czech →' in so.inner_text('#direction'): return
+        raise AssertionError('no Czech question')
+    until_czech_next('#knew'); wait(so, 'spokeAfter !== null'); assert 335 <= so.evaluate('spokeAfter') < 600, so.evaluate('spokeAfter')
+    until_czech_next('#forgot'); wait(so, 'spokeAfter !== null'); assert so.evaluate('spokeAfter') < 300, so.evaluate('spokeAfter')
+    until_czech_next('#knew'); so.evaluate("said.length = 0; document.querySelector('[data-tab=words]').click()"); so.wait_for_timeout(500)
+    assert not [s for s in so.evaluate('said') if isinstance(s, list)], 'leaving the card during the sound keeps the voice silent'
+    # after the app was in the background, the sound is made anew
+    fresh = lambda: (so.evaluate('window.old = window.audio; notes.length = 0'), so.tap('#show'), so.tap('#knew'), so.evaluate('notes.length === 6 && audio !== old'))[-1]
+    so.tap('[data-tab=review]'); so.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
+    wait(so, "audio.state === 'closed'"); assert fresh()
+    # also after it was paused, so that no notes pile up; and while it runs, the same one is used
+    wait(so, "audio.state === 'running'"); assert not fresh()
+    so.evaluate('audio.suspend()'); wait(so, "audio.state === 'suspended'"); assert fresh(); wait(so, "old.state === 'closed'")
+    # a sound that fails doesn't get in the way of the answer
+    so.evaluate("audio.suspend(); window.AudioContext = class { constructor() { throw new Error('no sound'); } }; 0"); wait(so, "audio.state === 'suspended'")
+    so.wait_for_timeout(200); n = len(done(so)); so.tap('#show'); so.tap('#knew'); so.wait_for_selector('#show:visible'); so.wait_for_timeout(200); assert len(done(so)) == n + 1
+
+    # ---- Typing, English to Czech only ----
+    def nouns():  # without the numbers of words(), and with Czech to English known until far in the future
+        out = words(6)
+        for w, noun in zip(out['words'], NOUNS): a, cs, w['en'] = noun.split(' '); w['cs'] = f'{a} {cs}'; w['f'] = dict(at=1, log=[[99999, 1]])
+        return as_file('w.json', out)
+    asked = lambda page: page.inner_text('#question')
+    right = lambda page: next(n.split(' ')[1] for n in NOUNS if n.split(' ')[2] == asked(page))
+    buttons = lambda page: page.evaluate("[...document.querySelectorAll('#round footer button')].slice(1).filter(b => !b.hidden).map(b => b.firstChild.data)")  # after Undo
+    answers = lambda page: page.evaluate("import('./store.js').then(s => Object.fromEntries(s.everything().filter(w => w.r).map(w => [w.en, w.r.log.map(a => Math.min(a[1], 1))])))")  # 1 is known, 0 is not
+    ctx10, ty = device(); ty.add_init_script(STAND_IN + 'window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { notes++; start.call(this, at); };')
+    ty.goto(URL); ty.set_input_files('#file', nouns()); ty.wait_for_selector('#keys:visible'); shot(ty, '14-type')
+    line = lambda: ty.inner_text('#typed')
+    def press(text):  # "ž" is z and then ˇ, and so is the ring of "ů"
+        for c in unicodedata.normalize('NFD', text): ty.tap('#keys [data-key="%s"]' % {'\u0301': '´', '\u030c': 'ˇ', '\u030a': 'ˇ'}.get(c, c))
+    def slip(): word = right(ty); return word[:-1] + {'a': 'á', 'o': 'ó'}.get(word[-1], word[-1] + 'a')  # one letter wrong
+    read = lambda: [s[0] for s in ty.evaluate('said') if isinstance(s, list)]
+    # nothing typed: tapping the line does nothing, tapping the question shows the answer, and you judge
+    q = asked(ty); ty.tap('#typed'); ty.evaluate("document.querySelector('#keys').click()"); assert buttons(ty) == ['Show answer'], 'a tap beside a key does nothing'; ty.tap('#question'); assert buttons(ty) == ['Forgot', 'Knew it'] and line() == ''
+    ty.tap('#knew'); ty.tap('#undo'); assert asked(ty) == q and buttons(ty) == ['Forgot', 'Knew it']; ty.tap('#knew')
+    # typed right: the letters survive a look around, the sound comes at once and then the voice, and the card leaves when that is over
+    q = asked(ty); press(right(ty)); ty.tap('[data-tab=words]'); ty.tap('[data-tab=review]'); assert line() == right(ty) and buttons(ty) == ['Check']
+    ty.tap('#question'); assert buttons(ty) == ['Check'], 'while something is typed, only the button checks it'
+    ty.evaluate('said.length = notes = 0'); ty.tap('#show'); assert ty.evaluate('notes') == 6 and read() == [] and buttons(ty) == ['Next'] and ty.locator('#typed svg').count() == 1 and not ty.locator('mark').count(); shot(ty, '15-right')
+    wait(ty, 'said.some(Array.isArray)'); ty.wait_for_timeout(400); assert asked(ty) == q, 'it stays while it is read'
+    ty.evaluate('last.onend()'); wait(ty, f'question.innerText !== {json.dumps(q)}'); assert answers(ty)[q] == [1] and ty.evaluate('notes') == 6, 'no second sound'
+    # undo goes back to the line with the letters; hearing it again stops the leaving
+    ty.tap('#undo'); assert asked(ty) == q and line() == right(ty) and buttons(ty) == ['Check'] and not answers(ty).get(q)
+    ty.tap('#show'); wait(ty, 'said.filter(Array.isArray).length === 2'); ty.tap('[data-speak]'); ty.evaluate('last.onend()'); ty.wait_for_timeout(400); assert asked(ty) == q; ty.tap('#show'); assert asked(ty) != q
+    # undo and then clear the line: the answer is read again when it shows
+    ty.tap('#undo'); [ty.tap('#keys [data-key="⌫"]') for _ in line()]; ty.evaluate('said.length = 0'); ty.tap('#show'); wait(ty, 'said.some(Array.isArray)'); assert buttons(ty) == ['Forgot', 'Knew it']; ty.tap('#knew')
+    # undo while a card is sliding away
+    q = asked(ty); ty.tap('#show'); ty.evaluate("document.querySelector('#knew').click(); document.querySelector('#undo').click()"); wait(ty, f'question.innerText === {json.dumps(q)} && !document.querySelector("#knew").hidden'); assert not answers(ty).get(q); ty.tap('#knew')
+    # one letter wrong: marked in both, silent, read at once, and it waits; a second tap that comes too soon does nothing
+    first = asked(ty); wrong = slip(); press(wrong); ty.evaluate('said.length = notes = 0'); ty.tap('#show'); ty.tap('#show'); assert asked(ty) == first and line() == wrong and buttons(ty) == ['Next'] and ty.evaluate('notes') == 0 and len(read()) == 1
+    assert ty.locator('#typed u').count() == 1 and ty.locator('#typed svg').count() == 0; shot(ty, '16-wrong'); ty.evaluate('last.onend()'); ty.wait_for_timeout(400); assert asked(ty) == first
+    # undo before Next: nothing was counted
+    ty.tap('#undo'); assert line() == wrong and buttons(ty) == ['Check'] and not answers(ty).get(first); ty.tap('#show'); ty.wait_for_timeout(350); ty.tap('#show'); assert answers(ty)[first] == [0]
+    # another word that is right too: Edit adds it to the card, and the answer turns right
+    q = asked(ty); press('zzz'); ty.tap('#show'); assert ty.inner_text('#typed s') == 'zzz' and not ty.locator('mark').count(); shot(ty, '17-other')
+    ty.tap('#edit-card'); assert ty.inner_text('#accept') == 'Also accept “zzz”'; ty.tap('#accept'); shot(ty, '18-accept'); assert ty.input_value('#cs').endswith(', zzz'); ty.tap('#form [type=submit]'); wait(ty, "Boolean(document.querySelector('#typed svg'))")
+    ty.wait_for_timeout(350); ty.tap('#show'); assert answers(ty)[q] == [1]
+    # the missed one comes back at the end, and is typed again
+    while 'Missed' not in ty.inner_text('#position'): ty.tap('#show'); ty.tap('#knew')
+    assert asked(ty) == first and 'Missed today' in ty.inner_text('#last') and buttons(ty) == ['Show answer']; press(right(ty)); ty.tap('#show'); ty.wait_for_timeout(350); ty.tap('#show')
+    assert 'You knew 5 and missed 1 today' in ty.inner_text('#between') and answers(ty)[first] == [0, 1]
+    # on a computer the letters go straight to the card, ' and " are the accents, and Enter is the black button
+    ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', nouns()); tc.wait_for_selector('#keys:visible'); assert not tc.locator('#keys button:visible').count()
+    q = asked(tc); tc.keyboard.type("z\"a' a"); assert tc.inner_text('#typed') == 'žá a'; shot(tc, '19-computer-type'); tc.keyboard.press('Enter'); assert buttons(tc) == ['Next']
+    tc.keyboard.press('ArrowRight'); assert asked(tc) == q, 'the arrows are for judging yourself'; tc.keyboard.press('Control+z'); assert tc.inner_text('#typed') == 'žá a' and buttons(tc) == ['Check']
+    tc.keyboard.press('Enter'); tc.wait_for_timeout(350); tc.keyboard.press('Enter'); assert asked(tc) != q and answers(tc)[q] == [0]
+    q = asked(tc); tc.keyboard.press(' '); assert buttons(tc) == ['Forgot', 'Knew it']; tc.keyboard.press('Enter'); assert asked(tc) == q, 'Enter never judges'; tc.keyboard.press('ArrowRight'); assert answers(tc)[q] == [1]
+    # deleting the word on the screen leaves the next card covered, with an empty line
+    tc.keyboard.type('abc'); tc.keyboard.press('Enter'); tc.click('#edit-card'); tc.click('#delete'); assert buttons(tc) == ['Show answer'] and tc.inner_text('#typed') == 'How do you say it in Czech?'
 
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')

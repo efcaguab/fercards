@@ -1,36 +1,78 @@
-// Compares a typed Czech answer with the card, letter by letter. No screen code here.
+// Typing Czech, and comparing what was typed with the card. No screen code here.
 
 // Lower case without accents, so "cist" finds "číst".
 export const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-// Capitals and punctuation never count as mistakes.
-const letters = s => s.normalize('NFC').toLowerCase().replace(/[-–]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
-const withoutBrackets = s => s.replace(/\([^)]*\)/g, ' ');
+// ---------- One key ----------
+
+// The two accent keys change the letter before them, as on the iPhone's own Czech keyboard.
+const ACCENTED = {
+  '´': { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', y: 'ý' },
+  'ˇ': { c: 'č', d: 'ď', e: 'ě', n: 'ň', r: 'ř', s: 'š', t: 'ť', u: 'ů', z: 'ž' },
+};
+
+// The text after pressing a key: a letter, a space, "⌫", or an accent. The same accent
+// twice takes it off again, and one that does not fit the letter does nothing.
+export function press(text, key) {
+  const last = text.slice(-1), before = text.slice(0, -1);
+  if (key === '⌫') return before;
+  if (key === ' ') return last && last !== ' ' ? text + key : text;
+  if (!ACCENTED[key]) return text + key;
+  const accented = ACCENTED[key][plain(last)];
+  return !accented ? text : before + (accented === last ? plain(last) : accented);
+}
+
+// ---------- Right or not ----------
+
+// The letters and digits of a text, each with its place in it. Capitals never count,
+// brackets are left out, and anything else is a space.
+const letters = (list, out = []) => {
+  for (const { c, at } of list) {
+    if ('()'.includes(c)) continue;
+    const letter = /[\p{L}\p{N}]/u.test(c) ? c.toLowerCase() : ' ';
+    if (letter !== ' ' || out.length && out.at(-1).c !== ' ') out.push({ c: letter, at });
+  }
+  while (out.at(-1)?.c === ' ') out.pop();
+  return out;
+};
+const read = list => list.map(l => l.c).join('');
+const places = text => [...text.normalize('NFC')].map((c, at) => ({ c, at }));
+
+// Whether a card is a sentence: it, or its part before a "/", ends in a full stop, question
+// mark or exclamation mark. Its commas are then part of it, and only "/" is between two answers.
+const isSentence = cs => /[^.][.?!]\s*(\/|$)/.test(cs.replace(/\([^)]*\)/g, ' '));
+
+// The card's Czech with one more right answer.
+export const also = (cs, typed) => cs.trim() + (isSentence(cs) ? ' / ' : ', ') + typed.trim();
 
 // Every answer that is right for a card. "přijít, já přijdu" takes either form or both, and
-// "ten", "ta", "to" or "já" in front, and the part in brackets, can be left out. A sentence,
-// which ends in a full stop, question mark or exclamation mark, has to be complete.
+// "ten", "ta", "to" or "já" in front, and the part in brackets, can be left out. A sentence
+// has to be complete.
 function accepted(cs) {
-  const text = cs.replace(/…|\.{2,}/g, ' ');
-  const sentence = /[.?!]\s*$/.test(withoutBrackets(text));
-  // Only a "/" separates two sentences. Nothing is separated inside brackets.
-  const forms = text.split(sentence ? /\/(?![^(]*\))/ : /[,;/\n](?![^(]*\))/);
-  const answers = [forms.map(withoutBrackets), forms].flatMap(version => {
-    const full = version.map(letters).filter(Boolean);
-    const short = sentence ? full : full.map(form => form.replace(/^(ten|ta|to|já) /, ''));
-    return [full.join(' '), short.join(' '), ...full, ...short];
+  const sentence = isSentence(cs);
+  const forms = [[]];
+  let brackets = 0;
+  for (const l of places(cs)) {
+    if (l.c === '(') brackets++;
+    if (!brackets && (sentence ? '/' : ',;/\n').includes(l.c)) forms.push([]);
+    else forms.at(-1).push({ ...l, extra: brackets > 0 });
+    if (l.c === ')') brackets--;
+  }
+  const short = form => sentence ? form : form.slice(read(form).match(/^(ten|ta|to|já) |/)[0].length);
+  const together = list => list.flatMap((form, i) => i ? [{ c: ' ', at: -1 }, ...form] : form);
+  return [false, true].flatMap(withExtra => {
+    const full = forms.map(form => letters(form.filter(l => withExtra || !l.extra))).filter(form => form.length);
+    return [together(full), together(full.map(short)), ...full, ...full.map(short)];
   });
-  return [...new Set(answers)];
 }
 
 // What a difference costs. An accent is the smallest, so that "í" is matched with "i".
 const ACCENT = 1, EXTRA = 2, OTHER = 3;
-const change = (a, b) => a === b ? 0 : plain(a) === plain(b) ? ACCENT : OTHER;
+const change = (a, b) => a.c === b.c ? 0 : plain(a.c) === plain(b.c) ? ACCENT : OTHER;
 
 // Finds the cheapest way to turn one text into the other (edit distance).
-// Returns { cost, steps }, each step a pair [typed letter, right letter], where '' is none.
-function align(typed, right) {
-  const a = [...typed], b = [...right];
+// Returns { cost, steps }, each step a pair [typed letter, right letter], where null is none.
+function align(a, b) {
   // cost[i][j] is for what is left from letter i of the one and letter j of the other.
   const cost = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => EXTRA * (a.length - i + b.length - j)));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) {
@@ -39,27 +81,42 @@ function align(typed, right) {
   const steps = [];
   for (let i = 0, j = 0; i < a.length || j < b.length;) {
     if (i < a.length && j < b.length && cost[i][j] === change(a[i], b[j]) + cost[i + 1][j + 1]) steps.push([a[i++], b[j++]]);
-    else if (i < a.length && cost[i][j] === EXTRA + cost[i + 1][j]) steps.push([a[i++], '']);
-    else steps.push(['', b[j++]]);
+    else if (i < a.length && cost[i][j] === EXTRA + cost[i + 1][j]) steps.push([a[i++], null]);
+    else steps.push([null, b[j++]]);
   }
   return { cost: cost[0][0], steps };
 }
 
-// Returns null when nothing was typed, or { result, parts }:
-//   result  'right', 'accents' (only accents are wrong), 'wrong', or 'different'
-//           (mostly other letters, so perhaps another word that is also right)
-//   parts   the typed text in pieces [text, whether it is wrong]; "_" is a missing letter
+// Letters with the same mark in one piece: [["r", true], ["eka", false]].
+function pieces(list) {
+  const out = [];
+  for (const [text, marked] of list) if (out.at(-1)?.[1] === marked) out.at(-1)[0] += text; else out.push([text, marked]);
+  return out;
+}
+
+// Returns null when nothing was typed, or:
+//   right   whether it is right, to the last accent
+//   other   whether most letters differ, so that marking each of them would not help
+//   typed   what was typed, in pieces [text, whether it is wrong]; "_" stands for what is missing
+//   answer  the card's Czech, in pieces [text, whether that part was wrong or missing]
 export function check(typed, cs) {
-  const answer = letters(typed);
-  if (!answer) return null;
-  const { cost, steps } = accepted(cs).map(right => align(answer, right)).reduce((best, next) => next.cost < best.cost ? next : best);
-  const wrong = steps.filter(([a, b]) => plain(a) !== plain(b)).length;
-  if (wrong > steps.length / 2) return { result: 'different', parts: [[answer, false]] };
-  const parts = [];
+  const mine = letters(places(typed));
+  if (!mine.length) return null;
+  const { cost, steps } = accepted(cs).map(answer => align(mine, answer)).reduce((best, next) => next.cost < best.cost ? next : best);
+  const other = steps.filter(([a, b]) => !a || !b || change(a, b) > ACCENT).length > steps.length / 2;
+  if (other) return { right: false, other, typed: [[typed.trim(), true]], answer: [[cs, false]] };
+  // Places in both texts: letters that are wrong, letters to look at, and where some are missing.
+  const wrong = new Set(), look = new Set(), gaps = new Set();
+  let next = 0;
   for (const [a, b] of steps) {
-    const last = parts.at(-1), bad = a !== b;
-    if (!a && last?.[0].endsWith('_')) continue;  // one mark for a whole missing word
-    if (last?.[1] === bad) last[0] += a || '_'; else parts.push([a || '_', bad]);
+    if (a) next = a.at + 1; else gaps.add(next);
+    if (a && a.c !== b?.c) wrong.add(a.at);
+    if (b && a?.c !== b.c) look.add(b.at);
   }
-  return { result: !cost ? 'right' : wrong ? 'wrong' : 'accents', parts };
+  return {
+    right: !cost,
+    other,
+    typed: pieces([...places(typed.trimEnd()), { c: '', at: -1 }].flatMap(({ c, at }, i) => [...gaps.has(i) ? [['_', true]] : [], [c, wrong.has(at)]])).filter(([text]) => text),
+    answer: pieces(places(cs).map(({ c, at }) => [c, look.has(at)])),
+  };
 }

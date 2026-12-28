@@ -2,9 +2,10 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
-import { canSpeak, speak, stop } from './speech.js';
-import { check, plain } from './spelling.js';
-import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, comesBack, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
+import { canSpeak, speak, speakAfter, stop } from './speech.js';
+import { playKnew, soundLeft } from './sound.js';
+import { also, check, plain, press } from './spelling.js';
+import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -12,13 +13,12 @@ const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 
 let tab = 'review';
-let round = null;    // { cards: [{ id, dir }], total, shown, typed }, also kept while on another tab
+let round = null;    // { cards: [{ id, dir }], total, shown, typed, checked }, also kept while on another tab.
+                     // typed is the Czech typed so far, checked what check() says of it once the answer shows
 let goal = ROUND_SIZE;  // cards to answer today; asking for another round raises it
 let roundDay = today();  // the day that the round and the goal are for
 let stale = false;   // true when the round must be worked out again, because of answers from another device
 let heard = null;    // the card of the round whose Czech was read aloud last
-let boxFor = null;   // the card of the round that the text in the answer box is for
-let next = null;     // 'knew' or 'forgot': the button that is Next, after a typed answer
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
 
@@ -43,22 +43,25 @@ function span(days) {
 }
 const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
 const until = day => { const n = day - today(); return n <= 0 ? 'due now' : n === 1 ? 'due tomorrow' : `due in ${span(n)}`; };
-const lastText = state => seen(state) ? `${!lastAnswer(state) ? 'Forgot' : state.log.at(-1)[2] ? 'Wrong accents' : 'Knew it'} ${ago(lastSeen(state))}` : 'New card';
+const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Missed'} ${ago(lastSeen(state))}` : 'New card';
 
 // ---------- Review ----------
+
+const FRESH = { shown: false, typed: '', checked: null };  // a card that just came up
 
 // Starts or continues today's round. A card that is on the screen stays there if it is still to do.
 function startRound() {
   const current = round?.cards[0], cards = makeRound(store.words, today(), goal, current);
-  const finished = answeredOn(store.words, today()).filter(c => !c.back).length;
+  const finished = answeredOn(store.words, today()).filter(c => !c.again).length;
   const at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
   if (at >= 0) { cards.splice(at, 1); cards.unshift(current); }
-  round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown, typed: at >= 0 ? round.typed : '' } : null;
+  const { shown, typed, checked } = at >= 0 ? round : FRESH;
+  round = cards.length ? { cards, total: finished + cards.length, shown, typed, checked } : null;
   stale = false;
 }
 
-// Asked again today: forgotten, or known with wrong accents.
-const missed = state => comesBack(state, today());
+// Forgotten today and not yet recalled.
+const missed = state => Boolean(state?.again) && lastSeen(state) === today();
 
 // Colour by gender, only when the word has a single article.
 function gender(cs) {
@@ -68,27 +71,19 @@ function gender(cs) {
 
 const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
-function side(el, w, lang) {
+const TICK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11"/></svg>';
+const marked = (parts, tag) => parts.map(([text, on]) => on ? `<${tag}>${esc(text)}</${tag}>` : esc(text)).join('');
+
+function side(el, w, lang, parts = [[w[lang], false]]) {
   el.className = lang === 'cs' ? `cs ${gender(w.cs)}` : '';
   el.lang = lang;
-  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '') +
+  el.innerHTML = `<strong>${marked(parts, 'mark')}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '') +
     (lang === 'cs' && canSpeak ? `<button type="button" data-speak aria-label="Hear the Czech">${SPEAKER}</button>` : '');
-}
-
-// What was typed for the card on the screen, compared with it. Null when nothing was typed.
-const typedCheck = () => check(round.typed, store.get(round.cards[0].id).cs);
-
-// What was typed, above the right answer.
-function typedAnswer(w, dir, { result, parts }) {
-  const back = comesBack(answer(w, dir, true, today(), 0, true), today());
-  const verdict = { right: 'Spelled right', accents: back ? 'Wrong accents, so it comes back once' : 'Wrong accents' }[result];
-  return `<p id="typed">${parts.map(([text, wrong]) => wrong ? `<mark>${esc(text)}</mark>` : esc(text)).join('')}</p>` +
-    (verdict ? `<small>${verdict}</small>` : '');
 }
 
 function renderReview() {
   if (round?.cards.some(c => !store.get(c.id))) {  // a word was deleted meanwhile
-    if (!store.get(round.cards[0].id)) { round.shown = false; round.typed = ''; }
+    if (!store.get(round.cards[0].id)) Object.assign(round, FRESH);
     round.cards = round.cards.filter(c => store.get(c.id));
   }
   if (!moving && roundDay !== today()) { roundDay = today(); goal = ROUND_SIZE; round = null; undos = []; }
@@ -113,36 +108,35 @@ function renderReview() {
   $('direction').textContent = DIRECTION[dir];
   $('last').textContent = lastText(w[dir]);
   side($('question'), w, dir === 'f' ? 'cs' : 'en');
-  const typing = dir === 'r' && !round.shown;
-  $('typing').hidden = !typing;
-  $('reply').hidden = typing;
-  if (boxFor !== round.cards[0]) { boxFor = round.cards[0]; $('box').value = ''; }
-  const checked = round.shown ? typedCheck() : null;
-  if (round.shown) {
-    side($('reply'), w, dir === 'f' ? 'en' : 'cs');
-    if (checked) $('reply').insertAdjacentHTML('afterbegin', typedAnswer(w, dir, checked));
-  } else {
+  // The keys cover the lower half of an English card, until the answer covers them.
+  $('typed').hidden = $('keys').hidden = dir === 'f';
+  $('keys').inert = round.shown;
+  $('reply').hidden = dir === 'r' && !round.shown;
+  if (round.shown) side($('reply'), w, dir === 'f' ? 'en' : 'cs', round.checked?.answer);
+  else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
     $('reply').textContent = 'What does it mean?';
   }
+  renderTyped();
   // Read the Czech once, as soon as it shows: with the question, or with the answer.
   if (heard !== round.cards[0] && (dir === 'f' || round.shown) && !$('editor').open) {
     heard = round.cards[0];
-    speak(w.cs);
+    speakAfter(soundLeft(), w.cs, round.checked?.right ? leave : undefined);
   }
-  $('undo').disabled = !undos.length;
-  $('show').hidden = round.shown;
-  // After a typed answer, one of the two buttons becomes Next. A wrong one can still be
-  // overruled, because another word can be right too.
-  next = !checked ? null : ['right', 'accents'].includes(checked.result) ? 'knew' : 'forgot';
-  $('knew').hidden = !round.shown;
-  $('forgot').hidden = !round.shown || next === 'knew';
-  for (const [id, text, key] of [['forgot', 'Forgot', '←'], ['knew', next ? 'I was right' : 'Knew it', '→']]) {
-    $(id).classList.toggle('next', id === next);
-    $(id).firstChild.data = id === next ? 'Next' : text;
-    $(id).lastChild.textContent = id === next ? 'Enter' : key;
-  }
+  $('undo').disabled = !undos.length && !round.checked;
+  // The app judges what was typed. When nothing was, you do.
+  $('show').hidden = round.shown && !round.checked;
+  $('forgot').hidden = $('knew').hidden = !$('show').hidden;
+}
+
+// The line you type on, and what the black button does next.
+function renderTyped() {
+  const { shown, typed, checked } = round;
+  $('typed').className = Math.max(typed.length, store.get(round.cards[0].id).cs.length) > 22 ? 'long' : '';
+  $('typed').innerHTML = checked ? marked(checked.typed, checked.other ? 's' : 'u') + (checked.right ? TICK : '')
+    : shown ? '' : `${esc(typed)}<i></i>${typed ? '' : '<small lang="en">How do you say it in Czech?</small>'}`;
+  $('show').firstChild.data = checked ? 'Next' : typed ? 'Check' : 'Show answer';
 }
 
 // Shown after a round, and when nothing is left to review.
@@ -151,7 +145,7 @@ function renderBetween() {
   const answered = answeredOn(store.words, today()), knew = answered.filter(c => c.knew).length;
   $('between-title').textContent = answered.length >= ROUND_SIZE ? 'Done for today' : answered.length ? 'Round done' : 'Nothing due';
   const parts = [];
-  if (answered.length) parts.push(`You knew ${knew} and forgot ${answered.length - knew} today.`);
+  if (answered.length) parts.push(`You knew ${knew} and missed ${answered.length - knew} today.`);
   if (due.length) parts.push(`${count(due.length, 'card is', 'cards are')} still due.`);
   if (fresh.length) parts.push(`${count(fresh.length, 'new card is', 'new cards are')} waiting.`);
   if (!left) {
@@ -164,12 +158,45 @@ function renderBetween() {
 }
 
 function show() {
-  if (!round?.cards.length || round.shown) return;
+  if (!round?.cards.length || round.shown || moving) return;
   round.shown = true;
-  round.typed = round.cards[0].dir === 'r' ? $('box').value : '';
-  $('box').value = '';
-  $('box').blur();  // closes the phone's keyboard
+  $('card').classList.add('turned');
+  judge();
   renderReview();
+}
+
+// Compares what was typed with the card. The sound comes at this moment, and the voice after it.
+function judge() {
+  const { cs } = store.get(round.cards[0].id), result = check(round.typed, cs);
+  round.checked = result && { ...result, cs };
+  if (!result) return;
+  heard = null;
+  wait();
+  if (result.right) try { playKnew(); } catch {}
+}
+
+// A right answer leaves by itself, once it was read aloud.
+async function leave() {
+  await grade(true);
+  wait();
+}
+
+// The black button. A tap that comes just after it changed was meant for what it did before.
+let ready = 0;
+const wait = () => { ready = performance.now() + 300; };
+function step() {
+  if (performance.now() < ready) return;
+  if (round?.checked) grade(round.checked.right); else show();
+}
+
+// ---------- Typing ----------
+
+const canType = () => Boolean(round?.cards.length) && round.cards[0].dir === 'r' && !round.shown && !moving;
+
+function type(key) {
+  if (!canType()) return;
+  round.typed = press(round.typed, key).slice(0, 200);
+  renderTyped();
 }
 
 // The speaker button. It is only on the Czech side, so it can't give away an answer.
@@ -178,34 +205,44 @@ function hear() {
 }
 
 let moving = false;  // true while the answered card slides away
+let takeBack = false;  // true when Undo was tapped during that, so it comes right after
 async function grade(remembered) {
-  if (!round?.shown || moving || !remembered && next === 'knew') return;
+  if (!round?.shown || moving) return;
   moving = true;
   stop();
+  if (remembered && !round.checked) try { playKnew(); } catch {}  // without the sound, the answer still counts
   const card = round.cards[0], before = store.get(card.id)[card.dir];
-  const accents = typedCheck()?.result === 'accents';
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
   await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
 
   round.cards.shift();
-  const state = answer(store.get(card.id), card.dir, remembered, today(), Date.now(), accents);
-  if (missed(state)) round.cards.push(card);  // comes back at the end
-  round.shown = false;
-  round.typed = '';
+  if (!remembered) round.cards.push(card);  // comes back at the end, until it is recalled
+  Object.assign(round, FRESH);
   heard = null;  // the last card of a round can come back at once
   $('card').className = '';
   moving = false;
-  save(store.setState(card.id, card.dir, state));
+  save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
+  if (takeBack) { takeBack = false; undo(); }
 }
 
+// Takes back the last answer. A typed one goes back to the line it was typed on.
 function undo() {
-  const last = moving ? null : undos.pop();
+  if (moving) { takeBack = true; return; }
+  ready = 0;
+  if (round?.checked) {  // the answer on the screen, not counted yet
+    stop();
+    $('card').className = '';
+    heard = null;  // the answer is covered again, so it is read when it shows
+    Object.assign(round, { shown: false, checked: null });
+    return renderReview();
+  }
+  const last = undos.pop();
   if (!last) return;
   stop();
-  round = { ...last.round, shown: true };
+  round = { ...last.round, shown: !last.round.checked, checked: null };
   stale ||= Boolean(last.stale);
-  heard = last.card;  // it was just read, so stay silent
+  heard = round.shown ? last.card : null;  // it was just read, so stay silent while it shows
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
   save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() }));
@@ -245,6 +282,9 @@ function openEditor(id) {
   $('editor-title').textContent = w ? 'Edit word' : 'Add word';
   for (const k of ['cs', 'en', 'note']) $(k).value = w?.[k] ?? '';
   $('delete').hidden = !w;
+  // When another word is right too, one tap adds it to the card.
+  $('accept').hidden = !round?.checked || round.checked.right || id !== round.cards[0].id;
+  $('accept').textContent = `Also accept “${round?.typed.trim()}”`;
   $('form-hint').textContent = '';
   $('card-history').innerHTML = !w ? '' : DIRECTIONS.map(dir => {
     const s = w[dir];
@@ -392,11 +432,11 @@ document.addEventListener('click', e => {
   if (button.dataset.tab) go(button.dataset.tab);
   else if ('add' in button.dataset) openEditor(null);
   else if ('import' in button.dataset) $('file').click();
-  else if ('speak' in button.dataset) hear();
+  else if ('speak' in button.dataset) { hear(); if (e.detail) button.blur(); }  // after a click, Enter is the black button again
   else if (button.dataset.id) openEditor(button.dataset.id);
 });
-click('card', e => { if (!e.target.closest('button, input')) show(); });
-click('show', show);
+click('card', e => { if (!e.target.closest('button, #typed, #keys') && !round.typed) show(); });
+click('show', step);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
 click('undo', undo);
@@ -409,29 +449,54 @@ click('export', exportFile);
 click('sync-now', () => sync.sync());
 click('sync-off', () => sync.disconnect());
 $('form').addEventListener('submit', saveWord);
-$('editor').addEventListener('close', () => { if (tab === 'review') renderReview(); });  // a card that came up behind it is read now
+click('accept', () => { $('cs').value = also($('cs').value, round.typed); $('accept').hidden = true; });
+$('editor').addEventListener('close', () => {
+  const now = store.get(round?.cards[0]?.id);
+  if (round?.checked && now && now.cs !== round.checked.cs) judge();  // the card's Czech was changed
+  if (tab === 'review') renderReview();  // a card that came up behind it is read now
+});
 $('sync-form').addEventListener('submit', connectSync);
 $('cs').addEventListener('input', checkDouble);
 $('search').addEventListener('input', renderWords);
 $('sort').addEventListener('change', renderWords);
 $('file').addEventListener('change', importFile);
 
-// While reviewing: Space only ever shows the answer (or starts the next round),
-// ← means forgot, → means knew it, Z undoes. Enter goes to the answer box, from there
-// shows the answer, and then is Next. In the box all other keys type, except Space while it is empty.
-function enter(inBox) {
-  if (inBox) show();
-  else if (!$('typing').hidden) $('box').focus();
-  else if (round.shown && next) grade(next === 'knew');
-}
+// The keys on the card. The phone's own keyboard never opens: it would cover the word,
+// push the page up, and open and close for every other card.
+const ICONS = { '´': 'M9.500 15.500l5-7', 'ˇ': 'M6.500 9.500l5.500 5 5.500-5', '⌫': 'M8.500 5.500H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8.500L2.500 12zM11.500 9.500l5 5M16.500 9.500l-5 5' };
+const NAMES = { '´': 'Čárka', 'ˇ': 'Háček', '⌫': 'Delete', ' ': 'Space' };
+$('keys').innerHTML = [...'qwertyuiopasdfghjkl´zxcvbnmˇ⌫ '].map(key =>
+  `<button type="button" data-key="${key}" aria-label="${NAMES[key] ?? key}">${ICONS[key] ? `<svg viewBox="0 0 24 24"><path d="${ICONS[key]}"/></svg>` : key}</button>`).join('') +
+  `<p><kbd>'</kbd> makes a into á<br><kbd>"</kbd> makes c into č</p>`;
+
+// A key answers when the finger lands, like those of the phone. Holding ⌫ clears the line.
+let holding;
+$('keys').addEventListener('pointerdown', e => {
+  const button = e.target.closest('[data-key]');
+  if (!button) return;
+  e.preventDefault();
+  type(button.dataset.key);
+  button.animate([{ background: 'color-mix(in srgb, var(--ink) 25%, var(--bg))', color: 'var(--ink)' }, {}], { duration: 250, easing: 'ease-in' });
+  clearTimeout(holding);
+  if (button.dataset.key === '⌫') holding = setTimeout(() => { if (canType()) { round.typed = ''; renderTyped(); } }, 600);
+});
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => clearTimeout(holding));
+$('keys').addEventListener('click', e => { if (!e.detail) type(e.target.closest('[data-key]')?.dataset.key ?? ''); });  // from a screen reader
+
+// On a computer, what you type goes straight to the card. ' and " are the accents, Enter is
+// the black button, and so is Space as long as nothing was typed. ← means forgot, → knew it.
+for (const hint of document.querySelectorAll('[data-undo]')) hint.textContent = /Mac/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z';
 addEventListener('keydown', e => {
-  if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  const inBox = e.target === $('box');
-  if (inBox && e.key !== 'Enter' && (e.key !== ' ' || $('box').value)) return;
-  if (e.key === 'Enter' && ($('round').hidden || e.target.closest('button'))) return;
-  const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
-    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo, Enter: () => enter(inBox) }[e.key];
-  if (!act || $('round').hidden && !$('empty').hidden) return;
+  if (tab !== 'review' || $('editor').open || !$('empty').hidden || e.altKey) return;
+  const typed = e.key === 'Dead' && e.code === 'Quote' ? e.shiftKey ? '"' : "'" : e.key;  // some layouts wait for a letter
+  const key = { "'": '´', '"': 'ˇ', Backspace: '⌫' }[typed] ?? typed, command = e.ctrlKey || e.metaKey;
+  let act;
+  if (command) act = key.toLowerCase() === 'z' && !e.shiftKey && undo;
+  else if (canType() && key.length === 1 && (key !== ' ' || round.typed)) { e.preventDefault(); return type(key); }
+  else if (key === 'Enter' && e.target.closest?.('button:not(#show)')) return;
+  else if (key === 'Enter' || key === ' ') act = $('round').hidden ? () => { if (!$('next-round').hidden) $('next-round').click(); } : step;
+  else if (!round?.checked) act = { ArrowLeft: () => grade(false), ArrowRight: () => grade(true) }[key];
+  if (!act) return;
   e.preventDefault();
   if (!e.repeat) act();
 });

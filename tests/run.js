@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as S from '../schedule.js';
-import { check } from '../spelling.js';
+import { also, check, press } from '../spelling.js';
 
 const DAY = 100;
 const word = (from = 'me', f = null) => ({ id: 'w', from, f, r: null });
@@ -131,39 +131,35 @@ assert.deepEqual([names(S.makeRound(late, DAY, 20, onScreen))[0], ownIn(S.makeRo
 const newOne = S.makeRound(busy, DAY + 1)[3];
 assert.equal(ownIn(S.makeRound(busy, DAY + 1, 20, newOne)), 5, 'a new card on the screen is one of the 5');
 
-// Known with wrong accents: known for the schedule, and back once that day, also when wrong again.
-const slip = (w, day) => S.answer(w, 'f', true, day, 1, true);
-const spelled = new Map([['a', { ...word(), id: 'a' }]]), a = spelled.get('a');
-a.f = slip(a, DAY);
-assert.deepEqual([a.f.log, a.f.again, a.f.d], [[[DAY, 1, 1]], false, S.answer({ ...word(), id: 'a' }, 'f', true, DAY, 1).d]);
-assert.deepEqual([S.makeRound(spelled, DAY), S.answeredOn(spelled, DAY)[0].knew], [[{ id: 'a', dir: 'f' }], true]);
-assert.deepEqual(S.answeredOn(spelled, DAY + 1), [], 'only on the day itself');
-a.f = slip(a, DAY);
-assert.deepEqual([S.makeRound(spelled, DAY), a.f.log.at(-1)], [[], [DAY, 1]]);
-assert.equal(slip(a, DAY + 3).log.at(-1)[2], 1, 'another day, another time');
-assert.deepEqual(S.answer(word('mochi'), 'f', true, DAY, 1, true).log, [[DAY, 2, 1]]);
-assert.deepEqual(S.answer(word(), 'f', false, DAY, 1, true).log, [[DAY, 0]], 'forgotten is forgotten');
-
-// Typed answers. Wrong letters are shown here between [ ].
-const typed = (text, cs) => { const c = check(text, cs); return c && [c.result, c.parts.map(([t, bad]) => bad ? `[${t}]` : t).join('')]; };
-for (const [text, cs, result, shown] of [
-  ['žába', 'ta žába', 'right', 'žába'], [' Ta  žába. ', 'ta žába', 'right', 'ta žába'], ['z\u030ca\u0301ba', 'ta žába', 'right', 'žába'],
-  ['zába', 'ta žába', 'accents', '[z]ába'], ['ta žábá', 'ta žába', 'accents', 'ta žáb[á]'],
-  ['ten žába', 'ta žába', 'wrong', 't[en] žába'], ['žáb', 'ta žába', 'wrong', 'žáb[_]'], ['žábba', 'ta žába', 'wrong', 'žáb[b]a'],
-  ['pes', 'ta žába', 'different', 'pes'],
-  ['přijít', 'přijít, já přijdu', 'right', 'přijít'], ['prijdu', 'přijít, já přijdu', 'accents', 'p[r]ijdu'], ['přijít, já přijdu', 'přijít, já přijdu', 'right', 'přijít já přijdu'],
-  ['žák, žačka', 'ten žák, ta žačka', 'right', 'žák žačka'], ['napsat', '(na)psat', 'right', 'napsat'], ['psat', '(na)psat', 'right', 'psat'], ['ne', 'ne...', 'right', 'ne'],
-  ['kde je vlak', 'Kde je vlak?', 'right', 'kde je vlak'], ['kde vlak', 'Kde je vlak?', 'wrong', 'kde [_]vlak'], ['ahoj', 'Ahoj, kde je vlak?', 'different', 'ahoj'], ['je tady', 'To je tady.', 'wrong', '[_]je tady'],
-  ['jít', 'jít (jdu, šel)', 'right', 'jít'], ['šel', 'jít (jdu, šel)', 'different', 'šel'], ['přítelkyně', 'ten přítel, ta přítel(kyně)', 'right', 'přítelkyně'],
-  ['ahoj', 'Ahoj, kde je vlak? (hovorově)', 'different', 'ahoj'], ['ahoj kde je vlak', 'Ahoj, kde je vlak? (hovorově)', 'right', 'ahoj kde je vlak'],
-  ['kde je vlak', 'Kde je vlak? / Kde stojí vlak?', 'right', 'kde je vlak'], ['česko anglický', 'česko-anglický', 'right', 'česko anglický'],
-]) assert.deepEqual(typed(text, cs), [result, shown], `${text} for ${cs}`);
-assert.equal(check(' . ', 'ta žába'), null);
-assert.equal(check('x', '...').result, 'different');
-
 // Days change at local midnight, also across a clock change.
 assert.equal(S.today(new Date(2026, 11, 27, 0, 5)) - S.today(new Date(2026, 11, 26, 23, 55)), 1);
 assert.equal(S.today(new Date(2026, 2, 30)) - S.today(new Date(2026, 2, 28)), 2);
+
+// Keys: an accent changes the letter before it, the same one twice takes it off, and one that doesn't fit does nothing.
+const keys = text => [...text].reduce(press, '');
+assert.deepEqual(['mle´ko', 'rˇeka', 'stuˇl', 'e´´', 'e´ˇ', 'b´', '´ˇ ', 'a  b', 'rˇ⌫⌫'].map(keys), ['mléko', 'řeka', 'stůl', 'e', 'ě', 'b', '', 'a b', '']);
+
+// Typed Czech that is right: capitals and full stops don't matter, "ten", "ta", "to", "já" and brackets can be
+// left out, any one form of a word is enough, and a sentence has to be complete.
+for (const [text, cs] of [['žába', 'ta žába'], [' Ta  žába. ', 'ta žába'], ['z\u030ca\u0301ba', 'ta žába'], ['přijít', 'přijít, já přijdu'], ['já přijdu', 'přijít, já přijdu'],
+  ['přijít přijdu', 'přijít, já přijdu'], ['žák, žačka', 'ten žák, ta žačka'], ['psat', '(na)psat'], ['napsat', '(na)psat'], ['jít', 'jít (jdu, šel)'], ['přítelkyně', 'ten přítel, ta přítel(kyně)'],
+  ['ne', 'ne...'], ['kde je vlak', 'Kde je vlak?'], ['kde je vlak', 'Kde je vlak? / Kde stojí vlak?'], ['česko anglický', 'česko-anglický']]) assert.equal(check(text, cs).right, true, `${text} = ${cs}`);
+
+// What is marked when it is not right, here in [brackets], first in the typed text and then in the answer. "_" is a missing part.
+const marks = parts => parts.map(([text, on]) => on ? `[${text}]` : text).join('');
+for (const [text, cs, typed, answer = cs] of [['zába', 'ta žába', '[z]ába', 'ta [ž]ába'], ['žábá', 'ta žába', 'žáb[á]', 'ta žáb[a]'], ['žáb', 'ta žába', 'žáb[_]', 'ta žáb[a]'], ['žábba', 'ta žába', 'žáb[b]a'],
+  ['ten žába', 'ta žába', 't[en] žába', 't[a] žába'], ['prijdu', 'přijít, já přijdu', 'p[r]ijdu', 'přijít, já p[ř]ijdu'], ['Kde vlak?', 'Kde je vlak?', 'Kde [_]vlak?', 'Kde [je ]vlak?'], ['nove kolo', 'Mám nové kolo.', '[_]nov[e] kolo', '[Mám ]nov[é] kolo.'],
+  // mostly another word: nothing to learn from marks on each letter
+  ['pes', 'ta žába', '[pes]'], ['šel', 'jít (jdu, šel)', '[šel]'], ['ahoj', 'Ahoj, kde je vlak?', '[ahoj]'], ['x', '...', '[x]']]) {
+  const result = check(text, cs);
+  assert.deepEqual([result.right, marks(result.typed), marks(result.answer)], [false, typed, answer]);
+}
+assert.deepEqual([check('', 'ta žába'), check(' . ', 'ta žába')], [null, null], 'nothing typed');
+
+// One more right answer on a card. A sentence keeps its commas, so a "/" goes between the two.
+assert.equal(also('ta žába ', ' žabka '), 'ta žába, žabka');
+assert.equal(also('Kde je vlak?', 'kde stojí vlak'), 'Kde je vlak? / kde stojí vlak');
+assert.equal(check('kde stojí vlak', also('Kde je vlak?', 'kde stojí vlak')).right, true);
 
 // The offline copy must get a new version whenever a file changes.
 const sw = readFileSync('sw.js', 'utf8');
