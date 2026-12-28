@@ -32,6 +32,7 @@ What the app decides itself, all in `schedule.js`:
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - A forgotten card returns in the same round until you recall it. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
+- A day is 20 cards, counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives 20 more.
 - Each word is asked in both directions, and each direction has its own schedule.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
