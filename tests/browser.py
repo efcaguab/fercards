@@ -54,6 +54,9 @@ with sync_playwright() as p:
     stored = lambda pg: {w['id']: w for w in pg.evaluate("import('./store.js').then(s => s.everything())")}
     done = lambda pg: {i + d: w[d] for i, w in stored(pg).items() for d in 'fr' if w.get(d) and w[d]['log']}
 
+    def more(page):  # past the day's 20, after opening the app
+        page.wait_for_selector('#next-round:visible'); assert 'Done for today' in page.inner_text('#between'); page.click('#next-round'); page.wait_for_selector('#card:visible')
+
     # ---- Phone ----
     ctx, pg = device(); pg.goto(URL)
     pg.wait_for_selector('#empty:visible'); shot(pg, '01-empty')
@@ -91,7 +94,7 @@ with sync_playwright() as p:
     for i in range(30):
         if not pg.is_visible('#show'): break
         kinds.add(text('#direction')); pg.tap('#show'); pg.tap('#knew')
-    assert len(kinds) == 2 and 'Round done' in text('#between'); shot(pg, '08-between')
+    assert len(kinds) == 2 and 'Done for today' in text('#between') and 'forgot 1 today' in text('#between'); shot(pg, '08-between')
     pg.tap('#undo-last'); assert pg.is_visible('#knew'); pg.tap('#knew')
     pg.tap('#next-round'); assert text('#question') in ('<b>nový', 'new')
     # words: search without accents, delete and bring back
@@ -102,16 +105,16 @@ with sync_playwright() as p:
     assert pg.evaluate('document.documentElement.scrollWidth') <= 390
     # everything works without a connection, also after closing the app
     pg.evaluate('navigator.serviceWorker.ready.then(() => 1)'); pg.reload(); wait(pg, 'Boolean(navigator.serviceWorker.controller)')
-    pg.wait_for_selector('#card:visible'); before = len(done(pg)); ctx.set_offline(True)
-    pg.reload(); pg.wait_for_selector('#card:visible')
+    more(pg); before = len(done(pg)); ctx.set_offline(True)
+    pg.reload(); more(pg)
     assert pg.evaluate("document.fonts.load('17px Jost').then(f => f.length)") == 1
-    pg.tap('#show'); pg.tap('#knew'); pg.tap('nav [data-add]'); pg.fill('#cs', 'offline'); pg.fill('#en', 'offline'); pg.tap('#form [type=submit]'); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_selector('#card:visible')
+    pg.tap('#show'); pg.tap('#knew'); pg.tap('nav [data-add]'); pg.fill('#cs', 'offline'); pg.fill('#en', 'offline'); pg.tap('#form [type=submit]'); pg.wait_for_timeout(200); pg.reload(); more(pg)
     assert (len(done(pg)), any(w.get('cs') == 'offline' for w in stored(pg).values())) == (before + 1, True), (before, len(done(pg)), current()); ctx.set_offline(False)
     backup = pg.evaluate("import('./store.js').then(s => s.makeBackup())")
 
     # ---- Computer ----
     ctx2, pc = device(phone=False); pc.goto(URL); pc.wait_for_selector('#empty:visible')
-    pc.set_input_files('#file', as_file('b.json', backup)); pc.wait_for_selector('#card:visible'); assert done(pc) == done(pg)
+    pc.set_input_files('#file', as_file('b.json', backup)); more(pc); assert done(pc) == done(pg)
     pc.set_input_files('#file', as_file('b.json', backup)); wait(pc, "document.querySelector('#toast').innerText.startsWith('0 words added, 0 updated')")
     shot(pc, '10-computer-question')
     n = len(done(pc)); q = pc.inner_text('#question')
@@ -164,6 +167,48 @@ with sync_playwright() as p:
     shot(pc, '12-computer-data')
     ctx2.unroute('https://api.github.com/**'); ctx2.route('https://api.github.com/**', lambda r: r.abort()); now(pc); assert 'No connection' in pc.inner_text('#sync-status')
 
+    # ---- The day's 20, over reopening, two devices and midnight ----
+    remote = Remote(); (ctx8, da), (ctx9, db) = device(), device()
+    for c, page in ((ctx8, da), (ctx9, db)):
+        c.route('https://api.github.com/**', remote.handle)
+        page.clock.install(time='2027-01-10T21:00:00'); page.goto(URL)
+    at = lambda page: page.inner_text('#position')
+    def do(page, n, button='#knew'):
+        for _ in range(n): page.tap('#show'); page.tap(button)
+        page.wait_for_timeout(200)  # let the last answer reach the device's database
+    def back(page):  # leave the app and return to it
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(300)
+    da.set_input_files('#file', as_file('w.json', words(60))); da.wait_for_selector('#card:visible')
+    connect(da, 'me/words', 'good'); connect(db, 'me/words', 'good')
+    da.tap('[data-tab=review]'); db.tap('[data-tab=review]'); assert at(da) == at(db) == '1 of 20'
+    do(da, 6); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '7 of 20', at(da)
+    do(da, 1, '#forgot'); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '7 of 20', 'a forgotten card is not finished'
+    # the other device was open all along, with its answer showing: it goes on from there
+    now(da); db.tap('#show'); back(db); assert at(db) == '7 of 20' and db.is_visible('#show'), at(db)
+    # news from the other device leaves a card that is still to do on the screen, with its answer
+    db.tap('#show'); q = db.inner_text('#card')
+    other = "import('./schedule.js').then(async r => { const s = await import('./store.js'), c = r.makeRound(s.words, r.today())[4]; await s.setState(c.id, c.dir, r.answer(s.get(c.id), c.dir, true, r.today())); })"
+    da.evaluate(other); now(da); now(db); assert at(db) == '8 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    db.tap('#knew'); assert at(db) == '9 of 20'
+    # and it leaves undo alone: the undone card is back, and what the other device did still counts
+    da.evaluate(other); now(da); now(db); assert at(db) == '10 of 20' and db.is_enabled('#undo'), at(db)
+    db.tap('#undo'); assert at(db) == '9 of 20' and db.inner_text('#card') == q and db.is_visible('#knew'), at(db)
+    db.tap('#knew'); assert at(db) == '10 of 20'
+    for _ in range(30):
+        if not db.is_visible('#show'): break
+        do(db, 1)
+    assert 'Done for today' in db.inner_text('#between') and 'You knew 19 and forgot 1 today' in db.inner_text('#between') and len(done(db)) == 20, db.inner_text('#between')
+    db.reload(); db.wait_for_selector('#between:visible'); assert 'Done for today' in db.inner_text('#between'); shot(db, '13-done')
+    now(db); now(da); assert 'Done for today' in da.inner_text('#between') and stored(da) == stored(db)
+    # another round only when asked for, and it doesn't come back by itself
+    db.tap('#next-round'); assert at(db) == '21 of 40'; do(db, 2); assert at(db) == '23 of 40'; db.reload(); db.wait_for_selector('#between:visible')
+    # the next day starts over, also when the app was never closed
+    da.clock.set_system_time('2027-01-11T00:05:00'); back(da); assert da.is_visible('#card') and at(da) == '1 of 20', at(da)
+    # an answer that was left showing is covered again the next day
+    da.tap('#show'); da.clock.set_system_time('2027-01-12T08:00:00'); back(da); assert da.is_visible('#show') and at(da) == '1 of 20', at(da)
+    # midnight in the middle of an extra round, with the app on the screen all the time
+    db.tap('#next-round'); assert at(db) == '23 of 42'; db.tap('#show'); db.clock.set_system_time('2027-01-11T00:05:00'); db.tap('#knew'); db.wait_for_timeout(200); assert at(db) == '2 of 20', at(db)
+
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
     STAND_IN = '''window.said = []; window.voices = []; window.last = null;
@@ -206,7 +251,7 @@ with sync_playwright() as p:
     # a single forgotten card comes back at once and is read again; one that comes up behind the form is read when the form closes
     ctx6, one = device(); one.add_init_script(STAND_IN); one.goto(URL)
     one.tap('nav [data-add]'); one.evaluate('''Promise.all([import('./store.js'), import('./schedule.js')]).then(([s, { today }]) =>
-      s.mergeIn([{ id: 'a', cs: 'ahoj', en: 'hi', note: '', from: 'me', added: 0, changed: 0, f: null, r: { at: 1, log: [[today(), 1]] } }], 'user'))''')
+      s.mergeIn([{ id: 'a', cs: 'ahoj', en: 'hi', note: '', from: 'me', added: 0, changed: 0, f: null, r: { at: 1, log: [[today() - 1, 1]] } }], 'user'))''')
     spoken = lambda: [s for s in one.evaluate('said') if isinstance(s, list)]
     assert spoken() == []; one.tap('#cancel'); wait(one, 'said.some(Array.isArray)'); assert spoken() == [['ahoj', 'cs-CZ', None]]
     one.reload(); one.wait_for_selector('#card:visible'); assert 'Czech →' in one.inner_text('#direction')
@@ -223,7 +268,7 @@ with sync_playwright() as p:
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
 
     # ---- Small phone, dark ----
-    ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); sm.wait_for_selector('#card:visible'); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
+    ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
     assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top")
     assert not errors, errors
     print('ok')

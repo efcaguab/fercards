@@ -81,6 +81,24 @@ words.set('mine', { from: 'me', f: null, r: null });
 words.get('w7').r = { d: 4, again: false, at: 1, log: [[3, 1]] };
 assert.deepEqual(S.makeRound(words, 5).slice(0, 2).map(c => c.id), ['w7', 'mine']);
 
+// The day's 20 go on where they stopped, whichever cards were answered.
+const deck = new Map(Array.from({ length: 60 }, (_, i) => ['w' + i, { id: 'w' + i, from: 'me', f: null, r: null }]));
+const give = (c, ok, day) => { deck.get(c.id)[c.dir] = S.answer(deck.get(c.id), c.dir, ok, day, 1); };
+const names = cards => cards.map(c => c.dir + c.id);
+const whole = S.makeRound(deck, DAY);
+whole.slice(0, 7).forEach((c, i) => give(c, i !== 2, DAY));
+assert.deepEqual(names(S.makeRound(deck, DAY)), names([...whole.slice(7), whole[2]]), 'the rest, then the forgotten card');
+whole.slice(7).forEach(c => give(c, true, DAY));
+assert.deepEqual(names(S.makeRound(deck, DAY)), names([whole[2]]), 'a forgotten card takes no extra place');
+give(whole[2], false, DAY); give(whole[2], true, DAY);
+assert.deepEqual(S.makeRound(deck, DAY), []);
+assert.deepEqual([S.answeredOn(deck, DAY).length, S.answeredOn(deck, DAY).filter(c => !c.knew).length], [20, 1]);
+assert.equal(S.makeRound(deck, DAY, 40).length, 20, 'another round when asked for');
+assert.equal(S.makeRound(deck, DAY + 1).length, 20, 'a new day has its own 20');
+// With few words, the other directions wait for the next round.
+const few = new Map([['a', { id: 'a', from: 'me', f: S.answer(word(), 'f', true, DAY, 1), r: null }]]);
+assert.deepEqual([S.makeRound(few, DAY).length, S.makeRound(few, DAY, 21).length], [0, 1]);
+
 // Days change at local midnight, also across a clock change.
 assert.equal(S.today(new Date(2026, 11, 27, 0, 5)) - S.today(new Date(2026, 11, 26, 23, 55)), 1);
 assert.equal(S.today(new Date(2026, 2, 30)) - S.today(new Date(2026, 2, 28)), 2);

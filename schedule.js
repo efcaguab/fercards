@@ -21,7 +21,7 @@ import { Rating, createEmptyCard, fsrs } from './vendor/ts-fsrs/ts-fsrs.js';
 const TARGET = 0.9;      // chance of still knowing a card when it comes back; higher means more reviews
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
-const ROUND_SIZE = 20;
+export const ROUND_SIZE = 20;  // cards a day; more only when you ask for another round
 const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 
@@ -120,18 +120,36 @@ export function available(words, day) {
   return { due, fresh };
 }
 
-// The next cards: due ones first, then new ones. A word appears in one direction
-// per round, so that one card doesn't give away the other.
-export function makeRound(words, day) {
+// The cards answered on a day, on any device: [{ id, dir, knew, again }].
+//   knew   whether the first answer of that day was right
+//   again  true when forgotten and not yet recalled
+export function answeredOn(words, day) {
+  const cards = [];
+  for (const [id, w] of words) {
+    for (const dir of DIRECTIONS) {
+      if (lastSeen(w[dir]) !== day) continue;
+      cards.push({ id, dir, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again });
+    }
+  }
+  return cards;
+}
+
+// The cards left to do until `goal` cards are answered today: due ones first, then
+// new ones, and last the ones forgotten today and not yet recalled. This follows from
+// the answers alone, so closing the app or changing device doesn't start the day over.
+// A word appears in one direction per round, so that one card doesn't give away the
+// other. For the same reason its other direction waits until you ask for another round.
+export function makeRound(words, day, goal = ROUND_SIZE) {
   const { due, fresh } = available(words, day);
-  const used = new Set(), cards = [];
+  const answered = answeredOn(words, day), missed = answered.filter(c => c.again);
+  const used = new Set((goal > ROUND_SIZE ? missed : answered).map(c => c.id)), cards = [];
   for (const card of [...due, ...fresh]) {
-    if (cards.length === ROUND_SIZE) break;
+    if (answered.length + cards.length >= goal) break;
     if (used.has(card.id)) continue;
     used.add(card.id);
     cards.push(card);
   }
-  return cards;
+  return [...cards, ...missed.map(({ id, dir }) => ({ id, dir }))];
 }
 
 // 'new' (never answered), 'learning', or 'known' (both directions well known).

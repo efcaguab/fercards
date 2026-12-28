@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
 import { canSpeak, speak, stop } from './speech.js';
-import { DIRECTIONS, answer, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
+import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,7 +11,10 @@ const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 
 let tab = 'review';
-let round = null;    // { cards: [{ id, dir }], total, shown, knew, forgot }, also kept while on another tab
+let round = null;    // { cards: [{ id, dir }], total, shown }, also kept while on another tab
+let goal = ROUND_SIZE;  // cards to answer today; asking for another round raises it
+let roundDay = today();  // the day that the round and the goal are for
+let stale = false;   // true when the round must be worked out again, because of answers from another device
 let heard = null;    // the card of the round whose Czech was read aloud last
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
@@ -41,10 +44,14 @@ const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forg
 
 // ---------- Review ----------
 
+// Starts or continues today's round. A card that is on the screen stays there if it is still to do.
 function startRound() {
-  const cards = makeRound(store.words, today());
-  round = cards.length ? { cards, total: cards.length, shown: false, knew: 0, forgot: 0 } : null;
-  undos = [];
+  const cards = makeRound(store.words, today(), goal);
+  const finished = answeredOn(store.words, today()).filter(c => !c.again).length;
+  const current = round?.cards[0], at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
+  if (at >= 0) { cards.splice(at, 1); cards.unshift(current); }
+  round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown } : null;
+  stale = false;
 }
 
 // Colour by gender, only when the word has a single article.
@@ -64,7 +71,11 @@ function side(el, w, lang) {
 
 function renderReview() {
   if (round) round.cards = round.cards.filter(c => store.get(c.id));  // a word can be deleted meanwhile
-  if (!round && !undos.length) startRound();
+  if (!moving && roundDay !== today()) { roundDay = today(); goal = ROUND_SIZE; round = null; undos = []; }
+  if (stale && !moving) {
+    for (const u of undos) u.stale = true;  // what is left to do has changed since those answers
+    startRound();
+  } else if (!round && !undos.length) startRound();
   const playing = Boolean(round?.cards.length);
   $('round').hidden = !playing;
   $('between').hidden = playing || !store.words.size;
@@ -98,9 +109,10 @@ function renderReview() {
 // Shown after a round, and when nothing is left to review.
 function renderBetween() {
   const { due, fresh } = available(store.words, today()), left = due.length + fresh.length;
-  $('between-title').textContent = round ? 'Round done' : 'Nothing due';
+  const answered = answeredOn(store.words, today()), knew = answered.filter(c => c.knew).length;
+  $('between-title').textContent = answered.length >= ROUND_SIZE ? 'Done for today' : answered.length ? 'Round done' : 'Nothing due';
   const parts = [];
-  if (round) parts.push(`You knew ${round.knew} and forgot ${round.forgot}.`);
+  if (answered.length) parts.push(`You knew ${knew} and forgot ${answered.length - knew} today.`);
   if (due.length) parts.push(`${count(due.length, 'card is', 'cards are')} still due.`);
   if (fresh.length) parts.push(`${count(fresh.length, 'new card is', 'new cards are')} waiting.`);
   if (!left) {
@@ -136,7 +148,6 @@ async function grade(remembered) {
   round.cards.shift();
   if (!remembered) round.cards.splice(5, 0, card);  // comes back after a few others
   round.shown = false;
-  round[remembered ? 'knew' : 'forgot']++;
   heard = null;  // the last card of a round can come back at once
   $('card').className = '';
   moving = false;
@@ -148,6 +159,7 @@ function undo() {
   if (!last) return;
   stop();
   round = { ...last.round, shown: true };
+  stale ||= Boolean(last.stale);
   heard = last.card;  // it was just read, so stay silent
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
@@ -346,7 +358,7 @@ click('forgot', () => grade(false));
 click('knew', () => grade(true));
 click('undo', undo);
 click('undo-last', undo);
-click('next-round', () => { startRound(); render(); });
+click('next-round', () => { goal = answeredOn(store.words, today()).length + ROUND_SIZE; undos = []; startRound(); render(); });
 click('edit-card', () => openEditor(round.cards[0].id));
 click('cancel', () => $('editor').close());
 click('delete', deleteWord);
@@ -375,18 +387,17 @@ addEventListener('keydown', e => {
 // ---------- Start ----------
 
 store.onChange(source => {
+  if (source === 'sync') stale = true;
   render();
   if (source === 'user') sync.soon();
 });
 sync.watch(() => { if (tab === 'data') renderData(); });
 
 // Coming back to the app: another window may have changed the words, and a new
-// day may have begun. An untouched round starts over with the cards due now.
-let openedOn = today();
+// day may have begun, which renderReview notices.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return;
   await store.load();
-  if (openedOn !== today() && !(round && undos.length)) { openedOn = today(); round = null; undos = []; render(); }
   sync.sync();
 });
 
