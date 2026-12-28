@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as S from '../schedule.js';
+import { check } from '../spelling.js';
 
 const DAY = 100;
 const word = (from = 'me', f = null) => ({ id: 'w', from, f, r: null });
@@ -98,6 +99,33 @@ assert.equal(S.makeRound(deck, DAY + 1).length, 20, 'a new day has its own 20');
 // With few words, the other directions wait for the next round.
 const few = new Map([['a', { id: 'a', from: 'me', f: S.answer(word(), 'f', true, DAY, 1), r: null }]]);
 assert.deepEqual([S.makeRound(few, DAY).length, S.makeRound(few, DAY, 21).length], [0, 1]);
+
+// Known with wrong accents: known for the schedule, and back once that day, also when wrong again.
+const slip = (w, day) => S.answer(w, 'f', true, day, 1, true);
+const spelled = new Map([['a', { ...word(), id: 'a' }]]), a = spelled.get('a');
+a.f = slip(a, DAY);
+assert.deepEqual([a.f.log, a.f.again, a.f.d], [[[DAY, 1, 1]], false, S.answer({ ...word(), id: 'a' }, 'f', true, DAY, 1).d]);
+assert.deepEqual([S.makeRound(spelled, DAY), S.answeredOn(spelled, DAY)[0].knew], [[{ id: 'a', dir: 'f' }], true]);
+assert.deepEqual(S.answeredOn(spelled, DAY + 1), [], 'only on the day itself');
+a.f = slip(a, DAY);
+assert.deepEqual([S.makeRound(spelled, DAY), a.f.log.at(-1)], [[], [DAY, 1]]);
+assert.equal(slip(a, DAY + 3).log.at(-1)[2], 1, 'another day, another time');
+assert.deepEqual(S.answer(word('mochi'), 'f', true, DAY, 1, true).log, [[DAY, 2, 1]]);
+assert.deepEqual(S.answer(word(), 'f', false, DAY, 1, true).log, [[DAY, 0]], 'forgotten is forgotten');
+
+// Typed answers. Wrong letters are shown here between [ ].
+const typed = (text, cs) => { const c = check(text, cs); return c && [c.result, c.parts.map(([t, bad]) => bad ? `[${t}]` : t).join('')]; };
+for (const [text, cs, result, shown] of [
+  ['žába', 'ta žába', 'right', 'žába'], [' Ta  žába. ', 'ta žába', 'right', 'ta žába'], ['z\u030ca\u0301ba', 'ta žába', 'right', 'žába'],
+  ['zába', 'ta žába', 'accents', '[z]ába'], ['ta žábá', 'ta žába', 'accents', 'ta žáb[á]'],
+  ['ten žába', 'ta žába', 'wrong', 't[en] žába'], ['žáb', 'ta žába', 'wrong', 'žáb[_]'], ['žábba', 'ta žába', 'wrong', 'žáb[b]a'],
+  ['pes', 'ta žába', 'different', 'pes'],
+  ['přijít', 'přijít, já přijdu', 'right', 'přijít'], ['prijdu', 'přijít, já přijdu', 'accents', 'p[r]ijdu'], ['přijít, já přijdu', 'přijít, já přijdu', 'right', 'přijít já přijdu'],
+  ['žák, žačka', 'ten žák, ta žačka', 'right', 'žák žačka'], ['napsat', '(na)psat', 'right', 'napsat'], ['psat', '(na)psat', 'right', 'psat'], ['ne', 'ne...', 'right', 'ne'],
+  ['kde je vlak', 'Kde je vlak?', 'right', 'kde je vlak'], ['kde vlak', 'Kde je vlak?', 'wrong', 'kde [_]vlak'], ['ahoj', 'Ahoj, kde je vlak?', 'different', 'ahoj'], ['je tady', 'To je tady.', 'wrong', '[_]je tady'],
+]) assert.deepEqual(typed(text, cs), [result, shown], `${text} for ${cs}`);
+assert.equal(check(' . ', 'ta žába'), null);
+assert.equal(check('x', '...').result, 'different');
 
 // Days change at local midnight, also across a clock change.
 assert.equal(S.today(new Date(2026, 11, 27, 0, 5)) - S.today(new Date(2026, 11, 26, 23, 55)), 1);

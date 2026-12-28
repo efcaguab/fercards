@@ -11,6 +11,7 @@ Plain JavaScript, no framework, no build step.
 | `schedule.js` | The repetition rules: when a card comes back, and which cards are next. Start reading here. |
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
+| `spelling.js` | Compares a typed answer with the card, letter by letter. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
 | `speech.js` | Reads the Czech aloud with the voice built into the device. |
@@ -31,11 +32,20 @@ What the app decides itself, all in `schedule.js`:
 - “Forgot” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
+- A card typed with only its accents wrong counts as known, and comes back once at the end of the round.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - A day is 20 cards, counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives 20 more.
 - Each word is asked in both directions, and each direction has its own schedule.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
+
+## Typing the answer
+
+From English to Czech you can type the answer before showing it, or leave the box empty. The typed text then appears above the right one with the wrong letters marked, and “_” where letters are missing. You still choose “Forgot” or “Knew it” yourself, because another word can be right too.
+
+Capitals and punctuation don't count. “ten”, “ta”, “to” or “já” in front can be left out, but a wrong one is marked. A card with several forms, such as “přijít, já přijdu”, accepts any one of them. A sentence, which ends in a full stop, question mark or exclamation mark, has to be complete.
+
+On a computer, Enter goes to the box, and Enter again shows the answer.
 
 ## The voice
 

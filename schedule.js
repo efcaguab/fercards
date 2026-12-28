@@ -10,7 +10,8 @@
 //
 // A state is null until the first answer, then:
 //   log    every answer as [day, 0 forgotten | 1 remembered | 2 remembered, and
-//          known from before], oldest first
+//          known from before], oldest first. A third value, 1, marks an answer that
+//          was right except for its accents: known, but asked once more that day
 //   at     when it last changed, in milliseconds (decides which copy wins in a sync)
 //   d      day it is due                                  } always worked out from
 //   again  true when forgotten and not yet recalled       } the log by schedule()
@@ -32,6 +33,9 @@ const scheduler = fsrs({ request_retention: TARGET, maximum_interval: LONGEST, e
 // A state with an empty log is what undoing the very first answer leaves behind.
 export const seen = state => Boolean(state?.log?.length);
 export const lastSeen = state => seen(state) ? state.log.at(-1)[0] : null;
+// True when the card is asked again today: forgotten and not yet recalled, or known
+// with wrong accents and not yet asked once more.
+export const comesBack = (state, day) => lastSeen(state) === day && Boolean(state.again || state.log.at(-1)[2]);
 export const lastAnswer = state => seen(state) ? state.log.at(-1)[1] : null;
 
 // Today as a day number, in the device's own time zone.
@@ -67,13 +71,15 @@ export function schedule(log, key) {
 
 const cardKey = (id, dir) => dir + id;
 
-// The new state of one direction of a word after an answer.
-export function answer(word, dir, remembered, day, now = Date.now()) {
+// The new state of one direction of a word after an answer. With `accents` the word was
+// known and only its accents were wrong, which brings a card back once a day at most.
+export function answer(word, dir, remembered, day, now = Date.now(), accents = false) {
   const old = seen(word[dir]) ? word[dir].log : [];
   // A word brought from Mochi was studied there. Known at the first answer here, it
   // starts with a longer wait (about 8 days) than a word that is really new (3 days).
   const result = !remembered ? 0 : !old.length && word.from === 'mochi' ? 2 : 1;
-  const log = [...old, [day, result]];
+  const once = remembered && accents && !old.some(([d, , slip]) => d === day && slip);
+  const log = [...old, once ? [day, result, 1] : [day, result]];
   return { ...schedule(log, cardKey(word.id, dir)), at: now, log };
 }
 
@@ -120,28 +126,27 @@ export function available(words, day) {
   return { due, fresh };
 }
 
-// The cards answered on a day, on any device: [{ id, dir, knew, again }].
+// The cards answered on a day, on any device: [{ id, dir, knew, back }].
 //   knew   whether the first answer of that day was right
-//   again  true when forgotten and not yet recalled
+//   back   whether it is asked again today, see comesBack
 export function answeredOn(words, day) {
   const cards = [];
   for (const [id, w] of words) {
     for (const dir of DIRECTIONS) {
       if (lastSeen(w[dir]) !== day) continue;
-      cards.push({ id, dir, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again });
+      cards.push({ id, dir, knew: w[dir].log.find(([d]) => d === day)[1] > 0, back: comesBack(w[dir], day) });
     }
   }
   return cards;
 }
 
 // The cards left to do until `goal` cards are answered today: due ones first, then
-// new ones, and last the ones forgotten today and not yet recalled. This follows from
-// the answers alone, so closing the app or changing device doesn't start the day over.
+// new ones, and last the ones that come back today. This follows from the answers alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
 export function makeRound(words, day, goal = ROUND_SIZE) {
   const { due, fresh } = available(words, day);
-  const answered = answeredOn(words, day), missed = answered.filter(c => c.again);
+  const answered = answeredOn(words, day), missed = answered.filter(c => c.back);
   const used = new Set((goal > ROUND_SIZE ? missed : answered).map(c => c.id)), cards = [];
   for (const card of [...due, ...fresh]) {
     if (answered.length + cards.length >= goal) break;

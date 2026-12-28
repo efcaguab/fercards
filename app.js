@@ -3,7 +3,8 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { readFile } from './import.js';
 import { canSpeak, speak, stop } from './speech.js';
-import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
+import { check, plain } from './spelling.js';
+import { DIRECTIONS, ROUND_SIZE, answer, answeredOn, available, comesBack, lastAnswer, lastSeen, level, makeRound, seen, today } from './schedule.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,11 +12,12 @@ const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 
 let tab = 'review';
-let round = null;    // { cards: [{ id, dir }], total, shown }, also kept while on another tab
+let round = null;    // { cards: [{ id, dir }], total, shown, typed }, also kept while on another tab
 let goal = ROUND_SIZE;  // cards to answer today; asking for another round raises it
 let roundDay = today();  // the day that the round and the goal are for
 let stale = false;   // true when the round must be worked out again, because of answers from another device
 let heard = null;    // the card of the round whose Czech was read aloud last
+let boxFor = null;   // the card of the round that the text in the answer box is for
 let undos = [];      // one entry per answer: how things were before it
 let editing = null;  // id of the word in the form, or null when adding
 
@@ -40,22 +42,22 @@ function span(days) {
 }
 const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
 const until = day => { const n = day - today(); return n <= 0 ? 'due now' : n === 1 ? 'due tomorrow' : `due in ${span(n)}`; };
-const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New card';
+const lastText = state => seen(state) ? `${!lastAnswer(state) ? 'Forgot' : state.log.at(-1)[2] ? 'Wrong accents' : 'Knew it'} ${ago(lastSeen(state))}` : 'New card';
 
 // ---------- Review ----------
 
 // Starts or continues today's round. A card that is on the screen stays there if it is still to do.
 function startRound() {
   const cards = makeRound(store.words, today(), goal);
-  const finished = answeredOn(store.words, today()).filter(c => !c.again).length;
+  const finished = answeredOn(store.words, today()).filter(c => !c.back).length;
   const current = round?.cards[0], at = cards.findIndex(c => c.id === current?.id && c.dir === current.dir);
   if (at >= 0) { cards.splice(at, 1); cards.unshift(current); }
-  round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown } : null;
+  round = cards.length ? { cards, total: finished + cards.length, shown: at >= 0 && round.shown, typed: at >= 0 ? round.typed : '' } : null;
   stale = false;
 }
 
-// Forgotten today and not yet recalled.
-const missed = state => Boolean(state?.again) && lastSeen(state) === today();
+// Asked again today: forgotten, or known with wrong accents.
+const missed = state => comesBack(state, today());
 
 // Colour by gender, only when the word has a single article.
 function gender(cs) {
@@ -70,6 +72,17 @@ function side(el, w, lang) {
   el.lang = lang;
   el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '') +
     (lang === 'cs' && canSpeak ? `<button type="button" data-speak aria-label="Hear the Czech">${SPEAKER}</button>` : '');
+}
+
+const VERDICT = { right: 'Spelled right', accents: 'Wrong accents', wrong: '', different: '' };
+
+// What was typed, above the right answer.
+function typedAnswer(w, dir) {
+  const checked = check(round.typed ?? '', w.cs);
+  if (!checked) return '';
+  const back = checked.result === 'accents' && comesBack(answer(w, dir, true, today(), 0, true), today());
+  return `<p id="typed" aria-label="You typed">${checked.parts.map(([text, wrong]) => wrong ? `<mark>${esc(text)}</mark>` : esc(text)).join('')}</p>` +
+    `<small>${VERDICT[checked.result]}${back ? ', so it comes back once' : ''}</small>`;
 }
 
 function renderReview() {
@@ -96,11 +109,17 @@ function renderReview() {
   $('direction').textContent = DIRECTION[dir];
   $('last').textContent = lastText(w[dir]);
   side($('question'), w, dir === 'f' ? 'cs' : 'en');
-  if (round.shown) side($('reply'), w, dir === 'f' ? 'en' : 'cs');
-  else {
+  const typing = dir === 'r' && !round.shown;
+  $('typing').hidden = !typing;
+  $('reply').hidden = typing;
+  if (boxFor !== round.cards[0]) { boxFor = round.cards[0]; $('box').value = ''; }
+  if (round.shown) {
+    side($('reply'), w, dir === 'f' ? 'en' : 'cs');
+    if (dir === 'r') $('reply').insertAdjacentHTML('afterbegin', typedAnswer(w, dir));
+  } else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').textContent = dir === 'f' ? 'What does it mean?' : 'How do you say it in Czech?';
+    $('reply').textContent = 'What does it mean?';
   }
   // Read the Czech once, as soon as it shows: with the question, or with the answer.
   if (heard !== round.cards[0] && (dir === 'f' || round.shown) && !$('editor').open) {
@@ -133,6 +152,9 @@ function renderBetween() {
 function show() {
   if (!round?.cards.length || round.shown) return;
   round.shown = true;
+  round.typed = round.cards[0].dir === 'r' ? $('box').value : '';
+  $('box').value = '';
+  $('box').blur();  // closes the phone's keyboard
   renderReview();
 }
 
@@ -147,17 +169,20 @@ async function grade(remembered) {
   moving = true;
   stop();
   const card = round.cards[0], before = store.get(card.id)[card.dir];
+  const accents = check(round.typed ?? '', store.get(card.id).cs)?.result === 'accents';
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
   await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
 
   round.cards.shift();
-  if (!remembered) round.cards.push(card);  // comes back at the end, until it is recalled
+  const state = answer(store.get(card.id), card.dir, remembered, today(), Date.now(), accents);
+  if (missed(state)) round.cards.push(card);  // comes back at the end
   round.shown = false;
+  round.typed = '';
   heard = null;  // the last card of a round can come back at once
   $('card').className = '';
   moving = false;
-  save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
+  save(store.setState(card.id, card.dir, state));
 }
 
 function undo() {
@@ -174,8 +199,6 @@ function undo() {
 
 // ---------- Words ----------
 
-// Lower case without accents, so "cist" finds "číst".
-const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const byName = (a, b) => a.cs.replace(/^(ten|ta|to) /, '').localeCompare(b.cs.replace(/^(ten|ta|to) /, ''), 'cs');
 const lastDay = w => Math.max(...DIRECTIONS.map(d => lastSeen(w[d]) ?? -1));
 const nextDay = w => Math.min(...DIRECTIONS.map(d => seen(w[d]) ? w[d].d : Infinity));
@@ -358,7 +381,7 @@ document.addEventListener('click', e => {
   else if ('speak' in button.dataset) hear();
   else if (button.dataset.id) openEditor(button.dataset.id);
 });
-click('card', e => { if (!e.target.closest('button')) show(); });
+click('card', e => { if (!e.target.closest('button, input')) show(); });
 click('show', show);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
@@ -380,11 +403,15 @@ $('sort').addEventListener('change', renderWords);
 $('file').addEventListener('change', importFile);
 
 // While reviewing: Space only ever shows the answer (or starts the next round),
-// ← means forgot, → means knew it, Z undoes.
+// ← means forgot, → means knew it, Z undoes. Enter goes to the answer box, and from there
+// shows the answer. In the box all other keys type, except Space while it is empty.
 addEventListener('keydown', e => {
-  if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const inBox = e.target === $('box');
+  if (inBox && e.key !== 'Enter' && (e.key !== ' ' || $('box').value)) return;
+  if (e.key === 'Enter' && !inBox && ($('round').hidden || $('typing').hidden || e.target.closest('button'))) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
-    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo }[e.key];
+    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo, Enter: inBox ? show : () => $('box').focus() }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
   e.preventDefault();
   if (!e.repeat) act();

@@ -222,6 +222,36 @@ with sync_playwright() as p:
     # midnight in the middle of an extra round, with the app on the screen all the time
     db.tap('#next-round'); assert at(db) == '23 of 42'; db.tap('#show'); db.clock.set_system_time('2027-01-11T00:05:00'); db.tap('#knew'); db.wait_for_timeout(200); assert at(db) == '2 of 20', at(db)
 
+    # ---- Typed answers, English to Czech only ----
+    ctx10, ty = device(); ty.goto(URL)
+    typing = words(8)
+    for w in typing['words']: w['f'] = dict(at=1, log=[[99999, 1]])  # known until far in the future, so only English to Czech is asked
+    ty.set_input_files('#file', as_file('w.json', typing)); ty.wait_for_selector('#box:visible'); shot(ty, '14-type')
+    right = lambda: ty.evaluate("import('./store.js').then(s => [...s.words.values()].find(w => w.en === document.querySelector('#question strong').innerText).cs)")
+    bare = lambda cs: cs.split(' ')[1]
+    def slip():  # types a plain vowel with an accent
+        word = bare(right()); at = next(i for i, c in enumerate(word) if c in 'aeiouy'); ty.fill('#box', word[:at + 1] + '\u0301' + word[at + 1:]); return ty.inner_text('#question')
+    # the box can stay empty, and tapping it does not show the answer
+    ty.tap('#box'); assert ty.is_visible('#show'); ty.tap('#show'); assert not ty.locator('#typed').count() and not ty.is_visible('#box'); ty.tap('#knew'); assert ty.input_value('#box') == ''
+    # typed right, with the phone's own Enter; what was typed survives other tabs, a sync and undo
+    ty.fill('#box', bare(right())); ty.tap('[data-tab=words]'); ty.tap('[data-tab=review]'); ty.evaluate("import('./store.js').then(s => s.load())"); assert ty.input_value('#box') == bare(right())
+    ty.press('#box', 'Enter'); assert 'Spelled right' in ty.inner_text('#reply') and not ty.locator('mark').count(); ty.tap('#knew')
+    ty.tap('#undo'); assert 'Spelled right' in ty.inner_text('#reply'); ty.tap('#knew'); assert ty.input_value('#box') == ''
+    # only the accents wrong: known, and back once at the end, also after closing the app
+    first = slip(); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'comes back once' in ty.inner_text('#reply'); shot(ty, '15-accent'); ty.tap('#knew')
+    ty.fill('#box', '<b>' + bare(right())[1:]); ty.tap('#show'); assert ty.locator('mark').count() == 1 and 'accents' not in ty.inner_text('#reply'); shot(ty, '16-wrong'); ty.tap('#knew')
+    assert ty.inner_text('#position') == '5 of 8', ty.inner_text('#position')
+    ty.wait_for_timeout(200); ty.reload(); ty.wait_for_selector('#box:visible'); assert ty.inner_text('#position') == '5 of 8'
+    for _ in range(4): ty.tap('#show'); ty.tap('#knew')
+    assert ty.inner_text('#position') == 'Missed: 1 left' and ty.inner_text('#question') == first and 'Wrong accents today' in ty.inner_text('#last')
+    slip(); ty.tap('#show'); assert 'Wrong accents' in ty.inner_text('#reply') and 'comes back' not in ty.inner_text('#reply'); ty.tap('#knew')
+    assert 'You knew 8 and forgot 0 today' in ty.inner_text('#between'), ty.inner_text('#between')
+    # on a computer, Enter goes to the box and then shows the answer, and letters and spaces are typed
+    ctx11, tc = device(phone=False); tc.goto(URL); tc.set_input_files('#file', as_file('w.json', typing)); tc.wait_for_selector('#box:visible')
+    tc.keyboard.press('Enter'); shot(tc, '17-computer-type'); tc.keyboard.type('z z'); assert tc.input_value('#box') == 'z z' and tc.is_visible('#show')
+    tc.keyboard.press('Enter'); assert tc.inner_text('#typed') == 'z z'; tc.keyboard.press('ArrowRight'); tc.wait_for_selector('#box:visible')
+    tc.keyboard.press('Enter'); tc.keyboard.press(' '); assert tc.is_visible('#knew') and not tc.locator('#typed').count()
+
     # ---- Voice, with a stand-in that writes down what it is asked to say ----
     ctx5, vo = device()
     STAND_IN = '''window.said = []; window.voices = []; window.last = null;
