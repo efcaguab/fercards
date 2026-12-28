@@ -168,19 +168,21 @@ with sync_playwright() as p:
     ctx5, vo = device()
     STAND_IN = '''window.said = []; window.voices = []; window.last = null;
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, cancel() { this.speaking = false; said.push('stop'); },
-        speak(u) { if (!u.text) return said.push('empty'); this.speaking = true; last = u; said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });'''
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, addEventListener: (_, f) => { window.voicesArrive = f; }, cancel() { this.speaking = false; said.push('stop'); },
+        speak(u) { if (window.iphone && !navigator.userActivation.hasBeenActive) return said.push('refused');
+          if (!u.text) return said.push('empty'); this.speaking = true; last = u; u.onstart(); said.push([u.text, u.lang, u.voice?.voiceURI ?? null]); } } });'''
     vo.add_init_script(STAND_IN)
     said = lambda: vo.evaluate('said.splice(0)')
     talk = words(20)
     for w in talk['words']: w['cs'] += ' (nebo\ntak)...'
     vo.goto(URL); vo.set_input_files('#file', as_file('w.json', talk)); vo.wait_for_selector('#card:visible')
-    czech = lambda: [vo.inner_text('#card .cs strong').replace(' (nebo\ntak)...', ', nebo, tak'), 'cs-CZ', None]  # an empty list of voices still speaks
-    directions, first = set(), said()
-    vo.evaluate("document.querySelector('#position').click()"); assert said() == ([] if first else ['empty']), 'the first tap lets an iPhone speak later'
+    czech = lambda: [vo.inner_text('#card .cs strong').replace(' (nebo\ntak)...', ', nebo, tak'), 'cs-CZ', None]
+    directions = set(); assert said() == [], 'without a list of voices, nothing is read before the first tap'
+    vo.tap('#position'); first = said()  # after it, an empty list still speaks
     for i in range(20):
         czech_first = 'Czech →' in vo.inner_text('#direction'); directions.add(czech_first)
         now_said = first if i == 0 else said()[1:]
+        if i == 0 and not czech_first: assert now_said == ['empty'], 'the first tap lets an iPhone speak later'; now_said = []
         assert vo.locator('#card [data-speak]').count() == czech_first and now_said == ([czech()] if czech_first else []), 'the Czech is read when it shows, and not before'
         if czech_first:
             vo.tap('[data-speak]'); assert said() == ['stop', czech()] and vo.is_visible('#show'), 'hearing the question again does not show the answer'
@@ -207,8 +209,16 @@ with sync_playwright() as p:
       s.mergeIn([{ id: 'a', cs: 'ahoj', en: 'hi', note: '', from: 'me', added: 0, changed: 0, f: null, r: { at: 1, log: [[today(), 1]] } }], 'user'))''')
     spoken = lambda: [s for s in one.evaluate('said') if isinstance(s, list)]
     assert spoken() == []; one.tap('#cancel'); wait(one, 'said.some(Array.isArray)'); assert spoken() == [['ahoj', 'cs-CZ', None]]
-    one.reload(); one.wait_for_selector('#card:visible'); assert 'Czech →' in one.inner_text('#direction') and spoken() == [['ahoj', 'cs-CZ', None]]
-    one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[-2:] == ['stop', ['ahoj', 'cs-CZ', None]]
+    one.reload(); one.wait_for_selector('#card:visible'); assert 'Czech →' in one.inner_text('#direction')
+    # voices that load late: no guess without them, and read once when they are there
+    assert spoken() == []; one.evaluate("voices.push({ lang: 'en-US', voiceURI: 'en', localService: true }); voicesArrive()"); assert spoken() == []
+    one.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'cs', localService: true }); voicesArrive(); speechSynthesis.speaking = false; voicesArrive()"); assert spoken() == [['ahoj', 'cs-CZ', 'cs']]
+    # an iPhone refuses to speak before the first tap, so that tap reads the card, once
+    one.add_init_script("window.iphone = true; window.voices.push({ lang: 'cs-CZ', voiceURI: 'cs', localService: true })")
+    for first_tap, expected in (('#show', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('[data-speak]', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('[data-tab=words]', ['refused', 'empty'])):
+        one.reload(); one.wait_for_selector('#card:visible'); one.tap(first_tap); assert one.evaluate('said') == expected, (first_tap, one.evaluate('said'))
+    one.tap('[data-tab=review]')
+    one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[2:] == [['ahoj', 'cs-CZ', 'cs']]
     for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
 
