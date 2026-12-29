@@ -454,14 +454,20 @@ store.onChange(source => {
 });
 sync.watch(() => { if (tab === 'data') renderData(); });
 
+let failed = false;  // the words couldn't be opened
+
 // Coming back to the app: another window may have changed the words, and a new
 // day may have begun, which renderReview notices.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return;
-  await store.load();
+  // Some versions of iOS only open the database again after the page is loaded again.
+  if (failed || !await store.load()) return location.reload();
   sync.sync();
 });
 
-await store.load();
-sync.sync();
 navigator.serviceWorker?.register('sw.js');
+if (await store.load()) sync.sync();
+else {
+  failed = true;
+  document.body.innerHTML = '<main><h1>Your words can’t be opened</h1><p>Close the app and open it again.</p></main>';
+}

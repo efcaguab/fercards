@@ -7,12 +7,45 @@
 // imported file doesn't bring it back.
 import { rescheduled } from './schedule.js';
 
-const db = await new Promise((resolve, reject) => {
+// An iPhone can drop the connection to the database while the app is in the background, and then
+// every use of it fails. So something that fails gets one more try, with a new connection.
+let connection = null;
+
+const connect = () => new Promise((resolve, reject) => {
   const open = indexedDB.open('fercards', 1);
-  open.onupgradeneeded = () => open.result.createObjectStore('words', { keyPath: 'id' });
+  open.onupgradeneeded = () => {
+    const stored = open.result.createObjectStore('words', { keyPath: 'id' });
+    for (const w of all.values()) stored.put(w);  // if the phone cleared the database while the app was open
+  };
   open.onsuccess = () => resolve(open.result);
   open.onerror = () => reject(open.error);
 });
+
+// Does something with the stored words. Resolves with its result once that is safely stored.
+// One at a time, so that a second try can't put an older copy of a word over a newer one.
+let last = Promise.resolve();
+function use(mode, action) {
+  const result = last.then(() => attempt(mode, action));
+  last = result.catch(() => {});
+  return result;
+}
+
+async function attempt(mode, action, tries = 2) {
+  const current = connection ??= connect();
+  try {
+    const db = await current;
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('words', mode), request = action(tx.objectStore('words'));
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onerror = tx.onabort = e => reject(tx.error ?? e.target.error);
+      tx.commit?.();  // at once, so that it also counts when the app closes right now
+    });
+  } catch (e) {
+    if (connection === current) connection = null;
+    if (tries > 1) return attempt(mode, action, tries - 1);
+    throw e;
+  }
+}
 
 let all = new Map();             // id → word, deleted ones included
 export let words = new Map();    // id → word, the ones to show
@@ -27,26 +60,30 @@ function refresh(source) {
   for (const fn of listeners) fn(source);
 }
 
+// Reads the words again. Resolves with false when they can't be opened.
+let changes = 0;
 export async function load() {
-  const list = await new Promise((resolve, reject) => {
-    const read = db.transaction('words').objectStore('words').getAll();
-    read.onsuccess = () => resolve(read.result);
-    read.onerror = () => reject(read.error);
-  });
+  let list, before;
+  try {
+    do {  // a change that is made meanwhile isn't in what was read
+      before = changes;
+      list = await use('readonly', words => words.getAll());
+    } while (changes !== before);
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
   all = new Map(list.map(w => [w.id, rescheduled(w)]));
   refresh('load');
+  return true;
 }
 
 // Shows the change at once and resolves when it is safely stored.
 function put(list, source) {
+  changes++;
   for (const w of list) all.set(w.id, w);
   refresh(source);
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('words', 'readwrite');
-    for (const w of list) tx.objectStore('words').put(w);
-    tx.oncomplete = resolve;
-    tx.onerror = tx.onabort = () => reject(tx.error);
-  });
+  return use('readwrite', words => { for (const w of list) words.put(w); });
 }
 
 export function add({ cs, en, note }) {
