@@ -7,7 +7,7 @@ import { nouns } from './helpers/words.js';
 
 const installed = async (t, options) => {
   const phone = await device(t, { serviceWorkers: 'allow', ...options });
-  await phone.page.evaluate(async () => { await navigator.serviceWorker.ready; });  // its files are on the device now
+  await eventually(() => phone.page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active)), true, 20);  // its files are on the device now
   return phone;
 };
 
