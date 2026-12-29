@@ -202,15 +202,22 @@ function swipeMove(e) {
 function swipeEnd(e) {
   if (e.pointerId !== swipe?.pointer) return;
   const { card, dx } = swipe, counts = e.type === 'pointerup' && swiped(e);
+  const from = $('card').style.transform;
   swipe = null;
-  if (!dx) return;
+  if (!from) return;  // it was a tap or a scroll
   $('card').className = '';
   // Sync can have put another card on the screen meanwhile.
   if (counts && round?.cards[0] === card && !moving) return void grade(dx > 0);
-  const from = $('card').style.transform;
   $('card').style.transform = '';
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('card').animate([{ transform: from }, { transform: 'none' }], 150);
 }
+
+// Switching apps halfway a swipe may leave out its end, so put the card back.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !swipe) return;
+  swipe = null;
+  $('card').className = $('card').style.transform = '';
+});
 
 // ---------- Words ----------
 

@@ -40,7 +40,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=exe)
     errors = []
     def device(phone=True, **kw):
-        c = browser.new_context(**(dict(viewport=dict(width=390, height=760), has_touch=True, is_mobile=True) if phone else dict(viewport=dict(width=1200, height=800))), reduced_motion='reduce', accept_downloads=True, **kw)
+        c = browser.new_context(**(dict(viewport=dict(width=390, height=760), has_touch=True, is_mobile=True) if phone else dict(viewport=dict(width=1200, height=800))), **(dict(reduced_motion='reduce', accept_downloads=True) | kw))
         page = c.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if 'Content Security' in m.text else None)
         return c, page
@@ -343,7 +343,26 @@ with sync_playwright() as p:
         if 'Czech →' in sp.inner_text('#direction'): break
         sp.tap('#knew')
     b = sp.evaluate("(r => [r.x + 24, r.y + 24])(document.querySelector('[data-speak]').getBoundingClientRect())")
-    n = len(done(sp)); sp.wait_for_timeout(500); drag(-150, x=b[0], y=b[1]); assert len(done(sp)) == n + 1
+    n = len(done(sp)); sp.wait_for_timeout(500); w = sp.inner_text('#question'); sp.evaluate('said.length = 0'); drag(-150, x=b[0], y=b[1]); assert len(done(sp)) == n + 1
+    read = lambda: [s[0] for s in sp.evaluate('said') if isinstance(s, list)]
+    assert w not in read()
+    # the next Czech question is read after a swipe
+    while 'Czech →' not in sp.inner_text('#direction'): sp.evaluate('said.length = 0'); drag(150)
+    sp.wait_for_timeout(500); assert read() == [sp.inner_text('#question')], read()
+    # undoing it, with its answer covered, doesn't read it again
+    q = question(); drag(-150); sp.evaluate('speechSynthesis.cancel(); said.length = 0'); sp.tap('#undo'); sp.wait_for_timeout(400); assert question() == q and not read()
+    # out and exactly back, and switching apps halfway, leave nothing behind
+    n = len(done(sp)); touch('touchStart', 190, 300)
+    for x in (230, 260, 220, 190): touch('touchMove', x, 300)
+    touch('touchEnd'); sp.wait_for_timeout(50); assert still() and len(done(sp)) == n
+    drag(150, end=None); assert not still()
+    sp.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
+    assert still(); touch('touchEnd'); sp.wait_for_timeout(50); assert still() and question() == q and len(done(sp)) == n
+    # with animations
+    ctx9, sp = device(reduced_motion='no-preference'); sp.goto(URL); sp.set_input_files('#file', as_file('w.json', words(60))); sp.wait_for_selector('#card:visible')
+    finger = ctx9.new_cdp_session(sp); sp.wait_for_timeout(300)
+    q = question(); drag(50); assert sp.evaluate("document.querySelector('#card').getAnimations().length") == 1; sp.wait_for_timeout(250); assert still() and question() == q and not done(sp)
+    drag(150); sp.wait_for_timeout(450); assert still() and question() != q and len(done(sp)) == 1
     # a mouse doesn't swipe
     pc.click('[data-tab=review]'); pc.wait_for_selector('#card:visible'); pc.click('#card'); n, q = len(done(pc)), pc.inner_text('#question')
     pc.mouse.move(600, 300); pc.mouse.down(); pc.mouse.move(800, 300, steps=5); pc.mouse.up(); assert len(done(pc)) == n and pc.inner_text('#question') == q
