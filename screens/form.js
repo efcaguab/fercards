@@ -1,6 +1,7 @@
 // The window to add or edit a word. It opens over any screen.
 import * as store from '../store.js';
 import { DIRECTIONS, seen } from '../schedule.js';
+import { asked } from '../settings.js';
 import { stop } from '../speech.js';
 import { DIRECTION, nameOf, source, target } from '../languages.js';
 import { $, click, count, lastText, plain, save, toast, until } from './shared.js';
@@ -23,7 +24,7 @@ export function openEditor(id) {
   $('form-hint').textContent = '';
   $('card-history').innerHTML = !w ? '' : DIRECTIONS.map(dir => {
     const s = w[dir];
-    const past = seen(s) ? `${lastText(s)}, ${until(s.d)}. ${count(s.log.length, 'review')}, remembered ${s.log.filter(([, ok]) => ok).length}.` : 'Not reviewed yet.';
+    const past = seen(s) ? `${lastText(s)}, ${asked().includes(dir) ? until(s.d) : 'switched off now'}. ${count(s.log.length, 'review')}, remembered ${s.log.filter(([, ok]) => ok).length}.` : 'Not reviewed yet.';
     return `<p><strong>${DIRECTION[dir]}</strong><br>${past}</p>`;
   }).join('');
   $('editor').showModal();

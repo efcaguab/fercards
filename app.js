@@ -3,6 +3,7 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { stop } from './speech.js';
 import { available, today } from './schedule.js';
+import * as settings from './settings.js';
 import { openEditor } from './screens/form.js';
 import { $, click } from './screens/shared.js';
 import * as review from './screens/review.js';
@@ -16,7 +17,7 @@ let open = 'review';
 function draw() {
   for (const name in screens) $(name).hidden = name !== open;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === open);
-  const due = available(store.words, today()).due.length;
+  const due = available(store.words, today(), settings.asked()).due.length;
   $('due-badge').hidden = !due;
   $('due-badge').textContent = due > 99 ? '99+' : due;
   screens[open].draw();
@@ -40,6 +41,7 @@ store.onChange(by => {
   draw();
   if (by === 'user') sync.soon();
 });
+settings.watch(draw);
 sync.watch(() => { if (open === 'data') data.draw(); });
 
 let failed = false;  // the words couldn't be opened

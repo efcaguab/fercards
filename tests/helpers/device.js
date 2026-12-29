@@ -196,6 +196,8 @@ class Device {
     await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: x === undefined ? [] : [{ x, y }] });
   }
 
+  practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
+  dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);
   openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));

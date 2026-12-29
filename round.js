@@ -5,7 +5,8 @@
 // again every time, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 import * as store from './store.js';
-import { DIRECTIONS, ROUND_SIZE, answer as stateAfter, answeredOn, available, makeRound, today } from './schedule.js';
+import { ROUND_SIZE, answer as stateAfter, answeredOn, available, makeRound, today } from './schedule.js';
+import { asked } from './settings.js';
 
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
 //   missed  forgotten today, and not yet recalled
@@ -30,7 +31,7 @@ startDay();
 // (still to be asked). Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (day !== today()) startDay();
-  const cards = makeRound(store.words, day, { goal, since, current: card }), next = cards[0] ?? null;
+  const cards = makeRound(store.words, day, { goal, since, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
   const missed = cards.filter(c => c.missed).length;
@@ -40,7 +41,7 @@ export function now() {
 // Whether undo() has something to take back. An answer from just before midnight still counts here,
 // so this doesn't look at the day.
 export function canUndo() {
-  undos = undos.filter(({ card }) => store.get(card.id));  // a word can be deleted meanwhile
+  undos = undos.filter(({ card }) => store.get(card.id) && asked().includes(card.dir));  // a word can be deleted meanwhile, or a direction switched off
   return undos.length > 0;
 }
 
@@ -72,9 +73,9 @@ export function another() {
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.
 export function summary() {
-  const { due, fresh } = available(store.words, today()), done = answeredOn(store.words, today());
+  const { due, fresh } = available(store.words, today(), asked()), done = answeredOn(store.words, today());
   return {
     answered: done.length, knew: done.filter(c => c.knew).length, due: due.length, fresh: fresh.length,
-    next: Math.min(...[...store.words.values()].flatMap(w => DIRECTIONS.map(dir => w[dir]?.d ?? Infinity))),
+    next: Math.min(...[...store.words.values()].flatMap(w => asked().map(dir => w[dir]?.d ?? Infinity))),
   };
 }

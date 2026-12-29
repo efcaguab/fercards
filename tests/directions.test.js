@@ -1,0 +1,74 @@
+// Practising one direction, or both.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device, eventually } from './helpers/device.js';
+import { answered, nouns, word } from './helpers/words.js';
+
+const DATE = '2027-01-10T12:00+01:00';
+const directions = cards => [...new Set(cards.map(card => card.direction))].sort();
+
+test('both directions are asked until you choose one, and the choice stays', async t => {
+  const phone = await device(t, { words: nouns(45) });
+  for (const [choice, asked] of [[null, ['Czech → English', 'English → Czech']], ['Only Czech → English', ['Czech → English']], ['Only English → Czech', ['English → Czech']], ['Both directions', ['Czech → English', 'English → Czech']]]) {
+    if (choice) await phone.practise(choice);
+    await phone.reopen();
+    const cards = [];
+    for (let i = 0; i < 5; i++) {
+      cards.push(await phone.card());
+      await phone.answer(true);
+    }
+    assert.deepEqual(directions(cards), asked, choice);
+  }
+});
+
+test('a direction that is switched off keeps its answers, and goes on from there', async t => {
+  const phone = await device(t, { date: DATE, words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-01': true }) })] });
+  assert.equal((await phone.card()).name, 'a r');
+  const before = await phone.stored();
+  await phone.practise('Only Czech → English');
+  await phone.go('Review');
+  assert.match(await phone.text(), /Nothing due[^]*The next cards are due in 2 days/);
+  assert.deepEqual(await phone.stored(), before);
+  await phone.practise('Both directions');
+  await phone.go('Review');
+  const { name, last } = await phone.card();
+  assert.deepEqual([name, last], ['a r', 'Knew it 9 days ago']);
+});
+
+test('the number of due cards, the list, the form and History are about the direction that is asked', async t => {
+  const long = answered({ '2026-10-01': true, '2026-10-04': true, '2026-10-18': true });
+  const computer = await device(t, { computer: true, date: DATE, words: [
+    word('a', 'ahoj', 'hi', { f: answered({ '2027-01-01': true }), r: long }),
+    word('b', 'ano', 'yes', { f: answered({ '2027-01-01': true }) }),
+  ] });
+  assert.equal(await computer.dueBadge(), '3');
+  await computer.practise('Only English → Czech');
+  assert.equal(await computer.dueBadge(), '1', 'at once');
+  await computer.go('Words');
+  assert.deepEqual((await computer.rows()).map(row => row.when), ['Last reviewed 3 months ago, due now', 'Not reviewed yet']);
+  await computer.openWord('ano');
+  assert.match(await computer.form(), /Czech → English\s+Knew it 9 days ago, switched off now. 1 review[^]*English → Czech\s+Not reviewed yet/);
+  await computer.press('Close');
+  await computer.go('History');
+  assert.match(await computer.text(), /1 well known, 0 learning, 1 not reviewed yet/);
+});
+
+test('switching in the middle of a round goes on with the other direction, and Undo leaves the hidden answers alone', async t => {
+  const phone = await device(t, { words: nouns(45) }), given = {};
+  while (Object.keys(given).length < 6) {
+    const { name } = await phone.card();
+    given[name] = true;
+    await phone.answer(true);
+  }
+  await phone.practise('Only Czech → English');
+  await phone.go('Review');
+  const card = await phone.card();
+  assert.deepEqual([card.direction, card.position, card.answer], ['Czech → English', '7 of 20', null]);
+  while (!await phone.button('Undo').isDisabled()) {
+    await phone.press('Undo');
+    assert.equal((await phone.card()).direction, 'Czech → English');
+  }
+  const kept = Object.keys(given).filter(name => name.endsWith('r'));
+  assert(kept.length > 0 && kept.length < 6);
+  await eventually(async () => Object.keys(await phone.answers()).sort(), kept.sort());
+});
