@@ -1,0 +1,37 @@
+// Small things that all screens use.
+import { lastAnswer, lastSeen, seen, today } from '../schedule.js';
+
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+export const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
+export const click = (id, fn) => $(id).addEventListener('click', fn);
+
+// Lower case without accents, so "cist" finds "číst".
+export const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// ---------- Dates in words ----------
+
+function span(days) {
+  if (days < 14) return count(days, 'day');
+  if (days < 60) return count(Math.round(days / 7), 'week');
+  if (days < 700) return count(Math.round(days / 30.4), 'month');
+  return count(Math.round(days / 365), 'year');
+}
+export const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
+export const until = day => { const n = day - today(); return n <= 0 ? 'due now' : n === 1 ? 'due tomorrow' : `due in ${span(n)}`; };
+export const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New card';
+
+// ---------- Messages ----------
+
+let toastTimer;
+export function toast(text, undoIt) {
+  $('toast').firstElementChild.textContent = text;
+  $('toast').lastElementChild.hidden = !undoIt;
+  $('toast').lastElementChild.onclick = () => { $('toast').hidden = true; undoIt(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+
+export const save = promise => promise.catch(() => toast('This change could not be stored on the device. Is it full?'));

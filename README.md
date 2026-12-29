@@ -15,7 +15,8 @@ Plain JavaScript, no framework, no build step.
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
 | `speech.js` | Reads the Czech aloud with the voice built into the device. |
 | `sound.js` | Makes the short sound for “Knew it”. |
-| `app.js` | The screens and buttons. |
+| `app.js` | Starts the app, and switches between the screens. |
+| `screens/` | One file for each screen, one for the window to edit a word, and `shared.js` with what they all use. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 
 ## The rules
