@@ -92,6 +92,13 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); assert not pg.is_visible('nav') and current() == first
     pg.tap('#round .menu'); pg.touchscreen.tap(350, 700); assert not pg.is_visible('nav') and pg.is_visible('#show'), 'a tap outside only closes the menu'
     pg.tap('#round .menu'); box = pg.locator('#round .menu').bounding_box(); pg.touchscreen.tap(box['x'] + 20, box['y'] + 20); assert not pg.is_visible('nav'), 'the button also closes it'
+    pg.focus('#round .menu'); pg.keyboard.press('Enter'); assert pg.is_visible('nav'); pg.keyboard.press('Escape'); assert not pg.is_visible('nav')
+    pg.tap('#round .menu'); pg.set_viewport_size(dict(width=844, height=390)); wait(pg, "!document.querySelector('#tabs').matches(':popover-open')"); assert pg.is_visible('nav')
+    assert pg.evaluate("document.querySelector('nav').getBoundingClientRect().bottom <= document.querySelector('#round').getBoundingClientRect().top"), 'turning the phone closes the menu and shows the tabs'
+    pg.set_viewport_size(dict(width=390, height=760))
+    go(pg, 'words'); pg.tap('#words .menu'); box = pg.locator('#search').bounding_box(); pg.touchscreen.tap(box['x'] + 90, box['y'] + 20); assert not pg.is_visible('nav') and pg.evaluate("document.activeElement.id !== 'search'"), 'it does not reach the search box'
+    pg.tap('#words .menu'); pg.tap('[data-tab=data]'); pg.evaluate("document.querySelector('#data').scrollTop = 9999"); assert pg.evaluate("document.querySelector('#data').scrollTop") > 0 and pg.locator('#data .menu').bounding_box()['y'] >= 0, 'the button stays while scrolling'
+    go(pg, 'review'); assert current() == first
     go(pg, 'words'); assert not pg.is_visible('nav') and pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
     go(pg, 'history'); shot(pg, '05-history'); assert '22' in text('#numbers')
     go(pg, 'data'); shot(pg, '06-data')

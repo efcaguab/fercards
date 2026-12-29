@@ -351,26 +351,9 @@ const save = promise => promise.catch(() => toast('This change could not be stor
 // ---------- Buttons and keys ----------
 
 const click = (id, fn) => $(id).addEventListener('click', fn);
-
-// While the menu is open on a phone, a tap next to it only closes it, and does not reach the card under it.
-const menuOpen = () => $('tabs').matches(':popover-open');
-let besideMenu = false;
-addEventListener('pointerdown', e => {
-  besideMenu = menuOpen() && !e.target.closest('#tabs');
-  if (besideMenu) e.stopPropagation();
-}, true);
-addEventListener('click', e => {
-  if (!besideMenu) return;
-  besideMenu = false;
-  e.preventDefault();
-  e.stopPropagation();
-  if (menuOpen()) $('tabs').hidePopover();
-}, true);
-
 document.addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button) return;
-  if (menuOpen()) $('tabs').hidePopover();
   if (button.dataset.tab) go(button.dataset.tab);
   else if ('add' in button.dataset) openEditor(null);
   else if ('import' in button.dataset) $('file').click();
@@ -378,6 +361,9 @@ document.addEventListener('click', e => {
   else if (button.dataset.id) openEditor(button.dataset.id);
 });
 click('card', e => { if (!e.target.closest('button')) show(); });
+// On a phone the open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
+click('tabs', () => $('tabs').hidePopover());
+matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
 click('show', show);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
@@ -401,7 +387,7 @@ $('file').addEventListener('change', importFile);
 // While reviewing: Space only ever shows the answer (or starts the next round),
 // ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
-  if (tab !== 'review' || $('editor').open || menuOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tab !== 'review' || $('editor').open || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
     ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
