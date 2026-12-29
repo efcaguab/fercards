@@ -25,6 +25,7 @@ async function importFile() {
   $('file').value = '';
   if (!file) return;
   toast('Reading the file…');
+  $('learn').disabled = $('know').disabled = true;  // Mochi cards come in as the chosen languages
   try {
     const { words, skipped } = await readFile(file);
     // A word that is already here under another id keeps the one it has.
@@ -36,6 +37,7 @@ async function importFile() {
   } catch (e) {
     toast(e.message || 'This file could not be read.');
   }
+  $('learn').disabled = $('know').disabled = false;
 }
 
 export function draw() {

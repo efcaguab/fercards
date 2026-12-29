@@ -47,9 +47,9 @@ The app stores your answers, and works out every due date again from them when i
 
 On the Data screen you choose the language you learn and the one you know, at first Czech and English. The app then shows only the words in those two, with their own round, history and 20 cards a day. Words in other languages are kept, and are still in the saved file and the sync. The choice is for one device and doesn't sync.
 
-When you swap the two languages, the words and their answers stay, and the other side is read aloud. New words from Mochi count as words in the chosen languages, with the language you learn on the front, so choose those first.
+A look at other languages starts the round again: the day's answers still count, but an extra round and Undo are gone. When you swap the two languages, the words and their answers stay, and the other side is read aloud. New words from Mochi count as words in the chosen languages, with the language you learn on the front, so choose those first. The same Mochi card imported under other languages is another word, so it can't change the first one.
 
-To add a language, add a line to `languages.js`. A device with an older version of the app doesn't know that language yet. Its sync stops with a message, and leaves the file on GitHub alone, until the device has the new version.
+To add a language, add a line to `languages.js`. A device with a version of the app that doesn't know a language yet, or is from before the choice, can't read a synced file with words in it. Its sync stops with a message, and leaves the file on GitHub alone, until the device has the new version.
 
 ## Answering
 

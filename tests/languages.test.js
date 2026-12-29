@@ -11,6 +11,11 @@ const other = (id, texts, more) => { const { cs, en, ...rest } = word(id, '', ''
 const spanish = [other('s1', { es: 'la casa', en: 'house' }), other('s2', { es: 'el perro', en: 'dog' })];
 const voices = [['cs-CZ', 'Zuzana'], ['es-ES', 'Monica'], ['en-GB', 'Daniel']].map(([lang, voiceURI]) => ({ lang, voiceURI, localService: true }));
 
+const review = (date, knew) => ({ '~:date': Date.parse(date), '~:remembered?': knew });
+const mochi = zip({ 'data.json': JSON.stringify({ '~:decks': [{ '~:cards': [{
+  '~:id': 'm1', '~:content': 'la casa\n---\nhouse', '~:reviews': [review('2026-01-05', true)], '~:reverse-reviews': [review('2026-01-07', false)],
+}] }] }) });
+
 test('it starts with Czech and English, and every word stays as it is after a look at another language', async t => {
   const phone = await device(t, { date: DATE, words: nouns(8) });
   await phone.answer(true);
@@ -21,7 +26,7 @@ test('it starts with Czech and English, and every word stays as it is after a lo
   await phone.go('Words');
   assert.deepEqual(await phone.list(), []);
   await phone.go('Review');
-  assert.match(await phone.text(), /No words yet[^]*Spanish and English[^]*8 words in other languages/);
+  assert.match(await phone.text(), /No words yet[^]*8 words in other languages[^]*Spanish and English/);
   await phone.learn('Czech');
   await phone.go('Review');
   assert.deepEqual([await phone.stored(), await phone.card()], [before, card]);
@@ -102,15 +107,47 @@ test('a Mochi export comes in as the chosen languages, with the history of each 
   const phone = await device(t);
   await phone.learn('Spanish');
   assert.match(await phone.text(), /Mochi export with Spanish on the front and English on the back/);
-  const review = (date, knew) => ({ date: Date.parse(date), 'remembered?': knew });
-  await phone.importFile(zip({ 'data.json': JSON.stringify({ '~:decks': [{ '~:cards': [{ '~:id': 'm1', '~:content': 'la casa\n---\nhouse',
-    '~:reviews': [review('2026-01-05', true)], '~:reverse-reviews': [review('2026-01-07', false)] }].map(card => Object.fromEntries(Object.entries(card).map(([k, v]) => [k, Array.isArray(v) ? v.map(r => ({ '~:date': r.date, '~:remembered?': r['remembered?'] })) : v]))) }] }) }), 'export.mochi');
+  await phone.importFile(mochi, 'export.mochi');
   const [w] = await phone.stored();
   assert.deepEqual([w.es, w.en], ['la casa', 'house']);
   await phone.go('Words');
   await phone.openWord('la casa');
   assert.match(await phone.form(), /English → Spanish\s+Forgot[^]*Spanish → English\s+Knew it/);
   assert.equal(w.r.log[0][0], day('2026-01-05'));
+});
+
+test('the same Mochi export under other languages leaves the first words alone, and devices agree about it', async t => {
+  const github = new GitHub(), phone = await device(t, { github }), computer = await device(t, { github, computer: true });
+  await phone.importFile(mochi, 'export.mochi');
+  const [first] = await phone.stored();
+  assert.deepEqual([first.id, first.cs], ['m1', 'la casa']);
+  await phone.go('Words');
+  await phone.openWord('la casa');
+  await phone.press('Delete');
+  await phone.learn('Spanish');
+  assert.equal(await phone.importFile(mochi, 'export.mochi'), '1 word added, 0 updated.', 'also when the wrong one is deleted');
+  await computer.importFile(mochi, 'export.mochi');
+  await phone.connect();
+  await computer.connect();
+  await phone.sync();
+  const { writes } = github;
+  for (const one of [computer, phone]) await one.sync();
+  assert.equal(github.writes, writes);
+  assert.deepEqual(await computer.stored(), await phone.stored());
+  const before = await phone.stored();
+  await phone.importFile(mochi, 'export.mochi');
+  assert.deepEqual(await phone.stored(), before);
+});
+
+test('under other languages, the answers of a word stay as they are', async t => {
+  const phone = await device(t);
+  await phone.importFile(mochi, 'export.mochi');
+  const [first] = await phone.stored();
+  for (const language of ['Spanish', 'English']) {
+    await phone.learn(language);
+    await phone.importFile(mochi, 'export.mochi');
+    assert.deepEqual((await phone.stored()).find(w => w.id === 'm1'), first, language);
+  }
 });
 
 test('robot voices are only used when there is no other', async t => {

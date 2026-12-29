@@ -1,6 +1,6 @@
 // Reads words from a file: a Fercards export (.json), a Mochi export (.mochi),
 // or a Mochi markdown export (.zip).
-import { directionFrom, source, target, textKey } from './languages.js';
+import { directionFrom, idFor, source, target, textKey } from './languages.js';
 import { today } from './schedule.js';
 import { readBackup } from './store.js';
 
@@ -155,7 +155,7 @@ function fromMochi(data) {
     const key = text && textKey(text);
     if (!text || card['trashed?'] || card['archived?'] || texts.has(key)) { skipped++; continue; }
     texts.add(key);
-    const id = String(card.id ?? key).replace(/^:/, '');
+    const id = idFor(String(card.id ?? `${text[target]}\n${text[source]}`.toLowerCase()).replace(/^:/, ''));
     // The front of a Mochi card is in the language you learn.
     words.set(id, { ...newWord(id, text), [directionFrom(target)]: fromMochiReviews(card.reviews), [directionFrom(source)]: fromMochiReviews(card['reverse-reviews']) });
   }
@@ -171,7 +171,7 @@ async function fromMarkdown(files) {
     const key = text && textKey(text);
     if (!text || texts.has(key)) { skipped++; continue; }
     texts.add(key);
-    words.push(newWord(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, ''), text));
+    words.push(newWord(idFor(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, '')), text));
   }
   return { words, skipped };
 }

@@ -20,6 +20,7 @@ const LANGUAGES = {
   es: { name: 'Spanish', voice: 'es-ES', article: /^(el|la|los|las) /, genders: { el: 'masculine', los: 'masculine', la: 'feminine', las: 'feminine' } },
 };
 
+export const FIRST = ['cs', 'en'];  // the language you learn and the one you know, until you choose
 export const codes = Object.keys(LANGUAGES);
 export const nameOf = code => LANGUAGES[code].name;
 
@@ -47,6 +48,10 @@ export const isChosen = w => typeof w[target] === 'string' && typeof w[source] =
 export const languagesOf = w => codes.filter(code => typeof w[code] === 'string');
 // The same for two words with the same texts in the same languages.
 export const textKey = w => languagesOf(w).map(code => `${code} ${w[code]}`).join('\n').toLowerCase();
+
+// The id for a card from Mochi. The same card can come in again under other languages, and that is another word: its
+// answers would otherwise mix with those of the first one. Words in the first two languages always had the id as it is.
+export const idFor = card => target === FIRST[0] && source === FIRST[1] ? card : `${card} ${target} ${source}`;
 
 // The gender that the articles in a text tell, or '' when there are none or different ones: "ten host, ta hostka".
 export function genderOf(text) {

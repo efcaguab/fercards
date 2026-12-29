@@ -19,8 +19,7 @@ export function draw() {
   $('between').hidden = playing || !store.words.size;
   $('empty').hidden = store.words.size > 0;
   const others = store.elsewhere().length;
-  $('elsewhere').hidden = !others;
-  $('elsewhere').textContent = `This is for ${nameOf(target)} and ${nameOf(source)}. You have ${count(others, 'word')} in other languages. To see them, choose those languages on the Data screen.`;
+  $('elsewhere').textContent = `${others ? `You have ${count(others, 'word')} in other languages. ` : ''}This is for ${nameOf(target)} and ${nameOf(source)}. You can choose other languages on the Data screen.`;
   $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }

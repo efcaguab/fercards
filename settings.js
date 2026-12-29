@@ -1,5 +1,5 @@
 // What you chose on the Data screen. It is kept on this device only.
-import { codes, directionFrom, source, target, useLanguages } from './languages.js';
+import { FIRST, codes, directionFrom, source, target, useLanguages } from './languages.js';
 import { DIRECTIONS } from './schedule.js';
 
 // ---------- The language you learn, and the one you know ----------
@@ -8,7 +8,7 @@ const LANGUAGES_KEY = 'fercards-languages';  // such as 'cs en'
 
 const [learn, know] = (localStorage.getItem(LANGUAGES_KEY) ?? '').split(' ');
 if (codes.includes(learn) && codes.includes(know) && learn !== know) useLanguages(learn, know);
-else useLanguages('cs', 'en');
+else useLanguages(...FIRST);
 
 export function chooseLanguages(learn, know) {
   useLanguages(learn, know);
