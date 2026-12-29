@@ -32,6 +32,7 @@ export function ears({ voices, iphone, soundFails }) {
       now.stop();
     },
   } });
+  window.finishReading = () => { now = null; };
   window.giveVoices = list => { voices = list; voicesArrive(); };
 
   // After switching apps, or during a phone call, an iPhone can leave a sound output stuck. Notes that go there are not heard.

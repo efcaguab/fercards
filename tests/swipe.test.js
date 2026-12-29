@@ -31,7 +31,7 @@ test('a short drag, a scroll or an interrupted swipe is no answer, and the card 
 
 test('a short but quick flick is enough', async t => {
   const phone = await device(t, { words: nouns(3) }), { name } = await phone.card();
-  await phone.drag(80, { steps: 3, pause: 1 });
+  await phone.drag(80, { steps: 3, pause: 30 });
   await eventually(() => phone.answers(), { [name]: [true] });
 });
 

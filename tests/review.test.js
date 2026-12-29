@@ -194,12 +194,16 @@ test('Undo leaves a word alone that was deleted after its answer', async t => {
   await computer.go('Words');
   await computer.openWord(words.find(w => w.id === gone.split(' ')[0]).cs);
   await computer.press('Delete');
+  const deleted = async () => (await computer.stored()).find(w => w.id === gone.split(' ')[0]);
+  await eventually(async () => 'cs' in await deleted(), false);
+  const before = await deleted();
   await computer.go('Review');
   await computer.key('z');
   await computer.key('z');
   assert.equal((await computer.card()).name, back);
   await eventually(() => computer.answers(), {});
   assert.equal((await computer.stored()).filter(w => w.cs).length, 2);
+  assert.deepEqual(await deleted(), before);
 });
 
 // ---------- The day ----------
@@ -255,6 +259,14 @@ test('a new day starts at midnight, also when the app stays open', async t => {
   await phone.setDate('2027-01-12T00:10+01:00');
   await phone.answer(true);
   assert.equal(await phone.position(), '2 of 20');
+  // An extra round ends at midnight too.
+  await phone.finish();
+  await phone.press('Next round');
+  assert.equal(await phone.position(), '21 of 40');
+  await phone.leave();
+  await phone.setDate('2027-01-13T00:10+01:00');
+  await phone.comeBack();
+  await eventually(() => phone.position(), '1 of 20');
 });
 
 test('when nothing is due, the app says when the next cards come', async t => {

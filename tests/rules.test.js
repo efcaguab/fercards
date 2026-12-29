@@ -86,8 +86,19 @@ test('words that are learned together spread out, and every device works out the
 });
 
 test('a wrong date on the device, set back later, doesn’t bring a card back sooner', () => {
-  const learner = new Learner(word('a', '', '')), due = learner.answer('a f', true, TODAY + 30);
-  assert.equal(learner.answer('a f', true, TODAY), due);
+  const learner = new Learner(many('w', 50, 'me'));
+  for (const id of learner.words.keys()) {
+    const due = learner.answer(`${id} f`, true, TODAY + 30);
+    assert.equal(learner.answer(`${id} f`, true, TODAY), due);
+  }
+});
+
+test('also not one that waits a week or more', { todo: 'it can come up to 15% sooner or later' }, () => {
+  const learner = new Learner(many('w', 50, 'mochi'));
+  for (const id of learner.words.keys()) {
+    const due = learner.answer(`${id} f`, true, TODAY + 30);
+    assert.equal(learner.answer(`${id} f`, true, TODAY), due);
+  }
 });
 
 test('a new day starts at midnight where you are, also when the clock changes', () => {
@@ -169,4 +180,11 @@ test('the card on the screen keeps its place when new words come in', () => {
   const round = learner.round(TODAY, { onScreen });
   assert.equal(round[0], onScreen);
   assert.deepEqual(round.slice(1).map(card => card.startsWith('own')), [true, true]);
+});
+
+test('a new word of your own that is on the screen is one of the 5 of that day', () => {
+  const learner = new Learner(many('own', 20, 'me'), many('due', 60, 'mochi'));
+  for (let i = 0; i < 60; i++) learner.answer(`due${i} f`, true, TODAY - 50);
+  const onScreen = learner.round(TODAY)[2], round = learner.round(TODAY, { onScreen });
+  assert.deepEqual([round[0], round.filter(card => card.startsWith('own')).length], [onScreen, 5]);
 });

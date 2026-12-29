@@ -50,7 +50,7 @@ export async function eventually(read, expected, seconds = 5) {
 // Opens the app on a new device, which is thrown away when the test `t` ends.
 //   words     are imported first
 //   date      sets the clock, such as '2027-01-10T21:00+01:00'
-//   github    makes api.github.com reachable, see github.js
+//   github    takes the place of api.github.com, see github.js. Without it there is no connection to GitHub
 //   voices, iphone, soundFails   see ears.js
 //   before    runs before the app opens for the first time
 // Other options go to Playwright. An error in the app makes the test fail.
@@ -61,7 +61,7 @@ export async function device(t, { computer = false, words, date, github, voices 
     reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Europe/Prague', ...options,
   });
   if (date) await context.clock.install({ time: new Date(date) });
-  if (github) await context.route('https://api.github.com/**', route => github.handle(route));
+  await context.route('https://api.github.com/**', route => github ? github.handle(route) : route.abort());
   await context.addInitScript(ears, { voices, iphone, soundFails });
   context.setDefaultTimeout(5000);
   const page = await context.newPage(), errors = [];
@@ -118,7 +118,8 @@ class Device {
   async colour(part) {
     const [selector, property] = { czech: ['#card .cs', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
     const rgb = await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
-    const [r, g, b] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
+    const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
+    if (!visible) return 'none';
     if (range < 40) return high < 128 ? 'black' : 'grey';
     const hue = (60 * (high === r ? (g - b) / range : high === g ? 2 + (b - r) / range : 4 + (r - g) / range) + 360) % 360;
     return hue < 20 || hue > 340 ? 'red' : hue < 70 ? 'yellow' : hue < 170 ? 'green' : 'blue';
@@ -176,11 +177,13 @@ class Device {
     return cards;
   }
 
-  // Moves a finger over the card, dx to the right and dy down. `end: null` keeps the finger on the screen.
+  // Moves a finger over the card, dx to the right and dy down, with `pause` milliseconds for each step.
+  // `end: null` keeps the finger on the screen.
   async drag(dx, { dy = 0, from = '#question', steps = 8, pause = 20, end = 'touchEnd' } = {}) {
     const box = await this.page.locator(from).boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     await this.finger('touchStart', x, y);
     for (let i = 1; i <= steps; i++) {
+      this.touchTime += pause / 1000;
       await this.finger('touchMove', x + dx * i / steps, y + dy * i / steps);
       await this.page.waitForTimeout(pause);
     }
@@ -188,7 +191,9 @@ class Device {
   }
   async finger(type, x, y) {
     this.touchscreen ??= await this.context.newCDPSession(this.page);
-    await this.touchscreen.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+    // The app sees these times, so a slow computer doesn't make the finger slower.
+    if (type === 'touchStart') this.touchTime = Date.now() / 1000;
+    await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: x === undefined ? [] : [{ x, y }] });
   }
 
   search = text => this.page.getByRole('searchbox').fill(text);
@@ -246,6 +251,11 @@ class Device {
 
   // What was read aloud since the last time this was asked.
   heard = async () => (await this.page.evaluate(() => window.heard.splice(0))).map(({ text }) => text);
+  // The same, but first waits until the sound is over, because the voice waits for that too.
+  async heardAfterSound() {
+    await this.page.evaluate(() => new Promise(done => setTimeout(done, 100 + Math.max(0, ...window.sounds.map(end => end - performance.now())))));
+    return this.heard();
+  }
 
   // ---------- What is kept on the device ----------
 

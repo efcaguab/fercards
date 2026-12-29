@@ -19,13 +19,13 @@ test('the Czech is read aloud once, as soon as it shows', async t => {
   const phone = await device(t, { words: nouns(8) }), directions = new Set();
   for (let card; card = await phone.card(); await phone.answer(true)) {
     directions.add(card.direction);
-    await eventually(() => phone.heard(), isCzech(card) ? [card.question] : []);
+    assert.deepEqual(await phone.heardAfterSound(), isCzech(card) ? [card.question] : []);
     await phone.tapCard();
     card = await phone.card();
-    await eventually(() => phone.heard(), isCzech(card) ? [] : [card.answer]);
+    assert.deepEqual(await phone.heardAfterSound(), isCzech(card) ? [] : [card.answer]);
     await phone.go('Words');
     await phone.go('Review');
-    assert.deepEqual(await phone.heard(), [], 'not again after a look at another screen');
+    assert.deepEqual(await phone.heardAfterSound(), [], 'not again after a look at another screen');
   }
   assert.equal(directions.size, 2);
 });
@@ -138,8 +138,19 @@ test('voices that load late: nothing is read in a wrong one, and the card is rea
   await give([{ lang: 'en-US', voiceURI: 'English', localService: true }]);
   assert.deepEqual(await phone.heard(), []);
   await give([{ lang: 'cs-CZ', voiceURI: 'Zuzana', localService: true }]);
+  await phone.page.evaluate(() => window.finishReading());
   await give([{ lang: 'cs-CZ', voiceURI: 'Zuzana', localService: true }]);
   assert.deepEqual(await phone.heard(), [question]);
+});
+
+test('a device that never lists its voices still reads the card, from the first tap on', async t => {
+  const phone = await device(t, { words: nouns(8), voices: [] });
+  await untilQuestionIs('Czech', phone);
+  const { question } = await phone.card();
+  await phone.reopen();
+  assert.deepEqual(await phone.heard(), []);
+  await phone.press('Menu');
+  assert.deepEqual(await phone.page.evaluate(() => window.heard.map(({ text, voice }) => [text, voice])), [[question, 'cs-CZ']]);
 });
 
 test('an iPhone is silent until the first tap, wherever that is. Then the card is read, and later ones by themselves', async t => {
@@ -199,9 +210,13 @@ test('the voice waits until the sound is over', async t => {
 });
 
 test('leaving the card during the sound keeps the voice silent', async t => {
-  const phone = await device(t, { words: nouns(12) });
-  await knowUntilCzech(phone);
-  await phone.go('Words');
+  const phone = await device(t, { words: nouns(20) });
+  for (;;) {
+    await knowUntilCzech(phone);
+    await phone.go('Words');
+    if (!(await phone.heard()).length) break;
+    await phone.go('Review');  // on a slow computer the sound can be over before the screen changes, so try the next card
+  }
   await phone.page.waitForTimeout(500);
   assert.deepEqual(await phone.heard(), []);
 });
