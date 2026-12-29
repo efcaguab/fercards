@@ -57,7 +57,9 @@ Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an
 
 ## Change it
 
-After changing a file, run `node tests/run.js`. It checks the rules and says which `VERSION` to put in `sw.js`; without a new version, installed copies keep the old files. `python3 tests/browser.py` uses the whole app in a browser (needs Playwright).
+After changing a file, run `node --test`. It uses the whole app in a browser the way a person does, checks the rules, and says which `VERSION` to put in `sw.js`; without a new version, installed copies keep the old files. It takes less than a minute, and needs Node 22 and [Playwright](https://playwright.dev). To only check the rules and the version, which needs no browser, run `node --test tests/rules.test.js tests/version.test.js`.
+
+The tests say what the app should do, and not how it is made. They press buttons and read the screen, so the code behind a screen can change without changing its test. Only `tests/helpers/device.js` knows where everything is on the screen. `tests/saved-2026-12.json` holds made-up words in the form in which the app saved them in December 2026, and every later version has to open them. A test marked `todo` describes something that should happen and doesn’t yet. It can’t make the run fail; take the mark away when the app does it.
 
 Run it on a computer with `python3 -m http.server`, then open http://localhost:8000.
 

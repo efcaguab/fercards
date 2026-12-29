@@ -1,0 +1,52 @@
+// Runs in the page before the app does. A test can't hear, so this takes the place of the voices and
+// the loudspeaker of the device. It writes down in `heard` what is read aloud, and in `sounds` when
+// each note ends.
+export function ears({ voices, iphone, soundFails }) {
+  const heard = window.heard = [], sounds = window.sounds = [];
+  let now = null, inTap = false, maySpeak = !iphone, voicesArrive = () => {};  // `now` is what is being read
+
+  // An iPhone only lets a page speak once it has done so during a tap.
+  for (const kind of ['click', 'keydown']) {
+    window.addEventListener(kind, e => { inTap = e.isTrusted; setTimeout(() => { inTap = false; }); }, true);
+  }
+
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  Object.defineProperty(window, 'speechSynthesis', { value: {
+    pending: false,
+    get speaking() { return Boolean(now); },
+    getVoices: () => voices,
+    addEventListener: (_, listener) => { voicesArrive = listener; },
+    speak(words) {
+      if (!maySpeak && !inTap) return;
+      maySpeak = true;
+      if (!words.text) return;
+      if (window.voiceFails) return words.onerror?.({ error: 'synthesis-failed' });
+      now = { text: words.text, voice: words.voice?.voiceURI ?? words.lang, at: performance.now(), stopped: false };
+      now.stop = () => { now = null; words.onerror?.({ error: 'interrupted' }); };
+      heard.push(now);
+      words.onstart?.();
+    },
+    cancel() {
+      if (!now) return;
+      now.stopped = true;
+      now.stop();
+    },
+  } });
+  window.giveVoices = list => { voices = list; voicesArrive(); };
+
+  // After switching apps, or during a phone call, an iPhone can leave a sound output stuck. Notes that go there are not heard.
+  const outputs = new Set(), stop = OscillatorNode.prototype.stop;
+  window.AudioContext = class extends AudioContext {
+    constructor() {
+      if (soundFails) throw new Error('no sound');
+      super();
+      outputs.add(this);
+    }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) for (const output of outputs) output.stuck = true; });
+  window.phoneRings = () => { for (const output of outputs) { output.stuck = true; output.suspend().catch(() => {}); } };
+  OscillatorNode.prototype.stop = function (at) {
+    if (!this.context.stuck) sounds.push(performance.now() + 1000 * (at - this.context.currentTime));
+    stop.call(this, at);
+  };
+}

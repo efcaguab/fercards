@@ -1,0 +1,261 @@
+// A phone or computer with the app on it. The tests use it the way a person does: they press buttons,
+// type, swipe, and read what is on the screen. This is the only test file that knows what the screens
+// are made of. When a screen changes, change it here and leave the tests as they are.
+import assert from 'node:assert/strict';
+import { after } from 'node:test';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname } from 'node:path';
+import { answersIn, file } from './words.js';
+import { ears } from './ears.js';
+
+let chromium;
+try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {
+  throw new Error('This test needs Playwright. Run: npm install --no-save playwright && npx playwright install chromium');
+}
+let browser, everyday;
+const servers = [];
+after(async () => {
+  for (const server of servers) { server.close(); server.closeAllConnections(); }
+  await (await browser)?.close();
+});
+
+// Puts the app online, on this computer only. `changed` holds files to serve instead of the real
+// ones, and without `online` nothing answers.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+export async function website() {
+  const site = { online: true, changed: {} }, server = createServer(async (request, reply) => {
+    if (!site.online) return request.destroy();
+    const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
+    try {
+      const body = site.changed[name] ?? await readFile(new URL(`../../${name}`, import.meta.url));
+      reply.writeHead(200, { 'content-type': TYPES[extname(name)] ?? 'application/octet-stream' }).end(body);
+    } catch { reply.writeHead(404).end(); }
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  servers.push(server);
+  return Object.assign(site, { url: `http://127.0.0.1:${server.address().port}/` });
+}
+
+// Reads until it is as expected, for things that take a moment. After some seconds it fails with the difference.
+export async function eventually(read, expected, seconds = 5) {
+  for (const end = Date.now() + 1000 * seconds; ;) {
+    const actual = await read();
+    try { return expected instanceof RegExp ? assert.match(actual, expected) : assert.deepEqual(actual, expected); } catch (e) { if (Date.now() > end) throw e; }
+    await new Promise(next => setTimeout(next, 25));
+  }
+}
+
+// Opens the app on a new device, which is thrown away when the test `t` ends.
+//   words     are imported first
+//   date      sets the clock, such as '2027-01-10T21:00+01:00'
+//   github    makes api.github.com reachable, see github.js
+//   voices, iphone, soundFails   see ears.js
+//   before    runs before the app opens for the first time
+// Other options go to Playwright. An error in the app makes the test fail.
+export async function device(t, { computer = false, words, date, github, voices = [{ lang: 'cs-CZ', voiceURI: 'Zuzana', localService: true }], iphone, soundFails, before, site, ...options } = {}) {
+  browser ??= chromium.launch();
+  const context = await (await browser).newContext({
+    ...(computer ? { viewport: { width: 1200, height: 800 } } : { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }),
+    reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Europe/Prague', ...options,
+  });
+  if (date) await context.clock.install({ time: new Date(date) });
+  if (github) await context.route('https://api.github.com/**', route => github.handle(route));
+  await context.addInitScript(ears, { voices, iphone, soundFails });
+  context.setDefaultTimeout(5000);
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (/Content.Security/.test(m.text())) errors.push(m.text()); });
+  t.after(async () => {
+    await context.close();
+    for (const e of errors) t.diagnostic(e);
+    assert.deepEqual(errors, [], 'errors in the app');
+  });
+
+  const { url } = site ?? await (everyday ??= website());
+  if (before) { await page.goto(url + 'manifest.webmanifest'); await before(page); }
+  await page.goto(url);
+  const it = new Device(page, context, computer);
+  await it.ready();
+  if (words) await it.importFile(file(words));
+  return it;
+}
+
+const FIELDS = { cs: 'Czech', en: 'English', note: 'Note' };  // the boxes in the form for a word
+
+class Device {
+  constructor(page, context, computer) { Object.assign(this, { page, context, computer }); }
+
+  // ---------- What a person sees ----------
+
+  // The card on the screen, or null when there is none. `answer` is null while it is covered.
+  // `name` says which card it is, such as "w3 f". That is not on the screen.
+  async card() {
+    const card = await this.page.evaluate(() => {
+      const find = id => document.getElementById(id), text = el => el?.innerText.trim() ?? '';
+      if (!find('card').checkVisibility()) return null;
+      return {
+        question: text(find('question').querySelector('strong')),
+        answer: find('show').checkVisibility() ? null : text(find('reply').querySelector('strong')),
+        note: text(document.querySelector('#card small')),
+        direction: text(find('direction')), last: text(find('last')), position: text(find('position')),
+      };
+    });
+    if (!card) return null;
+    const w = (await this.stored()).find(w => [w.cs, w.en].includes(card.question));
+    return { ...card, name: `${w?.id} ${card.direction.startsWith('Czech') ? 'f' : 'r'}` };
+  }
+  position = async () => (await this.card())?.position;
+
+  // The bar above the card: the part that is filled with known cards, and the part that is red with missed ones.
+  bar = () => this.page.evaluate(() => {
+    const bar = document.getElementById('progress'), known = bar.value / bar.max;
+    return { known, missed: parseFloat(bar.style.getPropertyValue('--answered')) / 100 - known };
+  });
+
+  // The colour of the Czech side or the edge of the card, as a person would call it.
+  async colour(part) {
+    const [selector, property] = { czech: ['#card .cs', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
+    const rgb = await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
+    const [r, g, b] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
+    if (range < 40) return high < 128 ? 'black' : 'grey';
+    const hue = (60 * (high === r ? (g - b) / range : high === g ? 2 + (b - r) / range : 4 + (r - g) / range) + 360) % 360;
+    return hue < 20 || hue > 340 ? 'red' : hue < 70 ? 'yellow' : hue < 170 ? 'green' : 'blue';
+  }
+  // How far the card is from its place, in pixels.
+  offset = () => this.page.locator('#card').evaluate(card => Math.round(card.getBoundingClientRect().x - card.parentElement.getBoundingClientRect().x));
+
+  text = () => this.page.locator('main:visible').innerText();
+  message = async () => await this.page.locator('#toast').isVisible() ? this.page.locator('#toast span').innerText() : '';
+  sees = async button => await this.button(button).count() > 0;
+  menuIsOpen = () => this.page.locator('nav').isVisible();
+
+  // The list on the Words screen: { cs, en, when }.
+  rows = () => this.page.locator('#rows button').evaluateAll(rows => rows.map(row => {
+    const [cs, , en, when] = row.children;
+    return { cs: cs.innerText, en: en.innerText, when: when.innerText };
+  }));
+  list = async () => (await this.rows()).map(row => row.cs);
+
+  // The numbers on the History screen: { 'reviews today': '3', ... }.
+  numbers = () => this.page.locator('#numbers div').evaluateAll(all => Object.fromEntries(all.map(el => [el.querySelector('dt').innerText, el.querySelector('dd').innerText])));
+  // The squares on the History screen, from top to bottom and from left to right: { date, reviews, shade }.
+  calendar = () => this.page.locator('#calendar i').evaluateAll(squares => squares.filter(el => el.checkVisibility({ visibilityProperty: true }))
+    .map(el => ({ date: el.title.split(': ')[0], reviews: parseInt(el.title.split(': ')[1]), shade: Number(el.dataset.n) })));
+
+  // ---------- What a person does ----------
+
+  button(name, within = this.page) { return within.getByRole('button', { name: new RegExp(`^${name}`) }); }
+  tap = what => this.computer ? what.click() : what.tap();
+  press = name => this.tap(this.button(name));
+  key = name => this.page.keyboard.press(name);
+  tapCard = () => this.tap(this.page.locator('#direction'));
+
+  async go(screen) {  // Review, Words, Add, History or Data
+    if (await this.sees('Menu')) await this.press('Menu');
+    await this.tap(this.button(screen, this.page.locator('nav')));
+  }
+
+  // Answers the card on the screen, and waits until it is gone.
+  async answer(knew) {
+    if (await this.sees('Show answer')) await this.press('Show answer');
+    await this.press(knew ? 'Knew it' : 'Forgot');
+    await this.button('Knew it').waitFor({ state: 'hidden' });
+  }
+  // Answers cards until there are none left. Returns them in the order in which they came.
+  async finish(knows = () => true) {
+    const cards = [];
+    for (let card; card = await this.card();) {
+      assert(cards.push(card) < 100, 'the round never ends');
+      await this.answer(knows(card));
+    }
+    return cards;
+  }
+
+  // Moves a finger over the card, dx to the right and dy down. `end: null` keeps the finger on the screen.
+  async drag(dx, { dy = 0, from = '#question', steps = 8, pause = 20, end = 'touchEnd' } = {}) {
+    const box = await this.page.locator(from).boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await this.finger('touchStart', x, y);
+    for (let i = 1; i <= steps; i++) {
+      await this.finger('touchMove', x + dx * i / steps, y + dy * i / steps);
+      await this.page.waitForTimeout(pause);
+    }
+    if (end) await this.finger(end);
+  }
+  async finger(type, x, y) {
+    this.touchscreen ??= await this.context.newCDPSession(this.page);
+    await this.touchscreen.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  }
+
+  search = text => this.page.getByRole('searchbox').fill(text);
+  sort = order => this.page.getByLabel('Order').selectOption(order);
+  openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));
+  fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
+  form = () => this.page.getByRole('dialog').innerText();
+
+  // Reads a file with the Import button, which is on the Data screen and on the first one. Returns the message about it.
+  async importFile(content, name = 'words.json') {
+    if (!await this.sees('Import a file')) await this.go('Data');
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.press('Import a file');
+    await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
+    await eventually(async () => ['', 'Reading the file…'].includes(await this.message()), false);
+    return this.message();
+  }
+  // Presses "Save a file". Returns its name and what is in it.
+  async saveFile() {
+    await this.go('Data');
+    const download = this.page.waitForEvent('download');
+    await this.press('Save a file');
+    return { name: (await download).suggestedFilename(), text: await readFile(await (await download).path(), 'utf8') };
+  }
+
+  // ---------- Time, and leaving the app ----------
+
+  ready = () => this.page.locator('main:visible').waitFor();
+  // Closes the app and opens it again. Storing an answer takes a few milliseconds, and reading the words waits for that.
+  reopen = async () => { await this.stored(); await this.reload(); };
+  reload = async () => { await this.page.reload(); await this.ready(); };
+  leave = () => this.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  comeBack = () => this.page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  setDate = date => this.page.clock.setSystemTime(new Date(date));
+  wait = seconds => this.page.clock.fastForward(1000 * seconds);
+
+  // ---------- Sync ----------
+
+  // Fills in the form on the Data screen. Returns what the screen says then.
+  async connect({ repository = 'me/words', token = 'good' } = {}) {
+    await this.go('Data');
+    await this.page.getByLabel('Repository').fill(repository);
+    await this.page.getByLabel('Token').fill(token);
+    await this.press('Connect');
+    return this.syncResult();
+  }
+  sync = async () => { await this.go('Data'); await this.press('Sync now'); return this.syncResult(); };
+  async syncResult() {
+    const status = this.page.locator('#sync-status');
+    await eventually(async () => await status.isVisible() && await status.innerText() !== 'Syncing…', true);
+    return status.innerText();
+  }
+
+  // ---------- What a person hears ----------
+
+  // What was read aloud since the last time this was asked.
+  heard = async () => (await this.page.evaluate(() => window.heard.splice(0))).map(({ text }) => text);
+
+  // ---------- What is kept on the device ----------
+
+  // The words in the device's own database. Real phones hold real words in exactly this form.
+  stored = () => this.page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('fercards');
+    open.onupgradeneeded = () => reject(new Error('The app has no database called “fercards”.'));
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const read = open.result.transaction('words').objectStore('words').getAll();
+      read.onerror = () => reject(read.error);
+      read.onsuccess = () => { open.result.close(); resolve(read.result); };
+    };
+  }));
+  answers = async () => answersIn(await this.stored());
+}
