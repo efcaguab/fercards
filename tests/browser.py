@@ -54,6 +54,10 @@ with sync_playwright() as p:
     stored = lambda pg: {w['id']: w for w in pg.evaluate("import('./store.js').then(s => s.everything())")}
     done = lambda pg: {i + d: w[d] for i, w in stored(pg).items() for d in 'fr' if w.get(d) and w[d]['log']}
 
+    def go(page, item):  # the menu on a phone, the tabs on a computer
+        menu = page.locator('.menu:visible')
+        if menu.count(): menu.tap()
+        page.click('nav [data-add]' if item == 'add' else f'[data-tab={item}]')
     def more(page):  # past the day's 20, after opening the app
         page.wait_for_selector('#next-round:visible'); assert 'Done for today' in page.inner_text('#between'); page.click('#next-round'); page.wait_for_selector('#card:visible')
 
@@ -83,17 +87,22 @@ with sync_playwright() as p:
     # several undos in a row
     pg.tap('#undo'); pg.tap('#undo'); assert current() == first; pg.tap('#forgot'); pg.tap('#show'); pg.tap('#knew'); assert current() == first
     # leave in the middle, look around, come back to the same card
-    pg.tap('[data-tab=words]'); assert pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
-    pg.tap('[data-tab=history]'); shot(pg, '05-history'); assert '22' in text('#numbers')
-    pg.tap('[data-tab=data]'); shot(pg, '06-data')
-    pg.tap('[data-tab=review]'); assert current() == first
+    pg.tap('#round .menu'); shot(pg, '03-menu'); assert text('#due-badge') and pg.is_visible('nav')
+    pg.keyboard.press('z'); assert pg.is_visible('nav') and current() == first, 'keys leave the card alone while the menu is open'
+    pg.keyboard.press('Escape'); assert not pg.is_visible('nav') and current() == first
+    pg.tap('#round .menu'); pg.touchscreen.tap(350, 700); assert not pg.is_visible('nav') and pg.is_visible('#show'), 'a tap outside only closes the menu'
+    pg.tap('#round .menu'); box = pg.locator('#round .menu').bounding_box(); pg.touchscreen.tap(box['x'] + 20, box['y'] + 20); assert not pg.is_visible('nav'), 'the button also closes it'
+    go(pg, 'words'); assert not pg.is_visible('nav') and pg.is_visible('#rows') and not pg.is_visible('#card'); shot(pg, '04-words')
+    go(pg, 'history'); shot(pg, '05-history'); assert '22' in text('#numbers')
+    go(pg, 'data'); shot(pg, '06-data')
+    go(pg, 'review'); assert current() == first
     # edit from inside the review
     pg.tap('#edit-card'); shot(pg, '07-edit'); assert 'Forgot today' in text('#card-history')
     pg.fill('#en', 'changed'); pg.fill('#note', 'noted'); pg.tap('#form [type=submit]')
     pg.tap('#show'); assert 'changed' in text('#card') and 'noted' in text('#card')
     pg.tap('#knew')
     # add from any screen; the new word comes first in the next round
-    pg.tap('nav [data-add]'); pg.fill('#cs', 'TEN HRAD'); assert 'Already' in text('#form-hint')
+    go(pg, 'add'); pg.fill('#cs', 'TEN HRAD'); assert 'Already' in text('#form-hint')
     pg.fill('#cs', '<b>nový'); pg.fill('#en', 'new'); pg.tap('#form [type=submit]'); assert 'Added' in text('#form-hint') and pg.input_value('#cs') == ''
     pg.tap('#cancel')
     for i in range(30):
@@ -103,7 +112,7 @@ with sync_playwright() as p:
     pg.tap('#undo-last'); assert pg.is_visible('#knew'); pg.tap('#knew')
     pg.tap('#next-round'); assert text('#question') in ('<b>nový', 'new')
     # words: search without accents, delete and bring back
-    pg.tap('[data-tab=words]'); pg.fill('#search', 'zaba1'); assert 'žába1' in text('#rows')
+    go(pg, 'words'); pg.fill('#search', 'zaba1'); assert 'žába1' in text('#rows')
     pg.fill('#search', 'novy'); pg.tap('#rows button'); pg.tap('#delete'); assert 'No word matches' in text('#words-count')
     pg.tap('#toast button'); assert '<b>nový' in text('#rows')
     pg.fill('#search', ''); pg.select_option('#sort', 'recent'); assert 'Last reviewed today' in pg.inner_text('#rows li >> nth=0')
@@ -113,7 +122,7 @@ with sync_playwright() as p:
     more(pg); before = len(done(pg)); ctx.set_offline(True)
     pg.reload(); more(pg)
     assert pg.evaluate("document.fonts.load('17px Jost').then(f => f.length)") == 1
-    pg.tap('#show'); pg.tap('#knew'); pg.tap('nav [data-add]'); pg.fill('#cs', 'offline'); pg.fill('#en', 'offline'); pg.tap('#form [type=submit]'); pg.wait_for_timeout(200); pg.reload(); more(pg)
+    pg.tap('#show'); pg.tap('#knew'); go(pg, 'add'); pg.fill('#cs', 'offline'); pg.fill('#en', 'offline'); pg.tap('#form [type=submit]'); pg.wait_for_timeout(200); pg.reload(); more(pg)
     assert (len(done(pg)), any(w.get('cs') == 'offline' for w in stored(pg).values())) == (before + 1, True), (before, len(done(pg)), current()); ctx.set_offline(False)
     backup = pg.evaluate("import('./store.js').then(s => s.makeBackup())")
 
@@ -123,14 +132,14 @@ with sync_playwright() as p:
     pc.set_input_files('#file', as_file('b.json', backup)); wait(pc, "document.querySelector('#toast').innerText.startsWith('0 words added, 0 updated')")
     shot(pc, '10-computer-question')
     n = len(done(pc)); q = pc.inner_text('#question')
-    pc.click('[data-tab=words]'); pc.click('[data-tab=review]')   # the tab button keeps the focus
+    go(pc, 'words'); go(pc, 'review')   # the tab button keeps the focus
     pc.keyboard.press('ArrowRight'); assert len(done(pc)) == n, 'arrows do nothing before the answer shows'
     pc.keyboard.press(' '); assert pc.is_visible('#knew'); shot(pc, '11-computer-answer')
     pc.keyboard.press(' '); assert pc.is_visible('#knew') and pc.inner_text('#question') == q, 'space never grades'
     pc.keyboard.press('ArrowRight'); assert len(done(pc)) == n + 1
     pc.keyboard.press('z'); assert pc.inner_text('#question') == q and len(done(pc)) == n
     pc.keyboard.press('ArrowLeft'); wait(pc, f"document.querySelector('#question').innerText !== {json.dumps(q)}")
-    pc.click('[data-tab=data]')
+    go(pc, 'data')
     with pc.expect_download() as dl: pc.click('#export')
     assert json.load(open(dl.value.path()))['app'] == 'fercards'
     for bad in ({'x': 1}, {'app': 'fercards', 'words': [{'id': 'a'}]}):
@@ -147,7 +156,7 @@ with sync_playwright() as p:
     remote = Remote()
     for c in (ctx, ctx2): c.route('https://api.github.com/**', remote.handle)
     def connect(page, repo, token):
-        page.click('[data-tab=data]'); page.fill('#sync-repo', repo); page.fill('#sync-token', token); page.click('#sync-form button')
+        go(page, 'data'); page.fill('#sync-repo', repo); page.fill('#sync-token', token); page.click('#sync-form button')
         wait(page, "!document.querySelector('#sync-status').hidden && document.querySelector('#sync-status').innerText !== 'Syncing…'"); return page.inner_text('#sync-status')
     assert 'token' in connect(pg, 'me/words', 'bad') and 'not found' in connect(pg, 'me/other', 'good')
     remote.private = False; assert 'public' in connect(pg, 'me/words', 'good') and remote.text is None; remote.private = True
@@ -167,7 +176,7 @@ with sync_playwright() as p:
     now(pg); now(pc); f = stored(pg)['w012']['f']; assert 's' not in f and f['log'] == [[20820, 2]] and 20826 <= f['d'] <= 20830, f
     assert stored(pg) == stored(pc) and all('s' not in (w.get(d) or {}) for w in json.loads(base64.b64decode(remote.text))['words'] for d in 'fr')
     # undoing on one device reaches the other, and then nothing more is written
-    before = done(pg); pg.tap('[data-tab=review]'); pg.tap('#show'); pg.tap('#forgot'); now(pg); now(pc); assert done(pc) != before
+    before = done(pg); go(pg, 'review'); pg.tap('#show'); pg.tap('#forgot'); now(pg); now(pc); assert done(pc) != before
     pg.tap('#undo'); now(pg); now(pc); assert done(pc).keys() == before.keys(); puts = remote.puts; now(pg); now(pc); assert remote.puts == puts and stored(pg) == stored(pc)
     shot(pc, '12-computer-data')
     ctx2.unroute('https://api.github.com/**'); ctx2.route('https://api.github.com/**', lambda r: r.abort()); now(pc); assert 'No connection' in pc.inner_text('#sync-status')
@@ -185,7 +194,7 @@ with sync_playwright() as p:
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(300)
     da.set_input_files('#file', as_file('w.json', words(60))); da.wait_for_selector('#card:visible')
     connect(da, 'me/words', 'good'); connect(db, 'me/words', 'good')
-    da.tap('[data-tab=review]'); db.tap('[data-tab=review]'); assert at(da) == at(db) == '1 of 20'
+    go(da, 'review'); go(db, 'review'); assert at(da) == at(db) == '1 of 20'
     do(da, 6); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '7 of 20', at(da)
     do(da, 1, '#forgot'); da.reload(); da.wait_for_selector('#card:visible'); assert at(da) == '8 of 20', 'a forgotten card is counted once'
     # the other device was open all along, with its answer showing: it goes on from there
@@ -245,7 +254,7 @@ with sync_playwright() as p:
         if czech_first:
             vo.tap('[data-speak]'); assert said() == ['stop', czech()] and vo.is_visible('#show'), 'hearing the question again does not show the answer'
         vo.tap('#show'); assert said() == ([] if czech_first else [czech()]), 'read only once'
-        vo.tap('[data-tab=words]'); vo.tap('[data-tab=review]'); assert said() == ['stop'], 'not read again after a look around'
+        go(vo, 'words'); go(vo, 'review'); assert said() == ['stop'], 'not read again after a look around'
         vo.tap('[data-speak]'); said(); vo.tap('#knew')
         vo.wait_for_timeout(400)  # the voice waits for the sound
     assert len(directions) == 2 and said() == ['stop']; vo.tap('#undo-last'); assert said() == []
@@ -255,16 +264,16 @@ with sync_playwright() as p:
     vo.evaluate("voices.push({ lang: 'cs_CZ', voiceURI: 'plain', localService: true })"); vo.tap('[data-speak]'); assert said()[-1][2] == 'plain'
     vo.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'com.apple.voice.enhanced.cs-CZ.Zuzana', localService: true })"); vo.tap('[data-speak]'); assert 'enhanced' in said()[-1][2]
     # leaving the card stops the voice, and a voice that fails says so, but not when it was only stopped
-    for leave, back in (('[data-tab=words]', '[data-tab=review]'), ('#edit-card', '#cancel')):
-        vo.tap('[data-speak]'); said(); vo.tap(leave); assert said() == ['stop'], leave
-        vo.tap(back)
+    for leave, back in ((lambda: go(vo, 'words'), lambda: go(vo, 'review')), (lambda: vo.tap('#edit-card'), lambda: vo.tap('#cancel'))):
+        vo.tap('[data-speak]'); said(); leave(); assert said() == ['stop']
+        back()
     hidden = lambda: vo.evaluate("document.querySelector('#toast').hidden")
     vo.evaluate("document.querySelector('#toast').hidden = true; last.onerror({ error: 'canceled' })"); assert hidden()
     vo.evaluate("last.onerror({ error: 'synthesis-failed' })"); assert not hidden()
     vo.tap('#knew'); vo.tap('#next-round'); vo.tap('#show'); vo.tap('#knew'); vo.tap('#show'); said(); vo.tap('[data-speak]'); said(); vo.tap('#undo'); assert said() == ['stop'], 'undo stops it, and stays silent'
     # a single forgotten card comes back at once and is read again; one that comes up behind the form is read when the form closes
     ctx6, one = device(); one.add_init_script(STAND_IN); one.goto(URL)
-    one.tap('nav [data-add]'); one.evaluate('''Promise.all([import('./store.js'), import('./schedule.js')]).then(([s, { today }]) =>
+    go(one, 'add'); one.evaluate('''Promise.all([import('./store.js'), import('./schedule.js')]).then(([s, { today }]) =>
       s.mergeIn([{ id: 'a', cs: 'ahoj', en: 'hi', note: '', from: 'me', added: 0, changed: 0, f: null, r: { at: 1, log: [[today() - 1, 1]] } }], 'user'))''')
     spoken = lambda: [s for s in one.evaluate('said') if isinstance(s, list)]
     assert spoken() == []; one.tap('#cancel'); wait(one, 'said.some(Array.isArray)'); assert spoken() == [['ahoj', 'cs-CZ', None]]
@@ -274,10 +283,10 @@ with sync_playwright() as p:
     one.evaluate("voices.push({ lang: 'cs-CZ', voiceURI: 'cs', localService: true }); voicesArrive(); speechSynthesis.speaking = false; voicesArrive()"); assert spoken() == [['ahoj', 'cs-CZ', 'cs']]
     # an iPhone refuses to speak before the first tap, so that tap reads the card, once
     one.add_init_script("window.iphone = true; window.voices.push({ lang: 'cs-CZ', voiceURI: 'cs', localService: true })")
-    for first_tap, expected in (('#show', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('[data-speak]', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('[data-tab=words]', ['refused', 'empty'])):
+    for first_tap, expected in (('#show', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('[data-speak]', ['refused', ['ahoj', 'cs-CZ', 'cs']]), ('#round .menu', ['refused', ['ahoj', 'cs-CZ', 'cs']])):
         one.reload(); one.wait_for_selector('#card:visible'); one.tap(first_tap); assert one.evaluate('said') == expected, (first_tap, one.evaluate('said'))
-    one.tap('[data-tab=review]')
-    one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[2:] == [['ahoj', 'cs-CZ', 'cs']]
+    one.keyboard.press('Escape')
+    one.tap('#show'); one.tap('#forgot'); one.wait_for_selector('#show:visible'); assert one.evaluate('said')[2:] == ['stop', ['ahoj', 'cs-CZ', 'cs']]
     for text, read in (('(na)psat', 'napsat'), ('přítel(kyně)', 'přítelkyně'), ('už (už ne)', 'už, už ne'), ('no...', 'no'), ('plavat, já plavu', 'plavat, já plavu')):
         assert vo.evaluate("t => import('./speech.js').then(s => s.spoken(t))", text) == read
 
@@ -300,7 +309,7 @@ with sync_playwright() as p:
     assert not [s for s in so.evaluate('said') if isinstance(s, list)], 'leaving the card during the sound keeps the voice silent'
     # after the app was in the background, the sound is made anew
     fresh = lambda: (so.evaluate('window.old = window.audio; notes.length = 0'), so.tap('#show'), so.tap('#knew'), so.evaluate('notes.length === 6 && audio !== old'))[-1]
-    so.tap('[data-tab=review]'); so.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
+    go(so, 'review'); so.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden")
     wait(so, "audio.state === 'closed'"); assert fresh()
     # also after it was paused, so that no notes pile up; and while it runs, the same one is used
     wait(so, "audio.state === 'running'"); assert not fresh()
@@ -311,6 +320,6 @@ with sync_playwright() as p:
 
     # ---- Small phone, dark ----
     ctx4, sm = device(color_scheme='dark'); sm.set_viewport_size(dict(width=360, height=560)); sm.goto(URL); sm.set_input_files('#file', as_file('b.json', backup)); more(sm); sm.wait_for_timeout(6200); sm.tap('#show'); shot(sm, '09-small-dark')
-    assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top")
+    assert sm.evaluate("document.querySelector('#knew').getBoundingClientRect().bottom <= innerHeight - 16")
     assert not errors, errors
     print('ok')
