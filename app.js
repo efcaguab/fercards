@@ -36,9 +36,9 @@ document.addEventListener('click', e => {
 click('tabs', () => $('tabs').hidePopover());
 matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
 
-store.onChange(source => {
+store.onChange(by => {
   draw();
-  if (source === 'user') sync.soon();
+  if (by === 'user') sync.soon();
 });
 sync.watch(() => { if (open === 'data') data.draw(); });
 

@@ -118,8 +118,8 @@
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form">
     <h2 id="editor-title"></h2>
-    <label>Czech <input id="cs" lang="cs" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>English <textarea id="en" rows="2" required autocapitalize="off"></textarea></label>
+    <label><span id="target-name"></span> <input id="target" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label><span id="source-name"></span> <textarea id="source" rows="2" required autocapitalize="off"></textarea></label>
     <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="perfective, adjective, informal…"></label>
     <p id="form-hint" role="status"></p>
     <div id="card-history"></div>

@@ -2,6 +2,7 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { readFile } from '../import.js';
+import { source, target } from '../languages.js';
 import { $, click, count, toast } from './shared.js';
 
 async function exportFile() {
@@ -25,7 +26,7 @@ async function importFile() {
   try {
     const { words, skipped } = await readFile(file);
     // A word that is already here under another id keeps the one it has.
-    const key = w => `${w.cs}\n${w.en}`.toLowerCase();
+    const key = w => `${w[target]}\n${w[source]}`.toLowerCase();
     const known = new Map([...store.words.values()].map(w => [key(w), w.id]));
     for (const w of words) if (!w.deleted && !store.get(w.id) && known.has(key(w))) w.id = known.get(key(w));
     const { added, updated } = await store.mergeIn(words, 'user');

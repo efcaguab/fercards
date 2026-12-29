@@ -1,4 +1,6 @@
-// Reads Czech aloud with the voice that is built into the device. Nothing is downloaded or sent by the app.
+// Reads words aloud with the voice that is built into the device. Nothing is downloaded or sent by the app.
+import { target, voice as lang } from './languages.js';
+
 const synth = window.speechSynthesis;  // missing in a few browsers
 export const canSpeak = Boolean(synth);
 
@@ -21,24 +23,24 @@ for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
 export const spoken = text => text.replace(/(\p{L})\((\p{L}+)\)|\((\p{L}+)\)(?=\p{L})/gu, '$1$2$3')
   .replace(/[()\n…]|\.{2,}/g, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '').trim();
 
-// Calls failed() when the device has no Czech voice, or can't use it. It then stays
-// silent, because Czech read by an English voice would teach the wrong sounds.
+// Calls failed() when the device has no voice for the language, or can't use it. It then stays
+// silent, because the voice of another language would teach the wrong sounds.
 // Online voices (localService is false) don't count: they need a connection, and
 // would send the words to another company.
 export function speak(text, failed = () => {}) {
   if (!synth) return failed();
   stop();
-  const voices = synth.getVoices(), czech = voices.filter(v => v.localService && /^cs([-_]|$)/i.test(v.lang));
+  const voices = synth.getVoices(), fitting = voices.filter(v => v.localService && v.lang.split(/[-_]/)[0].toLowerCase() === target);
   if (!tapped) {
     early = () => speak(text, failed);
     if (!voices.length) return;
   }
   // If the list is still empty after the first tap, the language alone picks the voice.
-  if (voices.length && !czech.length) return failed();
+  if (voices.length && !fitting.length) return failed();
   const words = new SpeechSynthesisUtterance(spoken(text));
-  words.lang = 'cs-CZ';
+  words.lang = lang;
   // Apple's better voices, for browsers that offer them, have this in their address.
-  const voice = czech.find(v => /enhanced|premium/i.test(v.voiceURI)) ?? czech[0];
+  const voice = fitting.find(v => /enhanced|premium/i.test(v.voiceURI)) ?? fitting[0];
   if (voice) words.voice = voice;
   words.onstart = () => { early = null; };
   words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()

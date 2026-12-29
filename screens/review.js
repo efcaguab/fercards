@@ -5,8 +5,9 @@ import * as round from '../round.js';
 import { canSpeak, speak, speakAfter, stop } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { ROUND_SIZE } from '../schedule.js';
+import { DIRECTION, genderOf, nameOf, source, target } from '../languages.js';
 import { openEditor } from './form.js';
-import { $, DIRECTION, click, count, esc, lastText, save, toast, until } from './shared.js';
+import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
 import { swipeable } from './swipe.js';
 
 let moving = false;  // true while the answered card slides away
@@ -21,23 +22,19 @@ export function draw() {
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
-// Colour by gender, only when the word has a single article.
-function gender(cs) {
-  const articles = new Set(cs.toLowerCase().split(/,\s*/).map(part => part.match(/^(ten|ta|to) /)?.[1]).filter(Boolean));
-  return articles.size === 1 ? [...articles][0] : '';
-}
-
 const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
+// The side in the language you learn has the colour of the gender and the speaker button, the other side has the note.
 function side(el, w, lang) {
-  el.className = lang === 'cs' ? `cs ${gender(w.cs)}` : '';
+  const learned = lang === target;
+  el.className = learned ? `target ${genderOf(w[lang])}` : '';
   el.lang = lang;
-  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (lang === 'en' && w.note ? `<small>${esc(w.note)}</small>` : '') +
-    (lang === 'cs' && canSpeak ? `<button type="button" data-speak aria-label="Hear the Czech">${SPEAKER}</button>` : '');
+  el.innerHTML = `<strong>${esc(w[lang])}</strong>` + (!learned && w.note ? `<small>${esc(w.note)}</small>` : '') +
+    (learned && canSpeak ? `<button type="button" data-speak aria-label="Hear the ${nameOf(target)}">${SPEAKER}</button>` : '');
 }
 
 function drawCard(card, { known, missed, left, canUndo }) {
-  const w = store.get(card.id), fromCzech = card.dir === 'f', total = known + missed + left;
+  const w = store.get(card.id), forward = card.dir === 'f', total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
   $('position').textContent = card.missed ? `Missed: ${missed} left` : `${known + missed + 1} of ${total}`;
   $('progress').max = total;
@@ -45,17 +42,17 @@ function drawCard(card, { known, missed, left, canUndo }) {
   $('progress').style.setProperty('--answered', `${100 * (known + missed) / total}%`);  // the missed part is red
   $('direction').textContent = DIRECTION[card.dir];
   $('last').textContent = lastText(w[card.dir]);
-  side($('question'), w, fromCzech ? 'cs' : 'en');
-  if (card.shown) side($('reply'), w, fromCzech ? 'en' : 'cs');
+  side($('question'), w, forward ? target : source);
+  if (card.shown) side($('reply'), w, forward ? source : target);
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').textContent = fromCzech ? 'What does it mean?' : 'How do you say it in Czech?';
+    $('reply').textContent = forward ? 'What does it mean?' : `How do you say it in ${nameOf(target)}?`;
   }
-  // Read the Czech once, as soon as it shows: with the question, or with the answer.
-  if (!card.read && (fromCzech || card.shown) && !$('editor').open) {
+  // Read it aloud once, as soon as it shows: with the question, or with the answer.
+  if (!card.read && (forward || card.shown) && !$('editor').open) {
     card.read = true;
-    speakAfter(soundLeft(), w.cs);
+    speakAfter(soundLeft(), w[target]);
   }
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
@@ -107,9 +104,9 @@ function another() {
   draw();
 }
 
-// The speaker button. It is only on the Czech side, so it can't give away an answer.
+// The speaker button. It is on the side that it reads, so it can't give away an answer.
 function hear() {
-  if (round.card) speak(store.get(round.card.id).cs, () => toast('No working Czech voice on this device.'));
+  if (round.card) speak(store.get(round.card.id)[target], () => toast(`No working ${nameOf(target)} voice on this device.`));
 }
 
 click('card', e => { if (e.target.closest('[data-speak]')) hear(); else show(); });

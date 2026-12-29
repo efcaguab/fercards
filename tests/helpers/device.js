@@ -116,7 +116,7 @@ class Device {
 
   // The colour of the Czech side or the edge of the card, as a person would call it.
   async colour(part) {
-    const [selector, property] = { czech: ['#card .cs', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
+    const [selector, property] = { czech: ['#card .target', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
     const rgb = await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
     const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
     if (!visible) return 'none';
