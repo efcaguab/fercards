@@ -104,10 +104,11 @@ function shuffleKey(text) {
 }
 
 // All cards that can be reviewed now: { due: [...], fresh: [...] }, each card { id, dir }.
-export function available(words, day) {
+// `asked` has the directions that you practise, see settings.js.
+export function available(words, day, asked = DIRECTIONS) {
   const due = [], fresh = [];
   for (const [id, w] of words) {
-    for (const dir of DIRECTIONS) {
+    for (const dir of asked) {
       if (!seen(w[dir])) fresh.push({ id, dir });
       else if (w[dir].d <= day) due.push({ id, dir });
     }
@@ -144,16 +145,17 @@ export function answeredOn(words, day) {
 // other. For the same reason its other direction waits until you ask for another round.
 //   since    when this round began, in milliseconds; 0 for the first one of the day
 //   current  the card on the screen, which stays first if it can still be reviewed
-export function makeRound(words, day, { goal = ROUND_SIZE, since = 0, current = null } = {}) {
-  const { due, fresh } = available(words, day);
-  const answered = answeredOn(words, day), missed = answered.filter(c => c.again).sort((a, b) => a.at - b.at);
+//   asked    the directions that you practise. Today's answers in the other one still count for the goal
+export function makeRound(words, day, { goal = ROUND_SIZE, since = 0, current = null, asked = DIRECTIONS } = {}) {
+  const { due, fresh } = available(words, day, asked);
+  const answered = answeredOn(words, day), missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
   const own = c => words.get(c.id).from !== 'mochi';
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
   const startedToday = answered.filter(c => own(c) && words.get(c.id)[c.dir].log[0][0] === day).length;
   let places = Math.max(0, NEW_FIRST - startedToday);
   // Words with a due card that gets its turn today: their new direction must not take its place.
   const dueToday = new Set(due.slice(0, Math.max(0, goal - answered.length - places)).map(c => c.id));
-  const used = new Set(answered.filter(c => c.again || c.at > since).map(c => c.id)), cards = [];
+  const used = new Set([...missed, ...answered.filter(c => c.at > since)].map(c => c.id)), cards = [];
   const take = card => {
     if (answered.length + cards.length >= goal || used.has(card.id)) return false;
     used.add(card.id);
@@ -168,8 +170,8 @@ export function makeRound(words, day, { goal = ROUND_SIZE, since = 0, current = 
   return [...cards.filter(isCurrent), ...cards.filter(c => !isCurrent(c))];
 }
 
-// 'new' (never answered), 'learning', or 'known' (both directions well known).
-export function level(w) {
-  if (!DIRECTIONS.some(dir => seen(w[dir]))) return 'new';
-  return DIRECTIONS.every(dir => seen(w[dir]) && w[dir].d - lastSeen(w[dir]) >= WELL_KNOWN) ? 'known' : 'learning';
+// 'new' (never answered), 'learning', or 'known' (well known in every direction that is asked).
+export function level(w, asked = DIRECTIONS) {
+  if (!asked.some(dir => seen(w[dir]))) return 'new';
+  return asked.every(dir => seen(w[dir]) && w[dir].d - lastSeen(w[dir]) >= WELL_KNOWN) ? 'known' : 'learning';
 }

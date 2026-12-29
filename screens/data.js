@@ -2,7 +2,8 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { readFile } from '../import.js';
-import { source, target } from '../languages.js';
+import { DIRECTION, source, target } from '../languages.js';
+import { ask, asked } from '../settings.js';
 import { $, click, count, toast } from './shared.js';
 
 async function exportFile() {
@@ -38,6 +39,7 @@ async function importFile() {
 }
 
 export function draw() {
+  $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   const { on, repo, busy, last, problem } = sync.status;
   $('sync-status').hidden = !on && !busy && !problem;
   $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
@@ -52,6 +54,8 @@ async function connectSync(event) {
   draw();
 }
 
+for (const dir in DIRECTION) $('directions').add(new Option(`Only ${DIRECTION[dir]}`, dir));
+$('directions').addEventListener('change', () => ask($('directions').value));
 click('export', exportFile);
 $('file').addEventListener('change', importFile);
 click('sync-now', () => sync.sync());

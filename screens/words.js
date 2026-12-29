@@ -1,13 +1,15 @@
 // The Words screen: the list of all words.
 import * as store from '../store.js';
-import { DIRECTIONS, lastSeen, seen } from '../schedule.js';
+import { lastSeen, seen } from '../schedule.js';
+import { asked } from '../settings.js';
 import { inOrder, source, target } from '../languages.js';
 import { openEditor } from './form.js';
 import { $, ago, count, esc, plain, until } from './shared.js';
 
 const byName = (a, b) => inOrder(a[target], b[target]);
-const lastDay = w => Math.max(...DIRECTIONS.map(d => lastSeen(w[d]) ?? -1));
-const nextDay = w => Math.min(...DIRECTIONS.map(d => seen(w[d]) ? w[d].d : Infinity));
+// Both are about the directions that are asked.
+const lastDay = w => Math.max(...asked().map(d => lastSeen(w[d]) ?? -1));
+const nextDay = w => Math.min(...asked().map(d => seen(w[d]) ? w[d].d : Infinity));
 const ORDERS = {
   az: byName,
   recent: (a, b) => lastDay(b) - lastDay(a) || byName(a, b),

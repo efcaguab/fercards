@@ -1,6 +1,7 @@
 // The History screen.
 import * as store from '../store.js';
 import { DIRECTIONS, level, today } from '../schedule.js';
+import { asked } from '../settings.js';
 import { $, count } from './shared.js';
 
 const WEEKS = 26;
@@ -10,7 +11,7 @@ export function draw() {
   let recent = 0, recentKnown = 0;
   const levels = { known: 0, learning: 0, new: 0 };
   for (const w of store.words.values()) {
-    levels[level(w)]++;
+    levels[level(w, asked())]++;
     for (const dir of DIRECTIONS) for (const [d, ok] of w[dir]?.log ?? []) {
       perDay.set(d, (perDay.get(d) ?? 0) + 1);
       if (d > day - 30) { recent++; recentKnown += ok > 0; }

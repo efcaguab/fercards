@@ -20,9 +20,9 @@ class Learner {
     return w[direction].d;
   }
   // The cards that are left to do on a day. `goal` is higher after asking for another round.
-  round(day, { goal = 20, onScreen } = {}) {
+  round(day, { goal = 20, onScreen, asked } = {}) {
     const [id, dir] = onScreen?.split(' ') ?? [], since = goal > 20 ? Date.now() : 0;
-    return schedule.makeRound(this.words, day, { goal, since, current: onScreen && { id, dir } }).map(card => `${card.id} ${card.dir}`);
+    return schedule.makeRound(this.words, day, { goal, since, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
   }
 }
 
@@ -187,4 +187,16 @@ test('a new word of your own that is on the screen is one of the 5 of that day',
   for (let i = 0; i < 60; i++) learner.answer(`due${i} f`, true, TODAY - 50);
   const onScreen = learner.round(TODAY)[2], round = learner.round(TODAY, { onScreen });
   assert.deepEqual([round[0], round.filter(card => card.startsWith('own')).length], [onScreen, 5]);
+});
+
+test('with one direction, only that one is asked, and today’s answers in the other one still count', () => {
+  const learner = new Learner(many('w', 60)), round = learner.round(TODAY), [forgotten] = round.filter(card => card.endsWith('r'));
+  for (const card of round.slice(0, 10)) learner.answer(card, true, TODAY);
+  learner.answer(forgotten, false, TODAY);
+  const answered = new Set([...round.slice(0, 10), forgotten]), rest = learner.round(TODAY, { asked: ['f'] });
+  assert.equal(rest.length, 20 - answered.size);
+  assert(rest.every(card => card.endsWith('f')), 'also not the forgotten one');
+  assert(rest.every(card => ![...answered].map(wordOf).includes(wordOf(card))), 'a word still comes once in a round');
+  assert(learner.round(TODAY, { goal: 100, asked: ['f'] }).includes(`${wordOf(forgotten)} f`), 'another round has it');
+  assert.equal(learner.round(TODAY).at(-1), forgotten, 'with both on again, the forgotten one is back');
 });
