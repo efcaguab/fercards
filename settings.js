@@ -2,9 +2,6 @@
 import { codes, directionFrom, source, target, useLanguages } from './languages.js';
 import { DIRECTIONS } from './schedule.js';
 
-let changed = () => {};
-export const watch = fn => { changed = fn; };
-
 // ---------- The language you learn, and the one you know ----------
 
 const LANGUAGES_KEY = 'fercards-languages';  // such as 'cs en'
@@ -16,10 +13,12 @@ else useLanguages('cs', 'en');
 export function chooseLanguages(learn, know) {
   useLanguages(learn, know);
   localStorage.setItem(LANGUAGES_KEY, `${target} ${source}`);
-  changed();
 }
 
 // ---------- The directions that are asked ----------
+
+let changed = () => {};
+export const watch = fn => { changed = fn; };
 
 // 'f' for only from the language you learn, 'r' for only from the one you know; anything else means both.
 // So the choice keeps its meaning in other languages, where it can be the other one of a word's directions.
