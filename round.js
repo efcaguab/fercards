@@ -28,22 +28,24 @@ function startDay() {
 startDay();
 
 // How the round stands now, in numbers of cards: `known`, `missed` (still to be recalled), and `left`
-// (still to be asked). Also brings up the next card, unless the one on the screen can stay.
+// (still to be asked). A card that was forgotten in a direction that is now switched off counts as
+// done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (day !== today()) startDay();
   const cards = makeRound(store.words, day, { goal, since, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
   const missed = cards.filter(c => c.missed).length;
-  return { known: answeredOn(store.words, day).filter(c => !c.again).length, missed, left: cards.length - missed, canUndo: canUndo() };
+  return { known: answeredOn(store.words, day).filter(c => !c.again || !asked().includes(c.dir)).length, missed, left: cards.length - missed, canUndo: canUndo() };
 }
 
 // Whether undo() has something to take back. An answer from just before midnight still counts here,
 // so this doesn't look at the day.
 export function canUndo() {
-  undos = undos.filter(({ card }) => store.get(card.id) && asked().includes(card.dir));  // a word can be deleted meanwhile, or a direction switched off
-  return undos.length > 0;
+  undos = undos.filter(({ card }) => store.get(card.id));  // a word can be deleted meanwhile
+  return undos.some(isAsked);
 }
+const isAsked = ({ card }) => asked().includes(card.dir);  // the others wait until their direction is switched on again
 
 export function show() {
   if (card) card.shown = true;
@@ -59,7 +61,7 @@ export function answer(knew) {
 
 // Brings the card back as it was. An answer that didn't show stays covered.
 export function undo() {
-  const { card: last, before } = undos.pop();
+  const [{ card: last, before }] = undos.splice(undos.findLastIndex(isAsked), 1);
   card = last;
   // A new time makes the undone state win over the wrong answer if that was already synced.
   return store.setState(card.id, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });

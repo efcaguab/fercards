@@ -53,7 +53,7 @@ test('the number of due cards, the list, the form and History are about the dire
   assert.match(await computer.text(), /1 well known, 0 learning, 1 not reviewed yet/);
 });
 
-test('switching in the middle of a round goes on with the other direction, and Undo leaves the hidden answers alone', async t => {
+test('switching in the middle of a round goes on with the chosen direction, and Undo leaves the hidden answers alone', async t => {
   const phone = await device(t, { words: nouns(45) }), given = {};
   while (Object.keys(given).length < 6) {
     const { name } = await phone.card();
@@ -71,4 +71,21 @@ test('switching in the middle of a round goes on with the other direction, and U
   const kept = Object.keys(given).filter(name => name.endsWith('r'));
   assert(kept.length > 0 && kept.length < 6);
   await eventually(async () => Object.keys(await phone.answers()).sort(), kept.sort());
+});
+
+test('a forgotten card keeps its place in the day when its direction is switched off, and Undo still has it later', async t => {
+  const phone = await device(t, { words: nouns(45) });
+  let card;
+  do {
+    card = await phone.card();
+    await phone.answer(card.direction.startsWith('Czech'));
+  } while (card.direction.startsWith('Czech'));
+  const position = await phone.position();
+  await phone.practise('Only Czech → English');
+  await phone.go('Review');
+  assert.equal(await phone.position(), position);
+  await phone.practise('Both directions');
+  await phone.go('Review');
+  await phone.press('Undo');
+  assert.equal((await phone.card()).name, card.name);
 });
