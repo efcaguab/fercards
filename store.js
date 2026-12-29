@@ -1,12 +1,12 @@
 // Keeps the words on this device, in the browser's own database (IndexedDB).
 //
 // A word: { id, cs, en, note, from: 'mochi' | 'me', added, changed, f, r }
-//   cs, en   its text in both languages, see languages.js
+//   cs, en   its text in both languages, or in two others, see languages.js
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
 // A deleted word stays as { id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
-import { source, target } from './languages.js';
+import { isChosen, languagesOf } from './languages.js';
 import { rescheduled } from './schedule.js';
 
 // An iPhone can drop the connection to the database while the app is in the background, and then
@@ -50,15 +50,16 @@ async function attempt(mode, action, tries = 2) {
 }
 
 let all = new Map();             // id → word, deleted ones included
-export let words = new Map();    // id → word, the ones to show
+export let words = new Map();    // id → word, the ones to show: in the languages that are chosen
 const listeners = [];
 
 export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load'
 export const get = id => words.get(id);
 export const everything = () => [...all.values()];
+export const elsewhere = () => everything().filter(w => !w.deleted && !isChosen(w));  // the ones in other languages
 
-function refresh(by) {
-  words = new Map([...all].filter(([, w]) => !w.deleted));
+export function refresh(by) {
+  words = new Map([...all].filter(([, w]) => !w.deleted && isChosen(w)));
   for (const fn of listeners) fn(by);
 }
 
@@ -136,7 +137,7 @@ export function readBackup(data) {
   const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));
   for (const w of data.words) {
     if (typeof w?.id !== 'string' || !Number.isFinite(w.changed) ||
-        !(w.deleted || (typeof w[target] === 'string' && typeof w[source] === 'string' && okState(w.f) && okState(w.r)))) {
+        !(w.deleted || (languagesOf(w).length === 2 && okState(w.f) && okState(w.r)))) {
       throw new Error('This Fercards file is damaged.');
     }
   }

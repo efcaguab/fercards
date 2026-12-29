@@ -8,15 +8,15 @@ import { $, click, count, lastText, plain, save, toast, until } from './shared.j
 
 let editing = null;  // id of the word in the form, or null when adding
 
-$('target').lang = target;
-$('target-name').textContent = nameOf(target);
-$('source-name').textContent = nameOf(source);
-
 export function openEditor(id) {
   stop();
   editing = id;
   const w = store.get(id);
   $('editor-title').textContent = w ? 'Edit word' : 'Add word';
+  $('target').lang = target;
+  $('source').lang = source;
+  $('target-name').textContent = nameOf(target);
+  $('source-name').textContent = nameOf(source);
   $('target').value = w?.[target] ?? '';
   $('source').value = w?.[source] ?? '';
   $('note').value = w?.note ?? '';

@@ -196,12 +196,17 @@ class Device {
     await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: x === undefined ? [] : [{ x, y }] });
   }
 
+  // Chooses on the Data screen which language you learn, or know.
+  learn = async language => { await this.go('Data'); await this.page.getByLabel('You learn').selectOption(language); };
+  know = async language => { await this.go('Data'); await this.page.getByLabel('You know').selectOption(language); };
+  languages = () => this.page.evaluate(() => ['learn', 'know'].map(id => document.getElementById(id).selectedOptions[0].text));
   practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
   dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);
   openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));
-  fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
+  // `text` has the codes in FIELDS, or the name of the box: { cs: 'ano' } or { Spanish: 'sí' }.
+  fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field] ?? field).fill(value); };
   form = () => this.page.getByRole('dialog').innerText();
 
   // Reads a file with the Import button, which is on the Data screen and on the first one. Returns the message about it.

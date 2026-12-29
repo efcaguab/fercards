@@ -154,7 +154,7 @@ test('a list that is too long for the usual way of reading it comes in too', asy
 test('a file on GitHub that can’t be read, such as one from a later version, is left alone', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
   await phone.connect();
-  for (const text of ['{ "app": "ferc', '{ "app": "fercards", "words": [{ "id": "a", "changed": 1, "de": "ja", "en": "yes" }] }']) {
+  for (const text of ['{ "app": "ferc', '{ "app": "fercards", "words": [{ "id": "a", "changed": 1, "xx": "ja", "en": "yes" }] }']) {
     github.text = text;
     assert.match(await phone.sync(), /^Sync failed/);
     assert.deepEqual([github.text, github.writes, (await phone.stored()).length], [text, 1, 3]);

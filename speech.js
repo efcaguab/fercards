@@ -23,6 +23,9 @@ for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
 export const spoken = text => text.replace(/(\p{L})\((\p{L}+)\)|\((\p{L}+)\)(?=\p{L})/gu, '$1$2$3')
   .replace(/[()\n…]|\.{2,}/g, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '').trim();
 
+// Some browsers give the address of a voice, and others only its name.
+const ROBOT = /eloquence|speech\.synthesis|^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+
 // Calls failed() when the device has no voice for the language, or can't use it. It then stays
 // silent, because the voice of another language would teach the wrong sounds.
 // Online voices (localService is false) don't count: they need a connection, and
@@ -39,8 +42,10 @@ export function speak(text, failed = () => {}) {
   if (voices.length && !fitting.length) return failed();
   const words = new SpeechSynthesisUtterance(spoken(text));
   words.lang = lang;
-  // Apple's better voices, for browsers that offer them, have this in their address.
-  const voice = fitting.find(v => /enhanced|premium/i.test(v.voiceURI)) ?? fitting[0];
+  // Apple's better voices, for browsers that offer them, have "enhanced" or "premium" in their address. Then come the
+  // normal ones, and last its robot voices, which some languages have. Between equals, the right country wins.
+  const rank = v => (/enhanced|premium/i.test(v.voiceURI) ? 4 : ROBOT.test(v.voiceURI) ? 0 : 2) + (v.lang.replace('_', '-') === lang);
+  const voice = fitting.toSorted((a, b) => rank(b) - rank(a))[0];
   if (voice) words.voice = voice;
   words.onstart = () => { early = null; };
   words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()

@@ -1,6 +1,6 @@
 // Reads words from a file: a Fercards export (.json), a Mochi export (.mochi),
 // or a Mochi markdown export (.zip).
-import { source, target } from './languages.js';
+import { directionFrom, source, target, textKey } from './languages.js';
 import { today } from './schedule.js';
 import { readBackup } from './store.js';
 
@@ -113,7 +113,7 @@ export function decodeTransit(json) {
 
 const newWord = (id, text) => ({ id, ...text, from: 'mochi', added: 0, changed: 0, f: null, r: null });
 
-// Splits the text of a card into both languages and a note, or null if it has no two sides.
+// Splits the text of a card into the two chosen languages and a note, or null if it has no two sides.
 export function parseCard(markdown) {
   const sides = markdown.replace(/<speech[^>]*>[^]*?<\/speech>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').split(/\n\s*---\s*\n/);
   if (sides.length < 2) return null;
@@ -152,11 +152,12 @@ function fromMochi(data) {
     const front = fields.find(([id]) => id === 'name')?.[1] ?? card.name;
     const back = fields.filter(([id]) => id !== 'name').map(([, v]) => v).join('\n');
     const text = parseCard(card.content || '') || (front && back ? parseCard(`${front}\n---\n${back}`) : null);
-    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
+    const key = text && textKey(text);
     if (!text || card['trashed?'] || card['archived?'] || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     const id = String(card.id ?? key).replace(/^:/, '');
-    words.set(id, { ...newWord(id, text), f: fromMochiReviews(card.reviews), r: fromMochiReviews(card['reverse-reviews']) });
+    // The front of a Mochi card is in the language you learn.
+    words.set(id, { ...newWord(id, text), [directionFrom(target)]: fromMochiReviews(card.reviews), [directionFrom(source)]: fromMochiReviews(card['reverse-reviews']) });
   }
   if (!words.size) throw new Error('No cards with two sides found in this Mochi export.');
   return { words: [...words.values()], skipped };
@@ -167,7 +168,7 @@ async function fromMarkdown(files) {
   let skipped = 0;
   for (const file of files) {
     const text = parseCard(await file.text());
-    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
+    const key = text && textKey(text);
     if (!text || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     words.push(newWord(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, ''), text));

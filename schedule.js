@@ -6,7 +6,7 @@
 // ts-fsrs library, used unchanged; schedule() below is the only place that calls it.
 //
 // Every word is learned in two directions, each with its own state:
-//   f = Czech → English,  r = English → Czech
+//   f and r, such as Czech → English and English → Czech; see asksIn in languages.js
 //
 // A state is null until the first answer, then:
 //   log    every answer as [day, 0 forgotten | 1 remembered | 2 remembered, and

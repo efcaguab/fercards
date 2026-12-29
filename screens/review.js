@@ -5,7 +5,7 @@ import * as round from '../round.js';
 import { canSpeak, speak, speakAfter, stop } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { ROUND_SIZE } from '../schedule.js';
-import { DIRECTION, genderOf, nameOf, source, target } from '../languages.js';
+import { DIRECTION, asksIn, genderOf, nameOf, source, target } from '../languages.js';
 import { openEditor } from './form.js';
 import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
 import { swipeable } from './swipe.js';
@@ -18,6 +18,9 @@ export function draw() {
   $('round').hidden = !playing;
   $('between').hidden = playing || !store.words.size;
   $('empty').hidden = store.words.size > 0;
+  const others = store.elsewhere().length;
+  $('elsewhere').hidden = !others;
+  $('elsewhere').textContent = `This is for ${nameOf(target)} and ${nameOf(source)}. You have ${count(others, 'word')} in other languages. To see them, choose those languages on the Data screen.`;
   $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
@@ -34,7 +37,7 @@ function side(el, w, lang) {
 }
 
 function drawCard(card, { known, missed, left, canUndo }) {
-  const w = store.get(card.id), forward = card.dir === 'f', total = known + missed + left;
+  const w = store.get(card.id), forward = asksIn(card.dir) === target, total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
   $('position').textContent = card.missed ? `Missed: ${missed} left` : `${known + missed + 1} of ${total}`;
   $('progress').max = total;

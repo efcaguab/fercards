@@ -2,8 +2,9 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { readFile } from '../import.js';
-import { DIRECTION, source, target } from '../languages.js';
-import { ask, asked } from '../settings.js';
+import * as round from '../round.js';
+import { DIRECTION, codes, directionFrom, nameOf, source, target, textKey } from '../languages.js';
+import { ask, chooseLanguages, only } from '../settings.js';
 import { $, click, count, toast } from './shared.js';
 
 async function exportFile() {
@@ -27,9 +28,8 @@ async function importFile() {
   try {
     const { words, skipped } = await readFile(file);
     // A word that is already here under another id keeps the one it has.
-    const key = w => `${w[target]}\n${w[source]}`.toLowerCase();
-    const known = new Map([...store.words.values()].map(w => [key(w), w.id]));
-    for (const w of words) if (!w.deleted && !store.get(w.id) && known.has(key(w))) w.id = known.get(key(w));
+    const mine = store.everything().filter(w => !w.deleted), ids = new Set(mine.map(w => w.id)), known = new Map(mine.map(w => [textKey(w), w.id]));
+    for (const w of words) if (!w.deleted && !ids.has(w.id) && known.has(textKey(w))) w.id = known.get(textKey(w));
     const { added, updated } = await store.mergeIn(words, 'user');
     navigator.storage?.persist?.();
     toast(`${count(added, 'word')} added, ${updated} updated${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`);
@@ -39,7 +39,14 @@ async function importFile() {
 }
 
 export function draw() {
-  $('directions').value = asked().length > 1 ? 'both' : asked()[0];
+  $('learn').value = target;
+  $('know').value = source;
+  const others = store.elsewhere().length;
+  $('others').textContent = others ? `You have ${count(others, 'word')} in other languages.` : '';
+  $('mochi-languages').textContent = `${nameOf(target)} on the front and ${nameOf(source)} on the back`;
+  $('directions').options[1].text = `Only ${DIRECTION[directionFrom(target)]}`;
+  $('directions').options[2].text = `Only ${DIRECTION[directionFrom(source)]}`;
+  $('directions').value = ['f', 'r'].includes(only) ? only : 'both';
   const { on, repo, busy, last, problem } = sync.status;
   $('sync-status').hidden = !on && !busy && !problem;
   $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
@@ -54,7 +61,17 @@ async function connectSync(event) {
   draw();
 }
 
-for (const dir in DIRECTION) $('directions').add(new Option(`Only ${DIRECTION[dir]}`, dir));
+// Shows the words in the chosen languages, with a round of their own.
+function changeLanguages(learn, know) {
+  chooseLanguages(learn, know);
+  round.startDay();
+  store.refresh('load');
+}
+
+for (const id of ['learn', 'know']) for (const code of codes) $(id).add(new Option(nameOf(code), code));
+// Choosing the same language twice swaps the two.
+$('learn').addEventListener('change', () => { const code = $('learn').value; changeLanguages(code, code === source ? target : source); });
+$('know').addEventListener('change', () => { const code = $('know').value; changeLanguages(code === target ? source : target, code); });
 $('directions').addEventListener('change', () => ask($('directions').value));
 click('export', exportFile);
 $('file').addEventListener('change', importFile);

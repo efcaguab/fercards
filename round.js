@@ -11,14 +11,14 @@ import { asked } from './settings.js';
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
 //   missed  forgotten today, and not yet recalled
 //   shown   whether its answer shows
-//   read    whether its Czech was read aloud
+//   read    whether it was read aloud
 export let card;
-let day;    // the day that all of this is about
+let day;    // the day that all of this is about. Other languages start it again
 let goal;   // how many cards to answer that day. Another round raises it
 let since;  // when this round began, in milliseconds. A word comes only once in a round
 let undos;  // the answers that can be taken back: [{ card, before }]
 
-function startDay() {
+export function startDay() {
   day = today();
   goal = ROUND_SIZE;
   since = 0;

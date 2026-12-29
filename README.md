@@ -11,12 +11,12 @@ Plain JavaScript, no framework, no build step.
 | `schedule.js` | The repetition rules: when a card comes back, and which cards are next. Start reading here. |
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
-| `languages.js` | What the app knows about Czech and English, such as the voice, and the colours for ten, ta and to. |
-| `settings.js` | What you chose on this device: which directions are asked. |
+| `languages.js` | What the app knows about each language, such as the voice, and the articles that give a card its colour. |
+| `settings.js` | What you chose on this device: the two languages, and which directions are asked. |
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
-| `speech.js` | Reads the Czech aloud with the voice built into the device. |
+| `speech.js` | Reads the language you learn aloud with the voice built into the device. |
 | `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, one for the window to edit a word, and `shared.js` with what they all use. |
@@ -43,17 +43,25 @@ What the app decides itself, all in `schedule.js`:
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
+## The languages
+
+On the Data screen you choose the language you learn and the one you know, at first Czech and English. The app then shows only the words in those two, with their own round, history and 20 cards a day. Words in other languages are kept, and are still in the saved file and the sync. The choice is for one device and doesn't sync.
+
+When you swap the two languages, the words and their answers stay, and the other side is read aloud. New words from Mochi count as words in the chosen languages, with the language you learn on the front, so choose those first.
+
+To add a language, add a line to `languages.js`. A device with an older version of the app doesn't know that language yet. Its sync stops with a message, and leaves the file on GitHub alone, until the device has the new version.
+
 ## Answering
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
 ## The voice
 
-The Czech is read aloud as soon as it shows: with the question from Czech to English, and with the answer from English to Czech. The speaker button on the Czech side repeats it. An iPhone stays silent until the first tap after the app opens, so a Czech question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a Czech voice the app stays silent, and the speaker button says so.
+The language you learn is read aloud as soon as it shows. With Czech and English, that is with the question from Czech to English, and with the answer from English to Czech. The speaker button on that side repeats it. An iPhone stays silent until the first tap after the app opens, so a question in that language on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a voice for the language the app stays silent, and the speaker button says so.
 
 ## The sound
 
-“Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with Czech, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
+“Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with the language you learn, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
 
 ## Put it online
 
