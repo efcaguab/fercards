@@ -1,0 +1,292 @@
+// Reviewing: the card, the round and the day.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device, eventually } from './helpers/device.js';
+import { answered, nouns, word } from './helpers/words.js';
+
+// The text on the Czech or the English side of a card.
+const side = (card, language) => card.direction.startsWith(language) ? card.question : card.answer;
+
+// ---------- The card ----------
+
+test('a tap on the card or the button shows the answer', async t => {
+  const words = nouns(4), phone = await device(t, { words });
+  for (const show of [() => phone.tapCard(), () => phone.press('Show answer')]) {
+    const { question } = await phone.card(), w = words.find(w => [w.cs, w.en].includes(question)), answer = question === w.cs ? w.en : w.cs;
+    assert(!(await phone.text()).includes(answer), 'before that, the answer is nowhere on the screen');
+    await show();
+    assert.equal((await phone.card()).answer, answer);
+    await phone.answer(true);
+  }
+});
+
+test('the Czech side has the colour of its gender: ten blue, ta red, to yellow, anything else black', async t => {
+  const colours = { 'ten hrad': 'blue', 'ten muž, ten chlap': 'blue', 'ta žába': 'red', 'to okno': 'yellow', 'ten host, ta hostka': 'black', 'plavat': 'black' };
+  const phone = await device(t, { words: Object.keys(colours).map((cs, i) => word(`w${i}`, cs, `word ${i}`)) }), seen = {};
+  while (await phone.card()) {
+    await phone.tapCard();
+    seen[side(await phone.card(), 'Czech')] = await phone.colour('czech');
+    await phone.answer(true);
+  }
+  assert.deepEqual(seen, colours);
+});
+
+test('the note shows with the English, so it doesn’t help with a Czech question', async t => {
+  const phone = await device(t, { words: nouns(8, { note: 'formal' }) }), directions = new Set();
+  for (let card; card = await phone.card(); await phone.answer(true)) {
+    directions.add(card.direction);
+    assert.equal(card.note, card.direction === 'English → Czech' ? 'formal' : '');
+    await phone.tapCard();
+    assert.equal((await phone.card()).note, 'formal');
+  }
+  assert.equal(directions.size, 2);
+});
+
+test('the card says how its last answer was', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [
+    word('a', 'nový', 'new'),
+    word('b', 'starý', 'old', { f: answered({ '2027-01-01': true }), r: answered({ '2027-01-01': true }) }),
+    word('c', 'malý', 'small', { f: answered({ '2027-01-09': false }), r: answered({ '2027-01-09': false }) }),
+  ] }), last = {};
+  for (let card; card = await phone.card(); await phone.answer(card.name[0] !== 'a' || card.last !== 'New card')) (last[card.name[0]] ??= []).push(card.last);
+  assert.deepEqual(last, { a: ['New card', 'Forgot today'], b: ['Knew it 9 days ago'], c: ['Forgot yesterday'] });
+});
+
+test('a word can be corrected or deleted from its card', async t => {
+  const phone = await device(t, { words: nouns(3) }), first = await phone.card();
+  await phone.press('Edit');
+  await phone.fill({ en: 'corrected', note: 'noted' });
+  await phone.press('Save');
+  await phone.tapCard();
+  const card = await phone.card();
+  assert.deepEqual([side(card, 'English'), card.note, card.name], ['corrected', 'noted', first.name]);
+  await phone.press('Edit');
+  await phone.press('Delete');
+  assert.notEqual((await phone.card()).name, first.name);
+});
+
+test('after deleting a word from its card, the next card is covered', { todo: 'when the answer showed, that of the next card shows too' }, async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.tapCard();
+  await phone.press('Edit');
+  await phone.press('Delete');
+  assert.equal((await phone.card()).answer, null);
+});
+
+test('everything fits on a small phone, also with long texts', async t => {
+  const long = { cs: 'ten nejneobhospodařovávatelnější, já nejneobhospodařovávám', en: 'a very long meaning\n'.repeat(12), note: 'informal' };
+  const phone = await device(t, { viewport: { width: 360, height: 560 }, colorScheme: 'dark', words: [word('w', long.cs, long.en, long)] });
+  const inside = async (...names) => {
+    for (const name of names) {
+      const box = await phone.button(name).boundingBox();
+      assert(box.x >= 0 && box.x + box.width <= 360 && box.y >= 0 && box.y + box.height <= 560 - 16, `${name}: ${JSON.stringify(box)}`);
+    }
+  };
+  await inside('Menu', 'Edit', 'Undo', 'Show answer');
+  await phone.press('Show answer');
+  await inside('Menu', 'Edit', 'Undo', 'Forgot', 'Knew it');
+});
+
+// ---------- The round ----------
+
+test('forgotten cards come back at the end of the round, until you know them', async t => {
+  const phone = await device(t, { words: nouns(5) });
+  const first = await phone.card();
+  await phone.answer(false);
+  const second = await phone.card();
+  assert.equal(second.position, '2 of 5');
+  await phone.answer(false);
+  for (const position of ['3 of 5', '4 of 5', '5 of 5']) {
+    assert.equal(await phone.position(), position);
+    await phone.answer(true);
+  }
+  for (const [{ name }, position, knew] of [[first, 'Missed: 2 left', false], [second, 'Missed: 2 left', true], [first, 'Missed: 1 left', true]]) {
+    const card = await phone.card();
+    assert.deepEqual([card.name, card.position, card.last], [name, position, 'Forgot today']);
+    await phone.answer(knew);
+  }
+  assert.match(await phone.text(), /Round done[^]*You knew 3 and forgot 2 today/);
+});
+
+test('the bar fills up with the cards you know, and is red for the missed ones', async t => {
+  const phone = await device(t, { words: nouns(4) }), bars = [];
+  for (const knew of [true, false, true, true]) {
+    bars.push(await phone.bar());
+    await phone.answer(knew);
+  }
+  bars.push(await phone.bar());
+  assert.deepEqual(bars, [{ known: 0, missed: 0 }, { known: 0.25, missed: 0 }, { known: 0.25, missed: 0.25 }, { known: 0.5, missed: 0.25 }, { known: 0.75, missed: 0.25 }]);
+});
+
+test('Undo takes back the last answers one by one, also after the end of the round', async t => {
+  const phone = await device(t, { words: nouns(3) }), cards = [];
+  for (const knew of [true, true, false, true]) {
+    cards.push(await phone.card());
+    await phone.answer(knew);
+  }
+  assert.equal(await phone.card(), null, 'the round is over');
+  for (const { name, position } of cards.reverse()) {
+    await phone.press('Undo');
+    const card = await phone.card();
+    assert.deepEqual([card.name, card.position], [name, position]);
+    assert(card.answer, 'its answer shows');
+  }
+  assert(await phone.button('Undo').isDisabled());
+  await eventually(() => phone.answers(), {});
+});
+
+test('on a computer the keys do the same: Space shows, ← forgot, → knew it, Z undoes', async t => {
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  await computer.go('Words');
+  await computer.go('Review');  // the button that was clicked must not take the keys
+  const first = await computer.card();
+  for (const key of ['ArrowRight', 'ArrowLeft', 'z']) await computer.key(key);
+  assert.deepEqual(await computer.card(), first, 'the arrows do nothing while the answer is covered, and there is nothing to undo');
+  await computer.key('Space');
+  await computer.key('Space');
+  const shown = await computer.card();
+  assert(shown.name === first.name && shown.answer, 'Space only shows the answer, and never answers');
+  await computer.key('ArrowLeft');
+  await eventually(() => computer.answers(), { [first.name]: [false] });
+
+  const second = await computer.card();
+  await computer.key('Space');
+  await computer.key('ArrowRight');
+  await eventually(() => computer.answers(), { [first.name]: [false], [second.name]: [true] });
+  await computer.key('z');
+  await eventually(() => computer.answers(), { [first.name]: [false] });
+  assert.equal((await computer.card()).name, second.name);
+  await computer.key('ArrowRight');
+  await computer.press('Undo');
+  await computer.key('Space');
+  assert.equal((await computer.card()).name, second.name, 'Space doesn’t press the button that was clicked last');
+
+  await computer.finish();
+  await computer.key('Space');
+  assert.equal(await computer.position(), '4 of 6', 'after the round, Space starts the next one');
+  await computer.finish();
+  await computer.reopen();
+  for (const key of ['Space', 'ArrowRight', 'z']) await computer.key(key);
+  assert.match(await computer.text(), /You knew 5 and forgot 1 today/, 'with nothing left, the keys do nothing');
+});
+
+test('a double tap on “Knew it” counts once, and so do quick keys', async t => {
+  for (const [computer, twice] of [
+    [false, async (device, { x, y }) => { for (let i = 0; i < 2; i++) await device.page.touchscreen.tap(x + 20, y + 20); }],
+    [true, async device => { for (const key of ['ArrowRight', 'ArrowRight', 'Space']) await device.key(key); }],
+  ]) {
+    const it = await device(t, { computer, words: nouns(45), reducedMotion: 'no-preference' }), { name } = await it.card();
+    await it.reopen();
+    await it.tapCard();
+    await twice(it, await it.button('Knew it').boundingBox());
+    await eventually(() => it.position(), '2 of 20');
+    await eventually(() => it.answers(), { [name]: [true] });
+  }
+});
+
+test('Undo leaves a word alone that was deleted after its answer', async t => {
+  const words = nouns(3), computer = await device(t, { computer: true, words }), cards = [];
+  for (let i = 0; i < 2; i++) {
+    cards.push(await computer.card());
+    await computer.answer(true);
+  }
+  const [gone, back] = cards.map(card => card.name);
+  await computer.go('Words');
+  await computer.openWord(words.find(w => w.id === gone.split(' ')[0]).cs);
+  await computer.press('Delete');
+  const deleted = async () => (await computer.stored()).find(w => w.id === gone.split(' ')[0]);
+  await eventually(async () => 'cs' in await deleted(), false);
+  const before = await deleted();
+  await computer.go('Review');
+  await computer.key('z');
+  await computer.key('z');
+  assert.equal((await computer.card()).name, back);
+  await eventually(() => computer.answers(), {});
+  assert.equal((await computer.stored()).filter(w => w.cs).length, 2);
+  assert.deepEqual(await deleted(), before);
+});
+
+// ---------- The day ----------
+
+test('a day is 20 cards, and “Next round” gives 20 more', async t => {
+  const phone = await device(t, { words: nouns(45) }), cards = await phone.finish();
+  assert.equal(cards.length, 20);
+  assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
+  assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today. 70 new cards are waiting/);
+  await phone.reopen();
+  assert.match(await phone.text(), /Done for today/);
+  assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
+  await phone.press('Next round');
+  assert.equal(await phone.position(), '21 of 40');
+});
+
+test('a word that you delete during a round is not counted as an answer', { todo: 'the count goes on, and the day ends at 19' }, async t => {
+  const phone = await device(t, { words: nouns(45) });
+  await phone.answer(true);
+  await phone.press('Edit');
+  await phone.press('Delete');
+  assert.equal(await phone.position(), '2 of 20');
+  await phone.finish();
+  assert.match(await phone.text(), /Done for today[^]*You knew 20/);
+});
+
+test('closing the app in the middle of a round changes nothing', async t => {
+  const phone = await device(t, { words: nouns(6) }), forgotten = await phone.card();
+  await phone.answer(false);
+  await phone.answer(true);
+  const next = await phone.card();
+  assert.equal(next.position, '3 of 6');
+  await eventually(async () => Object.keys(await phone.answers()).length, 2);
+  await phone.reopen();
+  assert.deepEqual(await phone.card(), next);
+  const rest = await phone.finish();
+  assert.deepEqual([rest.length, rest.at(-1).name, rest.at(-1).position], [5, forgotten.name, 'Missed: 1 left']);
+});
+
+test('a new day starts at midnight, also when the app stays open', async t => {
+  const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' });
+  for (let i = 0; i < 3; i++) await phone.answer(true);
+  await phone.tapCard();
+  assert.equal(await phone.position(), '4 of 20');
+  await phone.leave();
+  await phone.setDate('2027-01-11T00:10+01:00');
+  await phone.comeBack();
+  await eventually(() => phone.position(), '1 of 20');
+  assert.equal((await phone.card()).answer, null, 'an answer that was left showing is covered again');
+  // The same with the app on the screen all the time: the first answer after midnight counts for the new day.
+  await phone.tapCard();
+  await phone.setDate('2027-01-12T00:10+01:00');
+  await phone.answer(true);
+  assert.equal(await phone.position(), '2 of 20');
+  // An extra round ends at midnight too.
+  await phone.finish();
+  await phone.press('Next round');
+  assert.equal(await phone.position(), '21 of 40');
+  await phone.leave();
+  await phone.setDate('2027-01-13T00:10+01:00');
+  await phone.comeBack();
+  await eventually(() => phone.position(), '1 of 20');
+});
+
+test('when nothing is due, the app says when the next cards come', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-10': true }) })] });
+  assert.match(await phone.text(), /The next cards are due in 2 days/);
+  assert(!await phone.sees('Next round'));
+  await phone.setDate('2027-01-11T12:00+01:00');
+  await phone.comeBack();
+  await eventually(() => phone.text(), /Nothing due[^]*The next cards are due tomorrow/);
+  await phone.setDate('2027-01-12T12:00+01:00');
+  await phone.comeBack();
+  await eventually(() => phone.position(), '1 of 1');
+});
+
+test('without words, the app helps you to start', async t => {
+  const phone = await device(t, { before: page => page.addInitScript(() => { navigator.standalone = false; }) });
+  assert.match(await phone.text(), /No words yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
+  await phone.press('Add a word');
+  await phone.fill({ cs: 'ahoj', en: 'hi' });
+  await phone.press('Save');
+  await phone.press('Close');
+  assert.equal(await phone.position(), '1 of 1');
+});
