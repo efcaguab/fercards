@@ -42,6 +42,7 @@ test('the list says when a word was last reviewed, and when it is due', async t 
     'Last reviewed 9 days ago, due now': '2027-01-01',
     'Last reviewed 3 weeks ago, due now': '2026-12-20',
     'Last reviewed 3 months ago, due now': '2026-10-10',
+    'Last reviewed 3 years ago, due now': '2024-01-10',
   };
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('new', 'nový', 'new'), ...Object.values(dates).map(date => word(date, date, date, { from: 'me', f: answered({ [date]: true }) }))] });
   await phone.go('Words');
@@ -52,6 +53,7 @@ test('a tap on a word opens it, with its history, to edit it', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'dum', 'hosue', { from: 'me', r: answered({ '2027-01-06': false, '2027-01-09': true }) })] });
   await phone.go('Words');
   await phone.openWord('dum');
+  assert(!await phone.keyboardIsUp(), 'so that its history is in sight');
   assert.match(await phone.form(), /Czech → English\s+Not reviewed yet[^]*English → Czech\s+Knew it yesterday, due .*2 reviews, remembered 1/);
   await phone.fill({ cs: 'ten dům', en: 'house', note: 'also: home' });
   await phone.press('Save');
@@ -72,9 +74,24 @@ test('a deleted word can be brought back, with its answers', async t => {
   await eventually(() => phone.answers(), { 'a f': [true] });
 });
 
+test('a message, with its Undo, stays for 6 seconds, also when another one came just before', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) });
+  await phone.go('Words');
+  for (const cs of ['ta žába', 'to jezero']) {
+    await phone.openWord(cs);
+    await phone.press('Delete');
+    await phone.wait(4);
+    assert.equal(await phone.message(), `Deleted “${cs}”`);
+  }
+  await phone.wait(3);
+  assert.equal(await phone.message(), '');
+});
+
 test('after adding a word, the form is ready for the next one', async t => {
   const phone = await device(t, { words: nouns(2) });
   await phone.go('Add');
+  const form = await phone.form();
+  assert(form.startsWith('Add word') && !form.includes('Delete'));
   for (const [cs, en] of [['nový', 'new'], ['starý', 'old']]) {
     await phone.page.keyboard.type(cs);  // the cursor is already in the box
     await phone.fill({ en });
@@ -84,6 +101,9 @@ test('after adding a word, the form is ready for the next one', async t => {
   await phone.fill({ cs: '  ', en: 'nothing' });
   await phone.press('Save');
   assert.match(await phone.form(), /Fill in both Czech and English/);
+  await phone.press('Close');
+  await phone.go('Add');
+  assert.equal(await phone.form(), form, 'the next time, those messages are gone');
   await phone.press('Close');
   await phone.go('Words');
   await phone.sort('Newest');

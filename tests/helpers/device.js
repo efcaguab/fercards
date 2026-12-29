@@ -130,6 +130,9 @@ class Device {
   message = async () => await this.page.locator('#toast').isVisible() ? this.page.locator('#toast span').innerText() : '';
   sees = async button => await this.button(button).count() > 0;
   menuIsOpen = () => this.page.locator('nav').isVisible();
+  openScreen = async () => (await this.page.locator('nav [aria-current]').textContent()).match(/[a-z]+/i)[0];  // as marked in the menu
+
+  keyboardIsUp = () => this.page.evaluate(() => document.activeElement.matches('input, textarea'));
 
   // The list on the Words screen: { cs, en, when }.
   rows = () => this.page.locator('#rows button').evaluateAll(rows => rows.map(row => {

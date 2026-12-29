@@ -140,9 +140,8 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.go('Words');
   await computer.go('Review');  // the button that was clicked must not take the keys
   const first = await computer.card();
-  await computer.key('ArrowRight');
-  await computer.key('ArrowLeft');
-  assert.deepEqual(await computer.card(), first, 'the arrows do nothing while the answer is covered');
+  for (const key of ['ArrowRight', 'ArrowLeft', 'z']) await computer.key(key);
+  assert.deepEqual(await computer.card(), first, 'the arrows do nothing while the answer is covered, and there is nothing to undo');
   await computer.key('Space');
   await computer.key('Space');
   const shown = await computer.card();
@@ -161,6 +160,42 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.finish();
   await computer.key('Space');
   assert.equal(await computer.position(), '4 of 6', 'after the round, Space starts the next one');
+  await computer.finish();
+  await computer.reopen();
+  for (const key of ['Space', 'ArrowRight', 'z']) await computer.key(key);
+  assert.match(await computer.text(), /You knew 5 and forgot 1 today/, 'with nothing left, the keys do nothing');
+});
+
+test('a double tap on “Knew it” counts once, and so do quick keys', async t => {
+  for (const [computer, twice] of [
+    [false, async (device, { x, y }) => { for (let i = 0; i < 2; i++) await device.page.touchscreen.tap(x + 20, y + 20); }],
+    [true, async device => { for (const key of ['ArrowRight', 'ArrowRight', 'Space']) await device.key(key); }],
+  ]) {
+    const it = await device(t, { computer, words: nouns(45), reducedMotion: 'no-preference' }), { name } = await it.card();
+    await it.reopen();
+    await it.tapCard();
+    await twice(it, await it.button('Knew it').boundingBox());
+    await eventually(() => it.position(), '2 of 20');
+    await eventually(() => it.answers(), { [name]: [true] });
+  }
+});
+
+test('Undo leaves a word alone that was deleted after its answer', async t => {
+  const words = nouns(3), computer = await device(t, { computer: true, words }), cards = [];
+  for (let i = 0; i < 2; i++) {
+    cards.push(await computer.card());
+    await computer.answer(true);
+  }
+  const [gone, back] = cards.map(card => card.name);
+  await computer.go('Words');
+  await computer.openWord(words.find(w => w.id === gone.split(' ')[0]).cs);
+  await computer.press('Delete');
+  await computer.go('Review');
+  await computer.key('z');
+  await computer.key('z');
+  assert.equal((await computer.card()).name, back);
+  await eventually(() => computer.answers(), {});
+  assert.equal((await computer.stored()).filter(w => w.cs).length, 2);
 });
 
 // ---------- The day ----------
@@ -170,9 +205,10 @@ test('a day is 20 cards, and “Next round” gives 20 more', async t => {
   assert.equal(cards.length, 20);
   assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
   assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
-  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today. 70 new cards are waiting/);
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
+  assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
   await phone.press('Next round');
   assert.equal(await phone.position(), '21 of 40');
 });
@@ -220,6 +256,7 @@ test('a new day starts at midnight, also when the app stays open', async t => {
 test('when nothing is due, the app says when the next cards come', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-10': true }) })] });
   assert.match(await phone.text(), /The next cards are due in 2 days/);
+  assert(!await phone.sees('Next round'));
   await phone.setDate('2027-01-11T12:00+01:00');
   await phone.comeBack();
   await eventually(() => phone.text(), /Nothing due[^]*The next cards are due tomorrow/);

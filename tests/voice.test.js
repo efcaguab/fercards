@@ -10,7 +10,7 @@ const czech = card => isCzech(card) ? card.question : card.answer;
 
 // Answers cards until one with a Czech question is on the screen, or one with an English question.
 async function untilQuestionIs(language, phone) {
-  for (let card; !(card = await phone.card()).direction.startsWith(language);) await phone.answer(false);
+  while (!(await phone.card()).direction.startsWith(language)) await phone.answer(false);
 }
 
 // ---------- The voice ----------
@@ -70,12 +70,14 @@ test('only a Czech voice that is on the device itself is used, and the best one'
 });
 
 test('the voice stops when you leave the card', async t => {
-  const phone = await device(t, { words: nouns(3) });
+  // Only English questions, so no other card is read by itself.
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3, { f: answered({ '2027-01-09': true }) }) });
   await phone.tapCard();
   for (const [leave, back] of [
     [() => phone.go('Words'), () => phone.go('Review')],
     [() => phone.press('Edit'), () => phone.press('Close')],
-    [() => phone.press('Forgot'), () => phone.press('Undo')],
+    [() => phone.press('Forgot'), () => phone.tapCard()],
+    [() => phone.press('Undo'), () => {}],
   ]) {
     await phone.heard();
     await phone.press('Hear the Czech');

@@ -96,6 +96,23 @@ test('news that comes in during a round leaves the card on the screen, and Undo,
   assert.equal((await phone.card()).answer, null);
 });
 
+test('news that comes in while the missed cards come back leaves the card on the screen too', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(4) });
+  await phone.connect();
+  await phone.go('Review');
+  for (let i = 0; i < 4; i++) await phone.answer(false);
+  for (let i = 0; i < 4; i++) {
+    const card = await phone.card();
+    assert.equal(card.position, 'Missed: 4 left');
+    github.change(find => { Object.assign(find('w0'), { note: `news ${i}`, changed: Date.now() + 1e9 }); });
+    await phone.leave();
+    await phone.comeBack();
+    await eventually(async () => (await phone.stored())[0].note, `news ${i}`);
+    assert.equal((await phone.card()).name, card.name);
+    await phone.answer(false);
+  }
+});
+
 test('an answer that is undone disappears from the other device too', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), computer = await device(t, { github, computer: true });
   await phone.connect();
@@ -170,8 +187,10 @@ test('without a connection the app says so, and syncs later', async t => {
 
 test('after disconnecting, the words stay and nothing is sent any more', async t => {
   const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) });
-  await phone.connect();
+  assert.match(await phone.connect(), /Connected to me\/words/);
+  assert(!await phone.sees('Connect'));
   await phone.press('Disconnect');
+  assert.doesNotMatch(await phone.text(), /Connected/);
   await phone.go('Review');
   await phone.answer(true);
   await phone.wait(60);
