@@ -33,11 +33,14 @@ test('a phone from December 2026 keeps every word, answer and due date', async t
   assert.equal((await phone.saveFile()).text, JSON.stringify(file));
 });
 
-test('a file from December 2026 brings all of that to a new device', async t => {
-  const computer = await device(t, { date, computer: true });
-  assert.equal(await computer.importFile(JSON.stringify(file)), '13 words added, 0 updated.');
-  await computer.reopen();
-  assert.equal((await computer.saveFile()).text, JSON.stringify(file));
+test('a file from December 2026, or from the very first version, brings all of that to a new device', async t => {
+  for (const words of [file.words, database]) {
+    const computer = await device(t, { date, computer: true });
+    assert.equal(await computer.importFile(JSON.stringify({ ...file, words })), '13 words added, 0 updated.');
+    assert.equal((await computer.saveFile()).text, JSON.stringify(file));
+    await computer.reopen();
+    assert.equal((await computer.saveFile()).text, JSON.stringify(file));
+  }
 });
 
 test('a phone from December 2026 stays connected, and doesn’t write the same words to GitHub again', async t => {
@@ -46,5 +49,11 @@ test('a phone from December 2026 stays connected, and doesn’t write the same w
   const phone = await device(t, { date, github, before: leftBehind });
   assert.match(await phone.sync(), /^Connected to me\/words/);
   assert.equal(github.writes, 0);
+  assert.equal((await phone.saveFile()).text, JSON.stringify(file));
+
+  // Words on GitHub that are still in the form of the very first version are brought up to date.
+  github.text = JSON.stringify({ ...file, words: database });
+  await phone.sync();
+  assert.deepEqual([github.text, github.writes], [JSON.stringify(file), 1]);
   assert.equal((await phone.saveFile()).text, JSON.stringify(file));
 });

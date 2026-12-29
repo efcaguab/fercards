@@ -32,8 +32,10 @@ test('answers are still stored when the phone has dropped the database in the ba
 });
 
 test('when the words can’t be opened, the app says so', { todo: 'the screen stays empty' }, async t => {
-  const phone = await device(t, { before: page => page.addInitScript(() => {
+  const phone = await device(t);
+  await phone.page.addInitScript(() => {
     indexedDB.open = () => { const request = {}; setTimeout(() => { request.error = new Error('refused'); request.onerror?.(); }); return request; };
-  }) });
-  assert.match(await phone.page.locator('body').innerText(), /words can’t be opened/);
+  });
+  await phone.page.reload();
+  await eventually(() => phone.page.locator('body').innerText(), /words can’t be opened/);
 });
