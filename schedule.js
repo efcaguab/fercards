@@ -138,28 +138,28 @@ export function answeredOn(words, day) {
   return cards;
 }
 
-// The cards left to do until `goal` cards are answered today: first due ones, then new ones until
-// `newGoal` new cards are answered today, and last the ones forgotten today and not yet recalled:
-// [{ id, dir, missed }]. This follows from the answers alone, so closing the app or changing device
-// doesn't start the day over.
+// The cards left to do in a round of `size` cards, of which `newSize` can be new: first due ones, then
+// new ones, and last the ones forgotten today and not yet recalled: [{ id, dir, missed }]. This follows
+// from the answers alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
 //   since    when this round began, in milliseconds; 0 for the first one of the day
-//   current  the card on the screen, which stays first if it can still be reviewed. One that Undo
-//            brought back (`undone`) doesn't need a place
-//   asked    the directions that you practise. Today's answers in the other one still count for the goals
-export function makeRound(words, day, { goal = ROUND_SIZE, newGoal = NEW_A_DAY, since = 0, current = null, asked = DIRECTIONS } = {}) {
+//   current  the card on the screen, which stays first if it can still be reviewed, also when the round is full
+//   asked    the directions that you practise. Today's answers in the other one still count
+export function makeRound(words, day, { size, newSize, since = 0, current = null, asked = DIRECTIONS }) {
   const { due, fresh } = available(words, day, asked);
-  const answered = answeredOn(words, day), missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
+  const answered = answeredOn(words, day), inRound = answered.filter(c => c.at > since);
+  const missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
-  const used = new Set([...missed, ...answered.filter(c => c.at > since)].map(c => c.id)), cards = [];
-  let places = newGoal - answered.filter(c => c.isNew).length;
-  const take = card => {
-    const full = answered.length + cards.length >= goal || (card.isNew && places <= 0);
-    if (used.has(card.id) || (full && !(current?.undone && isCurrent(card)))) return;
-    used.add(card.id);
-    cards.push({ id: card.id, dir: card.dir, missed: false });
-    if (card.isNew) places--;
+  const used = new Set([...missed, ...inRound].map(c => c.id)), cards = [];
+  let places = size - inRound.length, newPlaces = newSize - inRound.filter(c => c.isNew).length;
+  const take = ({ id, dir, isNew }) => {
+    const full = places <= 0 || (isNew && newPlaces <= 0);
+    if (used.has(id) || (full && !isCurrent({ id, dir }))) return;
+    used.add(id);
+    cards.push({ id, dir, missed: false });
+    places--;
+    if (isNew) newPlaces--;
   };
   const all = [...due, ...fresh.map(card => ({ ...card, isNew: true }))];
   for (const card of [...all.filter(isCurrent), ...all]) take(card);

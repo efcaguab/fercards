@@ -202,7 +202,7 @@ class Device {
   practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
   // How many cards a day has, and how many of those can be new: 5, or 0 for none.
   cardsADay = async n => { await this.go('Data'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
-  newADay = async n => { await this.go('Data'); await this.page.getByLabel('New words, at most').selectOption(String(n)); };
+  newADay = async n => { await this.go('Data'); await this.page.getByLabel('New cards, at most').selectOption(String(n)); };
   // What is chosen there, as it is on the screen.
   daySettings = () => this.page.evaluate(() => ['day-size', 'new-size'].map(id => document.getElementById(id).selectedOptions[0]?.text));
   dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();

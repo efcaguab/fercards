@@ -19,11 +19,11 @@ class Learner {
     w[direction] = schedule.answer(w, direction, knew, day);
     return w[direction].d;
   }
-  // The cards that are left to do on a day. `goal` is higher after asking for another round.
+  // The cards that are left to do on a day. `goal` is higher than 20 after asking for another round, which has the rest of them.
   // `newGoal` is how many of them can be new, here as many as there are places.
   round(day, { goal = 20, newGoal = goal, onScreen, asked } = {}) {
     const [id, dir] = onScreen?.split(' ') ?? [], since = goal > 20 ? Date.now() : 0;
-    return schedule.makeRound(this.words, day, { goal, newGoal, since, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
+    return schedule.makeRound(this.words, day, { size: since ? goal - 20 : goal, newSize: newGoal, since, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
   }
 }
 
@@ -170,6 +170,12 @@ test('a day has no more new cards than you chose, however the day goes', () => {
   for (const card of [first, ...round.filter(card => card !== first)]) learner.answer(card, true, TODAY);
   assert.deepEqual(learner.round(TODAY, { newGoal: 5 }), []);
   assert.equal(countNew(learner.round(TODAY + 1, { newGoal: 5 }).filter(card => card !== first)), 5);
+});
+
+test('a due card of a word comes before the other, new direction of that word', () => {
+  const learner = new Learner(word('a', '', '', { from: 'me' }));
+  learner.answer('a f', false, TODAY - 1);
+  assert.deepEqual(learner.round(TODAY), ['a f']);
 });
 
 test('the card on the screen keeps its place when other cards come before it', () => {

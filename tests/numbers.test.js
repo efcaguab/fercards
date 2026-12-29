@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device } from './helpers/device.js';
+import { GitHub } from './helpers/github.js';
 import { answered, nouns, word } from './helpers/words.js';
 
 const DATE = '2027-01-10T12:00+01:00';
@@ -15,13 +16,13 @@ test('a day is 20 cards, and at most 5 are new, until you choose. The choice sta
   assert.equal(await phone.position(), '1 of 13');
   await phone.go('Data');
   assert.deepEqual(await phone.daySettings(), ['20', '5']);
-  await phone.cardsADay(10);
+  await phone.cardsADay(15);
   await phone.newADay(3);
   await phone.reopen();
   await phone.go('Data');
-  assert.deepEqual(await phone.daySettings(), ['10', '3']);
+  assert.deepEqual(await phone.daySettings(), ['15', '3']);
   await phone.go('Review');
-  assert.deepEqual(kinds(await phone.finish()), [...Array(8).fill('due'), 'new', 'new']);
+  assert.deepEqual(kinds(await phone.finish()), [...Array(8).fill('due'), 'new', 'new', 'new']);
   assert.match(await phone.text(), /Done for today/);
 });
 
@@ -47,6 +48,29 @@ test('without new words, the app asks only what is due, and says when the next c
   assert(!await phone.sees('Next round'), 'it would have nothing to give');
 });
 
+test('with only new words and none allowed, there is nothing to do', async t => {
+  const phone = await device(t, { words: fresh(5) });
+  await phone.newADay(0);
+  await phone.reopen();
+  assert.match(await phone.text(), /Nothing due\s+10 new cards are waiting\.$/m);
+  assert(!await phone.sees('Next round'));
+});
+
+test('a new card stays on the screen when another device has done the new ones of the day', async t => {
+  const github = new GitHub(), phone = await device(t, { date: DATE, github, newADay: 5, words: fresh(20) });
+  await phone.connect();
+  await phone.go('Review');
+  await phone.tapCard();
+  const card = await phone.card(), others = fresh(20).filter(w => w.id !== card.name.split(' ')[0]).slice(0, 5);
+  for (const w of others) github.answer(`${w.id} f`, true, DATE.slice(0, 10));
+  await phone.sync();
+  await phone.go('Review');
+  const { name, answer: shown, position } = await phone.card();
+  assert.deepEqual([name, shown, position], [card.name, card.answer, '6 of 6']);
+  await phone.answer(true);
+  assert.match(await phone.text(), /Done for today/);
+});
+
 test('a stored number that isn’t one of the choices counts as no choice', async t => {
   const phone = await device(t, { before: page => page.evaluate(() => { localStorage.setItem('fercards-cards-a-day', '12'); localStorage.setItem('fercards-new-a-day', 'x'); }) });
   await phone.go('Data');
@@ -70,15 +94,19 @@ test('a longer day goes on where you were, also when it was already done', async
   assert.equal(await phone.position(), '6 of 10');
 });
 
-test('a shorter day ends at once, after the missed cards, and Undo still brings cards back', async t => {
+test('a shorter day ends after the card on the screen and the missed ones, and Undo still brings cards back', async t => {
   const phone = await device(t, { words: nouns(45) }), first = await phone.card();
   await phone.answer(false);
   await answer(phone, 6);
   const last = await phone.card();
   await phone.answer(true);
+  const onScreen = await phone.card();
   await phone.cardsADay(5);
   await phone.go('Review');
+  assert.deepEqual([(await phone.card()).name, await phone.position()], [onScreen.name, '9 of 9']);
+  await phone.answer(true);
   assert.deepEqual([(await phone.card()).name, await phone.position()], [first.name, 'Missed: 1 left']);
+  await phone.press('Undo');
   await phone.press('Undo');
   assert.deepEqual([(await phone.card()).name, await phone.position()], [last.name, '8 of 8']);
   await phone.cardsADay(20);
@@ -99,7 +127,9 @@ test('with fewer new words halfway a day, Undo still brings a new card back', as
   await phone.answer(true);
   await phone.newADay(3);
   await phone.go('Review');
+  await phone.answer(true);
   assert.match(await phone.text(), /Done for today/);
+  await phone.press('Undo');
   await phone.press('Undo');
   assert.deepEqual([(await phone.card()).name, await phone.position()], [last.name, '7 of 7']);
 });
