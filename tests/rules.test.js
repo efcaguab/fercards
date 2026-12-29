@@ -21,8 +21,8 @@ class Learner {
   }
   // The cards that are left to do on a day. `goal` is higher after asking for another round.
   round(day, { goal = 20, onScreen } = {}) {
-    const [id, dir] = onScreen?.split(' ') ?? [];
-    return schedule.makeRound(this.words, day, goal, onScreen && { id, dir }).map(card => `${card.id} ${card.dir}`);
+    const [id, dir] = onScreen?.split(' ') ?? [], since = goal > 20 ? Date.now() : 0;
+    return schedule.makeRound(this.words, day, { goal, since, current: onScreen && { id, dir } }).map(card => `${card.id} ${card.dir}`);
   }
 }
 

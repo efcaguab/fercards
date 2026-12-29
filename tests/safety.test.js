@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { file, nouns } from './helpers/words.js';
 
-test('an answer is kept when the app closes right after it', { todo: 'it is stored only after the card has slid away, 0.17 seconds later' }, async t => {
+test('an answer is kept when the app closes right after it', async t => {
   const phone = await device(t, { words: nouns(3), reducedMotion: 'no-preference' }), { name } = await phone.card();
   await phone.press('Show answer');
   await phone.press('Knew it');

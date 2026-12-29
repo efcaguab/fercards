@@ -65,7 +65,7 @@ test('a word can be corrected or deleted from its card', async t => {
   assert.notEqual((await phone.card()).name, first.name);
 });
 
-test('after deleting a word from its card, the next card is covered', { todo: 'when the answer showed, that of the next card shows too' }, async t => {
+test('after deleting a word from its card, the next card is covered', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.tapCard();
   await phone.press('Edit');
@@ -221,7 +221,7 @@ test('a day is 20 cards, and “Next round” gives 20 more', async t => {
   assert.equal(await phone.position(), '21 of 40');
 });
 
-test('a word that you delete during a round is not counted as an answer', { todo: 'the count goes on, and the day ends at 19' }, async t => {
+test('a word that you delete during a round is not counted as an answer', async t => {
   const phone = await device(t, { words: nouns(45) });
   await phone.answer(true);
   await phone.press('Edit');
@@ -267,6 +267,27 @@ test('a new day starts at midnight, also when the app stays open', async t => {
   await phone.setDate('2027-01-13T00:10+01:00');
   await phone.comeBack();
   await eventually(() => phone.position(), '1 of 20');
+});
+
+test('Undo just after midnight takes back the last answer, and the new day begins', async t => {
+  const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' }), first = (await phone.card()).name;
+  await phone.answer(true);
+  await phone.answer(true);
+  await phone.tapCard();
+  await phone.setDate('2027-01-11T00:10+01:00');
+  await phone.press('Undo');
+  await eventually(() => phone.answers(), { [first]: [true] });
+  const { name, answer, position } = await phone.card();
+  assert.deepEqual([answer, position], [null, '1 of 20']);
+  await phone.answer(true);  // counts for the card that is on the screen
+  await eventually(() => phone.answers(), { [first]: [true], [name]: [true] });
+});
+
+test('on a computer, a double click selects a word on the card', async t => {
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  await computer.tapCard();
+  await computer.page.locator('#reply strong').dblclick();
+  assert.notEqual(await computer.page.evaluate(() => String(getSelection()).trim()), '');
 });
 
 test('when nothing is due, the app says when the next cards come', async t => {
