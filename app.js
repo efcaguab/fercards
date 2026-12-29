@@ -112,6 +112,7 @@ function renderReview() {
   $('typed').hidden = $('keys').hidden = dir === 'f';
   $('keys').inert = round.shown;
   $('reply').hidden = dir === 'r' && !round.shown;
+  if (!round.shown) $('card').classList.remove('turned');
   if (round.shown) side($('reply'), w, dir === 'f' ? 'en' : 'cs', round.checked?.answer);
   else {
     $('reply').className = 'covered';
@@ -122,7 +123,7 @@ function renderReview() {
   // Read the Czech once, as soon as it shows: with the question, or with the answer.
   if (heard !== round.cards[0] && (dir === 'f' || round.shown) && !$('editor').open) {
     heard = round.cards[0];
-    speakAfter(soundLeft(), w.cs, round.checked?.right ? leave : undefined);
+    speakAfter(soundLeft(), w.cs, round.checked?.right ? () => grade(true) : undefined);  // a right answer leaves by itself after that
   }
   $('undo').disabled = !undos.length && !round.checked;
   // The app judges what was typed. When nothing was, you do.
@@ -175,12 +176,6 @@ function judge() {
   if (result.right) try { playKnew(); } catch {}
 }
 
-// A right answer leaves by itself, once it was read aloud.
-async function leave() {
-  await grade(true);
-  wait();
-}
-
 // The black button. A tap that comes just after it changed was meant for what it did before.
 let ready = 0;
 const wait = () => { ready = performance.now() + 300; };
@@ -196,6 +191,7 @@ const canType = () => Boolean(round?.cards.length) && round.cards[0].dir === 'r'
 function type(key) {
   if (!canType()) return;
   round.typed = press(round.typed, key).slice(0, 200);
+  ready = 0;  // the next tap is meant for this card
   renderTyped();
 }
 
@@ -211,7 +207,7 @@ async function grade(remembered) {
   moving = true;
   stop();
   if (remembered && !round.checked) try { playKnew(); } catch {}  // without the sound, the answer still counts
-  const card = round.cards[0], before = store.get(card.id)[card.dir];
+  const card = round.cards[0], before = store.get(card.id)[card.dir], { checked } = round;
   undos.push({ card, before, round: { ...round, cards: [...round.cards] } });
   $('card').classList.add(remembered ? 'gone-right' : 'gone-left');
   await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
@@ -223,6 +219,7 @@ async function grade(remembered) {
   $('card').className = '';
   moving = false;
   save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
+  if (checked) wait();  // the black button was Next, and is now for another card
   if (takeBack) { takeBack = false; undo(); }
 }
 
@@ -232,7 +229,6 @@ function undo() {
   ready = 0;
   if (round?.checked) {  // the answer on the screen, not counted yet
     stop();
-    $('card').className = '';
     heard = null;  // the answer is covered again, so it is read when it shows
     Object.assign(round, { shown: false, checked: null });
     return renderReview();
@@ -488,11 +484,14 @@ $('keys').addEventListener('click', e => { if (!e.detail) type(e.target.closest(
 for (const hint of document.querySelectorAll('[data-undo]')) hint.textContent = /Mac/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z';
 addEventListener('keydown', e => {
   if (tab !== 'review' || $('editor').open || !$('empty').hidden || e.altKey) return;
-  const typed = e.key === 'Dead' && e.code === 'Quote' ? e.shiftKey ? '"' : "'" : e.key;  // some layouts wait for a letter
-  const key = { "'": '´', '"': 'ˇ', Backspace: '⌫' }[typed] ?? typed, command = e.ctrlKey || e.metaKey;
+  const key = { "'": '´', '"': 'ˇ', Backspace: '⌫' }[e.key] ?? e.key, command = e.ctrlKey || e.metaKey;
   let act;
   if (command) act = key.toLowerCase() === 'z' && !e.shiftKey && undo;
-  else if (canType() && key.length === 1 && (key !== ' ' || round.typed)) { e.preventDefault(); return type(key); }
+  else if (canType() && key.length === 1 && (key !== ' ' || round.typed)) {
+    e.preventDefault();
+    document.activeElement.blur();  // so that Enter is the black button, and not the one clicked before
+    return type(key);
+  }
   else if (key === 'Enter' && e.target.closest?.('button:not(#show)')) return;
   else if (key === 'Enter' || key === ' ') act = $('round').hidden ? () => { if (!$('next-round').hidden) $('next-round').click(); } : step;
   else if (!round?.checked) act = { ArrowLeft: () => grade(false), ArrowRight: () => grade(true) }[key];
@@ -513,7 +512,10 @@ sync.watch(() => { if (tab === 'data') renderData(); });
 // Coming back to the app: another window may have changed the words, and a new
 // day may have begun, which renderReview notices.
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) return;
+  if (document.hidden) {
+    if (round?.checked) stop();  // a card that is about to leave waits for you
+    return;
+  }
   await store.load();
   sync.sync();
 });

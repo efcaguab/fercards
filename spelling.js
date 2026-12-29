@@ -24,12 +24,12 @@ export function press(text, key) {
 
 // ---------- Right or not ----------
 
-// The letters and digits of a text, each with its place in it. Capitals never count,
-// brackets are left out, and anything else is a space.
+// The letters of a text, each with its place in it. Capitals never count, brackets are
+// left out, and anything else is a space, also digits, which have no key.
 const letters = (list, out = []) => {
   for (const { c, at } of list) {
     if ('()'.includes(c)) continue;
-    const letter = /[\p{L}\p{N}]/u.test(c) ? c.toLowerCase() : ' ';
+    const letter = /\p{L}/u.test(c) ? c.toLowerCase() : ' ';
     if (letter !== ' ' || out.length && out.at(-1).c !== ' ') out.push({ c: letter, at });
   }
   while (out.at(-1)?.c === ' ') out.pop();
@@ -38,9 +38,9 @@ const letters = (list, out = []) => {
 const read = list => list.map(l => l.c).join('');
 const places = text => [...text.normalize('NFC')].map((c, at) => ({ c, at }));
 
-// Whether a card is a sentence: it, or its part before a "/", ends in a full stop, question
-// mark or exclamation mark. Its commas are then part of it, and only "/" is between two answers.
-const isSentence = cs => /[^.][.?!]\s*(\/|$)/.test(cs.replace(/\([^)]*\)/g, ' '));
+// Whether a card is a sentence: it, or a part before a "/" or a new line, ends in a full stop, question
+// mark or exclamation mark. Its commas are then part of it, and only those two are between answers.
+const isSentence = cs => /[^.][.?!]\s*(\/|$)/m.test(cs.replace(/\([^)]*\)/g, ' '));
 
 // The card's Czech with one more right answer.
 export const also = (cs, typed) => cs.trim() + (isSentence(cs) ? ' / ' : ', ') + typed.trim();
@@ -54,7 +54,7 @@ function accepted(cs) {
   let brackets = 0;
   for (const l of places(cs)) {
     if (l.c === '(') brackets++;
-    if (!brackets && (sentence ? '/' : ',;/\n').includes(l.c)) forms.push([]);
+    if (!brackets && (sentence ? '/\n' : ',;/\n').includes(l.c)) forms.push([]);
     else forms.at(-1).push({ ...l, extra: brackets > 0 });
     if (l.c === ')') brackets--;
   }

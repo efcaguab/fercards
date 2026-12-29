@@ -4,7 +4,7 @@
 // Change VERSION whenever any file changes. Devices then fetch the new files in
 // the background and use them the next time the app opens.
 // `node tests/run.js` says which VERSION to use.
-const VERSION = '6a77b08319';
+const VERSION = 'fb1d703229';
 const FILES = ['./', 'style.css', 'app.js', 'schedule.js', 'spelling.js', 'store.js', 'import.js', 'sync.js', 'speech.js', 'sound.js', 'vendor/ts-fsrs/ts-fsrs.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/jost-400.woff2', 'fonts/jost-500.woff2', 'fonts/jost-600.woff2'];
 const NAME = 'fercards-' + VERSION;

@@ -143,7 +143,8 @@ assert.deepEqual(['mle´ko', 'rˇeka', 'stuˇl', 'e´´', 'e´ˇ', 'b´', '´ˇ 
 // left out, any one form of a word is enough, and a sentence has to be complete.
 for (const [text, cs] of [['žába', 'ta žába'], [' Ta  žába. ', 'ta žába'], ['z\u030ca\u0301ba', 'ta žába'], ['přijít', 'přijít, já přijdu'], ['já přijdu', 'přijít, já přijdu'],
   ['přijít přijdu', 'přijít, já přijdu'], ['žák, žačka', 'ten žák, ta žačka'], ['psat', '(na)psat'], ['napsat', '(na)psat'], ['jít', 'jít (jdu, šel)'], ['přítelkyně', 'ten přítel, ta přítel(kyně)'],
-  ['ne', 'ne...'], ['kde je vlak', 'Kde je vlak?'], ['kde je vlak', 'Kde je vlak? / Kde stojí vlak?'], ['česko anglický', 'česko-anglický']]) assert.equal(check(text, cs).right, true, `${text} = ${cs}`);
+  ['ne', 'ne...'], ['kde je vlak', 'Kde je vlak?'], ['kde je vlak', 'Kde je vlak? / Kde stojí vlak?'], ['česko anglický', 'česko-anglický'],
+  ['kde je vlak', 'Kde je vlak?\nKde stojí vlak?'], ['mám psy', 'Mám 2 psy.']]) assert.equal(check(text, cs).right, true, `${text} = ${cs}`);
 
 // What is marked when it is not right, here in [brackets], first in the typed text and then in the answer. "_" is a missing part.
 const marks = parts => parts.map(([text, on]) => on ? `[${text}]` : text).join('');

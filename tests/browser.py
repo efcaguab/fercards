@@ -336,7 +336,11 @@ with sync_playwright() as p:
     ty.evaluate('last.onend()'); wait(ty, f'question.innerText !== {json.dumps(q)}'); assert answers(ty)[q] == [1] and ty.evaluate('notes') == 6, 'no second sound'
     # undo goes back to the line with the letters; hearing it again stops the leaving
     ty.tap('#undo'); assert asked(ty) == q and line() == right(ty) and buttons(ty) == ['Check'] and not answers(ty).get(q)
-    ty.tap('#show'); wait(ty, 'said.filter(Array.isArray).length === 2'); ty.tap('[data-speak]'); ty.evaluate('last.onend()'); ty.wait_for_timeout(400); assert asked(ty) == q; ty.tap('#show'); assert asked(ty) != q
+    ty.tap('#show'); wait(ty, 'said.filter(Array.isArray).length === 2'); ty.tap('[data-speak]'); ty.evaluate('last.onend()'); ty.wait_for_timeout(400); assert asked(ty) == q
+    # so does switching to another app
+    ty.tap('#undo'); ty.tap('#show'); wait(ty, 'said.filter(Array.isArray).length === 4')
+    ty.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; last.onend()"); ty.wait_for_timeout(400); assert asked(ty) == q
+    ty.tap('#show'); assert asked(ty) != q; ty.wait_for_timeout(350)
     # undo and then clear the line: the answer is read again when it shows
     ty.tap('#undo'); [ty.tap('#keys [data-key="⌫"]') for _ in line()]; ty.evaluate('said.length = 0'); ty.tap('#show'); wait(ty, 'said.some(Array.isArray)'); assert buttons(ty) == ['Forgot', 'Knew it']; ty.tap('#knew')
     # undo while a card is sliding away
@@ -351,6 +355,7 @@ with sync_playwright() as p:
     ty.tap('#edit-card'); assert ty.inner_text('#accept') == 'Also accept “zzz”'; ty.tap('#accept'); shot(ty, '18-accept'); assert ty.input_value('#cs').endswith(', zzz'); ty.tap('#form [type=submit]'); wait(ty, "Boolean(document.querySelector('#typed svg'))")
     ty.wait_for_timeout(350); ty.tap('#show'); assert answers(ty)[q] == [1]
     # the missed one comes back at the end, and is typed again
+    ty.wait_for_timeout(350)
     while 'Missed' not in ty.inner_text('#position'): ty.tap('#show'); ty.tap('#knew')
     assert asked(ty) == first and 'Missed today' in ty.inner_text('#last') and buttons(ty) == ['Show answer']; press(right(ty)); ty.tap('#show'); ty.wait_for_timeout(350); ty.tap('#show')
     assert 'You knew 5 and missed 1 today' in ty.inner_text('#between') and answers(ty)[first] == [0, 1]
@@ -359,7 +364,11 @@ with sync_playwright() as p:
     q = asked(tc); tc.keyboard.type("z\"a' a"); assert tc.inner_text('#typed') == 'žá a'; shot(tc, '19-computer-type'); tc.keyboard.press('Enter'); assert buttons(tc) == ['Next']
     tc.keyboard.press('ArrowRight'); assert asked(tc) == q, 'the arrows are for judging yourself'; tc.keyboard.press('Control+z'); assert tc.inner_text('#typed') == 'žá a' and buttons(tc) == ['Check']
     tc.keyboard.press('Enter'); tc.wait_for_timeout(350); tc.keyboard.press('Enter'); assert asked(tc) != q and answers(tc)[q] == [0]
-    q = asked(tc); tc.keyboard.press(' '); assert buttons(tc) == ['Forgot', 'Knew it']; tc.keyboard.press('Enter'); assert asked(tc) == q, 'Enter never judges'; tc.keyboard.press('ArrowRight'); assert answers(tc)[q] == [1]
+    tc.wait_for_timeout(350); q = asked(tc); tc.keyboard.press(' '); assert buttons(tc) == ['Forgot', 'Knew it']; tc.keyboard.press('Enter'); assert asked(tc) == q, 'Enter never judges'; tc.keyboard.press('ArrowRight'); assert answers(tc)[q] == [1]
+    # after a click on another button, typing makes Enter the black button again
+    q = asked(tc); tc.keyboard.type('ab'); tc.keyboard.press('Enter'); tc.click('#undo'); tc.keyboard.type('c'); tc.keyboard.press('Enter'); assert asked(tc) == q and buttons(tc) == ['Next'] and tc.inner_text('#typed') == 'abc'
+    # a second click on Next that comes too soon does not show the next answer
+    tc.wait_for_timeout(350); tc.click('#show'); tc.click('#show'); assert asked(tc) != q and buttons(tc) == ['Show answer']
     # deleting the word on the screen leaves the next card covered, with an empty line
     tc.keyboard.type('abc'); tc.keyboard.press('Enter'); tc.click('#edit-card'); tc.click('#delete'); assert buttons(tc) == ['Show answer'] and tc.inner_text('#typed') == 'How do you say it in Czech?'
 

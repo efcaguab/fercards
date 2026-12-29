@@ -51,13 +51,13 @@ If you type, the app judges, and “Next” is all there is to press. If you typ
 - **A slip of the finger:** “Undo” goes back to the line, with the letters still there.
 - **Another word that is right too:** “Edit” offers to add it to the card, and what you typed is checked again.
 
-Capitals and punctuation don't count. “ten”, “ta”, “to”, “já” and anything in brackets can be left out. On a card with several forms, such as “přijít, já přijdu”, one is enough. A sentence has to be complete.
+Capitals, digits and punctuation don't count. “ten”, “ta”, “to”, “já” and anything in brackets can be left out. On a card with several forms, such as “přijít, já přijdu”, one is enough. A sentence has to be complete.
 
 ## The voice
 
 The Czech is read aloud as soon as it shows: with the question from Czech to English, and with the answer from English to Czech. The speaker button on the Czech side repeats it. An iPhone stays silent until the first tap after the app opens, so a Czech question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a Czech voice the app stays silent, and the speaker button says so.
 
-After a right typed answer the voice sets the pace: the card leaves when the reading is over, or after 0.9 seconds without a voice. Tapping the speaker button keeps the card there until “Next”.
+After a right typed answer the voice sets the pace: the card leaves when the reading is over, or after about a second without a voice. If you switch to another app before that, it waits for “Next”. Tapping the speaker button keeps the card there until “Next”.
 
 ## The sound
 
