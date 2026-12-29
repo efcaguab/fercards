@@ -15,12 +15,13 @@ import { asked, cardsADay, newFirst } from './settings.js';
 export let card;
 let day;     // the day that all of this is about
 let earlier; // how many cards of that day don't count for this round, because they were answered before it
+let least;   // the day has at least this many places, so that Undo works when the day was made shorter meanwhile
 let since;   // when this round began, in milliseconds. A word comes only once in a round
 let undos;   // the answers that can be taken back: [{ card, before }]
 
 function startDay() {
   day = today();
-  earlier = 0;
+  earlier = least = 0;
   since = 0;
   card = null;
   undos = [];
@@ -32,7 +33,7 @@ startDay();
 // done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (day !== today()) startDay();
-  const goal = earlier + cardsADay();
+  const goal = Math.max(earlier + cardsADay(), least);
   const cards = makeRound(store.words, day, { goal, newFirst: newFirst(), since, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
@@ -64,14 +65,14 @@ export function answer(knew) {
 export function undo() {
   const [{ card: last, before }] = undos.splice(undos.findLastIndex(isAsked), 1);
   card = last;
-  // When the day was made shorter meanwhile, there is still a place for this card.
-  earlier = Math.max(earlier, answeredOn(store.words, today()).length - cardsADay());
+  least = Math.max(least, answeredOn(store.words, today()).length);
   // A new time makes the undone state win over the wrong answer if that was already synced.
   return store.setState(card.id, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });
 }
 
 export function another() {
   earlier = answeredOn(store.words, today()).length;
+  least = 0;
   since = Date.now();
   undos = [];
 }

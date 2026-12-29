@@ -38,6 +38,24 @@ test('the places for new words never are more than the day, and come back when t
   assert.equal((await phone.daySettings()).fresh, '15 of 30');
 });
 
+test('a day that is all new words has no more of them first in the next round', async t => {
+  const phone = await device(t, { date: DATE, words: [...own(20), ...due(45)] });
+  await phone.forNewWords(15);
+  await phone.cardsADay(10);
+  await phone.go('Review');
+  const isOwn = async () => (await phone.finish()).map(card => card.name.startsWith('own'));
+  assert.deepEqual(await isOwn(), Array(10).fill(true));
+  await phone.press('Next round');
+  assert.deepEqual(await isOwn(), Array(10).fill(false));
+});
+
+test('a stored number that isn’t one of the choices counts as no choice', async t => {
+  const phone = await device(t, { before: page => page.evaluate(() => { localStorage.setItem('fercards-cards-a-day', '12'); localStorage.setItem('fercards-new-first', 'x'); }) });
+  await phone.go('Data');
+  const { day, fresh } = await phone.daySettings();
+  assert.deepEqual([day, fresh], ['20', '5 of 20']);
+});
+
 test('a longer day goes on where you were, also when it was already done', async t => {
   const phone = await device(t, { words: nouns(45) });
   await answer(phone, 4);
@@ -64,6 +82,11 @@ test('a shorter day ends at once, after the missed cards, and Undo still brings 
   assert.deepEqual([(await phone.card()).name, await phone.position()], [first.name, 'Missed: 1 left']);
   await phone.press('Undo');
   assert.deepEqual([(await phone.card()).name, await phone.position()], [last.name, '8 of 8']);
+  await phone.cardsADay(20);
+  await phone.go('Review');
+  assert.equal(await phone.position(), '8 of 20', 'Undo doesn’t make a longer day even longer');
+  await phone.cardsADay(5);
+  await phone.go('Review');
   await phone.answer(true);
   assert.equal((await phone.card()).name, first.name);
   await phone.answer(true);
