@@ -21,6 +21,7 @@
 <main id="review" hidden>
   <div id="round">
     <header>
+      <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <span id="position"></span>
       <progress id="progress" aria-label="Progress in this round"></progress>
       <button id="edit-card" type="button">Edit</button>
@@ -38,12 +39,14 @@
     </footer>
   </div>
   <div id="between" hidden>
+    <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <h1 id="between-title"></h1>
     <p id="between-text"></p>
     <button id="next-round" type="button" class="main">Next round<kbd>Space</kbd></button>
     <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
   </div>
   <div id="empty" hidden>
+    <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <h1>No words yet</h1>
     <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Words you add here in Safari don’t move along.</p>
     <p>Bring in a Mochi export or a Fercards file, or add a word yourself.</p>
@@ -54,7 +57,8 @@
 
 <main id="words" hidden>
   <header>
-    <input id="search" type="search" placeholder="Search Czech or English" aria-label="Search words" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <input id="search" type="search" placeholder="Search" aria-label="Search words" autocapitalize="off" autocorrect="off" spellcheck="false">
     <select id="sort" aria-label="Order">
       <option value="az">A to Z</option>
       <option value="recent">Last reviewed</option>
@@ -67,7 +71,7 @@
 </main>
 
 <main id="history" hidden>
-  <h1>History</h1>
+  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>History</h1></header>
   <dl id="numbers"></dl>
   <h2>Reviews per day</h2>
   <div id="calendar" role="img"></div>
@@ -78,7 +82,7 @@
 </main>
 
 <main id="data" hidden>
-  <h1>Your data</h1>
+  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Your data</h1></header>
   <p>Your words and progress are stored on this device only. Save a file now and then as a backup, or to move them to another device.</p>
   <div class="buttons">
     <button id="export" type="button" class="main">Save a file</button>
@@ -103,13 +107,13 @@
   </form>
 </main>
 
-<nav>
+<nav id="tabs" popover><div>
   <button type="button" data-tab="review"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.500A2.500 2.500 0 0 1 21 5.500V17"/></svg>Review<b id="due-badge" hidden></b></button>
   <button type="button" data-tab="words"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Words</button>
   <button type="button" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
   <button type="button" data-tab="history"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>History</button>
   <button type="button" data-tab="data"><svg viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>Data</button>
-</nav>
+</div></nav>
 
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form">

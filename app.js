@@ -411,6 +411,9 @@ $('card').addEventListener('pointermove', swipeMove);
 for (const end of ['pointerup', 'pointercancel']) $('card').addEventListener(end, swipeEnd);
 // Without this, the browser can take a quick tap right after a swipe as part of it, and ignore it.
 $('card').addEventListener('touchmove', e => { if (swipe?.dx) e.preventDefault(); }, { passive: false });
+// On a phone the open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
+click('tabs', () => $('tabs').hidePopover());
+matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
 click('show', show);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
@@ -434,7 +437,7 @@ $('file').addEventListener('change', importFile);
 // While reviewing: Space only ever shows the answer (or starts the next round),
 // ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
-  if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tab !== 'review' || $('editor').open || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
     ArrowLeft: () => round?.shown && grade(false), ArrowRight: () => round?.shown && grade(true), z: undo, Z: undo }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
