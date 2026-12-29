@@ -22,7 +22,7 @@ const TARGET = 0.9;      // chance of still knowing a card when it comes back; h
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
 export const ROUND_SIZE = 20;  // cards a day, until you choose another number; more only when you ask for another round
-export const NEW_FIRST = 5;    // the same for how many of those are new cards of words you added yourself, ahead of the due ones
+export const NEW_A_DAY = 5;    // the same for how many of those can be new cards
 const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 
@@ -122,7 +122,8 @@ export function available(words, day, asked = DIRECTIONS) {
   return { due, fresh };
 }
 
-// The cards answered on a day, on any device: [{ id, dir, knew, again, at }].
+// The cards answered on a day, on any device: [{ id, dir, isNew, knew, again, at }].
+//   isNew  whether it was answered for the first time ever that day
 //   knew   whether the first answer of that day was right
 //   again  true when forgotten and not yet recalled
 //   at     when it was answered last, in milliseconds
@@ -131,41 +132,37 @@ export function answeredOn(words, day) {
   for (const [id, w] of words) {
     for (const dir of DIRECTIONS) {
       if (lastSeen(w[dir]) !== day) continue;
-      cards.push({ id, dir, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again, at: w[dir].at });
+      cards.push({ id, dir, isNew: w[dir].log[0][0] === day, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again, at: w[dir].at });
     }
   }
   return cards;
 }
 
-// The cards left to do until `goal` cards are answered today: first new ones of words
-// you added yourself (up to `newFirst` a day), then due ones, then other new ones, and
-// last the ones forgotten today and not yet recalled: [{ id, dir, missed }]. This follows
-// from the answers alone, so closing the app or changing device doesn't start the day over.
+// The cards left to do until `goal` cards are answered today: first due ones, then new ones until
+// `newGoal` new cards are answered today, and last the ones forgotten today and not yet recalled:
+// [{ id, dir, missed }]. This follows from the answers alone, so closing the app or changing device
+// doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
 //   since    when this round began, in milliseconds; 0 for the first one of the day
-//   current  the card on the screen, which stays first if it can still be reviewed
-//   asked    the directions that you practise. Today's answers in the other one still count for the goal
-export function makeRound(words, day, { goal = ROUND_SIZE, newFirst = NEW_FIRST, since = 0, current = null, asked = DIRECTIONS } = {}) {
+//   current  the card on the screen, which stays first if it can still be reviewed. One that Undo
+//            brought back (`undone`) doesn't need a place
+//   asked    the directions that you practise. Today's answers in the other one still count for the goals
+export function makeRound(words, day, { goal = ROUND_SIZE, newGoal = NEW_A_DAY, since = 0, current = null, asked = DIRECTIONS } = {}) {
   const { due, fresh } = available(words, day, asked);
   const answered = answeredOn(words, day), missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
-  const own = c => words.get(c.id).from !== 'mochi';
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
-  const startedToday = answered.filter(c => own(c) && words.get(c.id)[c.dir].log[0][0] === day).length;
-  let places = Math.max(0, newFirst - startedToday);
-  // Words with a due card that gets its turn today: their new direction must not take its place.
-  const dueToday = new Set(due.slice(0, Math.max(0, goal - answered.length - places)).map(c => c.id));
   const used = new Set([...missed, ...answered.filter(c => c.at > since)].map(c => c.id)), cards = [];
+  let places = newGoal - answered.filter(c => c.isNew).length;
   const take = card => {
-    if (answered.length + cards.length >= goal || used.has(card.id)) return false;
+    const full = answered.length + cards.length >= goal || (card.isNew && places <= 0);
+    if (used.has(card.id) || (full && !(current?.undone && isCurrent(card)))) return;
     used.add(card.id);
-    cards.push({ ...card, missed: false });
-    return true;
+    cards.push({ id: card.id, dir: card.dir, missed: false });
+    if (card.isNew) places--;
   };
-  const onScreen = [...due, ...fresh].find(isCurrent);
-  if (onScreen && take(onScreen) && own(onScreen) && fresh.includes(onScreen)) places--;
-  for (const card of fresh) if (places > 0 && own(card) && !dueToday.has(card.id) && take(card)) places--;
-  for (const card of [...due, ...fresh]) take(card);
+  const all = [...due, ...fresh.map(card => ({ ...card, isNew: true }))];
+  for (const card of [...all.filter(isCurrent), ...all]) take(card);
   cards.push(...missed.map(({ id, dir }) => ({ id, dir, missed: true })));
   return [...cards.filter(isCurrent), ...cards.filter(c => !isCurrent(c))];
 }

@@ -51,10 +51,12 @@ export async function eventually(read, expected, seconds = 5) {
 //   words     are imported first
 //   date      sets the clock, such as '2027-01-10T21:00+01:00'
 //   github    takes the place of api.github.com, see github.js. Without it there is no connection to GitHub
+//   newADay   how many new cards a day can have. It is not the 5 of the app, so that a test can fill a day with
+//             new words; null leaves it to the app
 //   voices, iphone, soundFails   see ears.js
 //   before    runs before the app opens for the first time
 // Other options go to Playwright. An error in the app makes the test fail.
-export async function device(t, { computer = false, words, date, github, voices = [{ lang: 'cs-CZ', voiceURI: 'Zuzana', localService: true }], iphone, soundFails, before, site, ...options } = {}) {
+export async function device(t, { computer = false, words, newADay = 20, date, github, voices = [{ lang: 'cs-CZ', voiceURI: 'Zuzana', localService: true }], iphone, soundFails, before, site, ...options } = {}) {
   browser ??= chromium.launch();
   const context = await (await browser).newContext({
     ...(computer ? { viewport: { width: 1200, height: 800 } } : { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }),
@@ -62,6 +64,7 @@ export async function device(t, { computer = false, words, date, github, voices 
   });
   if (date) await context.clock.install({ time: new Date(date) });
   await context.route('https://api.github.com/**', route => github ? github.handle(route) : route.abort());
+  if (newADay !== null) await context.addInitScript(n => { if (localStorage.getItem('fercards-new-a-day') === null) localStorage.setItem('fercards-new-a-day', n); }, newADay);
   await context.addInitScript(ears, { voices, iphone, soundFails });
   context.setDefaultTimeout(5000);
   const page = await context.newPage(), errors = [];
@@ -197,14 +200,11 @@ class Device {
   }
 
   practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
-  // How many cards a day has, and how many of those are for new words: 5, or 0 for none.
+  // How many cards a day has, and how many of those can be new: 5, or 0 for none.
   cardsADay = async n => { await this.go('Data'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
-  forNewWords = async n => { await this.go('Data'); await this.page.getByLabel('For new words').selectOption(String(n)); };
-  // What is chosen there, as it is on the screen, and the choices for new words.
-  daySettings = () => this.page.evaluate(() => {
-    const [day, fresh] = ['day-size', 'new-size'].map(id => document.getElementById(id));
-    return { day: day.selectedOptions[0].text, fresh: fresh.selectedOptions[0].text, choices: [...fresh.options].map(option => option.text) };
-  });
+  newADay = async n => { await this.go('Data'); await this.page.getByLabel('New words, at most').selectOption(String(n)); };
+  // What is chosen there, as it is on the screen.
+  daySettings = () => this.page.evaluate(() => ['day-size', 'new-size'].map(id => document.getElementById(id).selectedOptions[0]?.text));
   dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);

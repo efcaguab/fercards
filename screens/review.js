@@ -5,7 +5,7 @@ import * as round from '../round.js';
 import { canSpeak, speak, speakAfter, stop } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { DIRECTION, genderOf, nameOf, source, target } from '../languages.js';
-import { cardsADay } from '../settings.js';
+import { newADay } from '../settings.js';
 import { openEditor } from './form.js';
 import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
 import { swipeable } from './swipe.js';
@@ -61,14 +61,14 @@ function drawCard(card, { known, missed, left, canUndo }) {
 
 // Shown after a round, and when nothing is left to review.
 function drawBetween({ canUndo }) {
-  const { answered, knew, due, fresh, next } = round.summary(), parts = [];
-  $('between-title').textContent = answered >= cardsADay() ? 'Done for today' : answered ? 'Round done' : 'Nothing due';
+  const { answered, knew, due, fresh, next } = round.summary(), more = due || (fresh && newADay()), parts = [];
+  $('between-title').textContent = answered ? 'Done for today' : 'Nothing due';
   if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today.`);
   if (due) parts.push(`${count(due, 'card is', 'cards are')} still due.`);
   if (fresh) parts.push(`${count(fresh, 'new card is', 'new cards are')} waiting.`);
-  if (!due && !fresh) parts.push(`The next cards are ${until(next)}.`);
+  if (!more && next < Infinity) parts.push(`The next cards are ${until(next)}.`);
   $('between-text').textContent = parts.join(' ');
-  $('next-round').hidden = !due && !fresh;
+  $('next-round').hidden = !more;
   $('undo-last').hidden = !canUndo;
 }
 
