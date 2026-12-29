@@ -20,5 +20,6 @@ jobs:
           package-manager-cache: false
       # A fixed version, so that a new browser can't make the tests fail out of the blue.
       - run: npm install --no-save playwright@1.63.0
-      - run: npx playwright install --with-deps --only-shell chromium
+      # GitHub’s computers already have what a browser needs. Installing that again (--with-deps) can take minutes.
+      - run: npx playwright install --only-shell chromium
       - run: node --test
