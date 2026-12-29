@@ -1,5 +1,6 @@
 // Reads words from a file: a Fercards export (.json), a Mochi export (.mochi),
 // or a Mochi markdown export (.zip).
+import { source, target } from './languages.js';
 import { today } from './schedule.js';
 import { readBackup } from './store.js';
 
@@ -112,7 +113,7 @@ export function decodeTransit(json) {
 
 const newWord = (id, text) => ({ id, ...text, from: 'mochi', added: 0, changed: 0, f: null, r: null });
 
-// Splits the text of a card into { cs, en, note }, or null if it has no two sides.
+// Splits the text of a card into both languages and a note, or null if it has no two sides.
 export function parseCard(markdown) {
   const sides = markdown.replace(/<speech[^>]*>[^]*?<\/speech>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').split(/\n\s*---\s*\n/);
   if (sides.length < 2) return null;
@@ -122,10 +123,10 @@ export function parseCard(markdown) {
     if (tag) notes.push(tag[1]);
     return l && !tag;
   }).join('\n');
-  let cs = clean(sides[0]).replace(/^#+\s*/gm, '');
-  if (cs.includes('_coll._')) { cs = cs.replace('_coll._', '').trim(); notes.push('colloquial'); }
-  const en = clean(sides.slice(1).join('\n'));
-  return cs && en ? { cs, en, note: notes.join(', ') } : null;
+  let front = clean(sides[0]).replace(/^#+\s*/gm, '');
+  if (front.includes('_coll._')) { front = front.replace('_coll._', '').trim(); notes.push('colloquial'); }
+  const back = clean(sides.slice(1).join('\n'));
+  return front && back ? { [target]: front, [source]: back, note: notes.join(', ') } : null;
 }
 
 // Mochi's review dates are whole days, so rounding finds the day in any time zone.
@@ -151,7 +152,7 @@ function fromMochi(data) {
     const front = fields.find(([id]) => id === 'name')?.[1] ?? card.name;
     const back = fields.filter(([id]) => id !== 'name').map(([, v]) => v).join('\n');
     const text = parseCard(card.content || '') || (front && back ? parseCard(`${front}\n---\n${back}`) : null);
-    const key = text && `${text.cs}\n${text.en}`.toLowerCase();
+    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
     if (!text || card['trashed?'] || card['archived?'] || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     const id = String(card.id ?? key).replace(/^:/, '');
@@ -166,7 +167,7 @@ async function fromMarkdown(files) {
   let skipped = 0;
   for (const file of files) {
     const text = parseCard(await file.text());
-    const key = text && `${text.cs}\n${text.en}`.toLowerCase();
+    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
     if (!text || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     words.push(newWord(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, ''), text));

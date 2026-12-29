@@ -1,10 +1,12 @@
 // Keeps the words on this device, in the browser's own database (IndexedDB).
 //
 // A word: { id, cs, en, note, from: 'mochi' | 'me', added, changed, f, r }
+//   cs, en   its text in both languages, see languages.js
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
 // A deleted word stays as { id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
+import { source, target } from './languages.js';
 import { rescheduled } from './schedule.js';
 
 // An iPhone can drop the connection to the database while the app is in the background, and then
@@ -51,13 +53,13 @@ let all = new Map();             // id → word, deleted ones included
 export let words = new Map();    // id → word, the ones to show
 const listeners = [];
 
-export const onChange = fn => listeners.push(fn);
+export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load'
 export const get = id => words.get(id);
 export const everything = () => [...all.values()];
 
-function refresh(source) {
+function refresh(by) {
   words = new Map([...all].filter(([, w]) => !w.deleted));
-  for (const fn of listeners) fn(source);
+  for (const fn of listeners) fn(by);
 }
 
 // Reads the words again. Resolves with false when they can't be opened.
@@ -79,17 +81,17 @@ export async function load() {
 }
 
 // Shows the change at once and resolves when it is safely stored.
-function put(list, source) {
+function put(list, by) {
   changes++;
   for (const w of list) all.set(w.id, w);
-  refresh(source);
+  refresh(by);
   return use('readwrite', words => { for (const w of list) words.put(w); });
 }
 
-export function add({ cs, en, note }) {
+export function add(text) {
   const now = Date.now();
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-  return put([{ id, cs, en, note, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
+  return put([{ id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
 }
 export const edit = (id, text) => put([{ ...all.get(id), ...text, changed: Date.now() }], 'user');
 export const setState = (id, dir, state) => put([{ ...all.get(id), [dir]: state }], 'user');
@@ -113,7 +115,7 @@ export function mergeWord(a, b) {
 }
 
 // Brings in words from a file or a sync. Returns how many were added and updated.
-export async function mergeIn(incoming, source) {
+export async function mergeIn(incoming, by) {
   const list = [];
   let added = 0, updated = 0;
   for (const w of incoming) {
@@ -123,7 +125,7 @@ export async function mergeIn(incoming, source) {
     list.push(merged);
     if (!mine) added += w.deleted ? 0 : 1; else updated++;
   }
-  if (list.length) await put(list, source);
+  if (list.length) await put(list, by);
   return { added, updated };
 }
 
@@ -134,7 +136,7 @@ export function readBackup(data) {
   const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));
   for (const w of data.words) {
     if (typeof w?.id !== 'string' || !Number.isFinite(w.changed) ||
-        !(w.deleted || (typeof w.cs === 'string' && typeof w.en === 'string' && okState(w.f) && okState(w.r)))) {
+        !(w.deleted || (typeof w[target] === 'string' && typeof w[source] === 'string' && okState(w.f) && okState(w.r)))) {
       throw new Error('This Fercards file is damaged.');
     }
   }

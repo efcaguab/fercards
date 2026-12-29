@@ -22,13 +22,14 @@ test('the list has four orders', async t => {
     word('c', 'to auto', 'car', { added: 3 }),
     word('d', 'číst', 'to read', { added: 2, f: answered({ '2027-01-08': false }) }),
     word('e', 'cena', 'price', { added: 5 }),
+    word('f', 'To bolí', 'It hurts', { added: 0 }),
   ] });
   await phone.go('Words');
   for (const [order, list] of [
-    ['A to Z', ['to auto', 'cena', 'číst', 'ta hora', 'ten chléb']],  // without ten, ta and to, and in the Czech order: ch comes after h
-    ['Last reviewed', ['ten chléb', 'číst', 'ta hora', 'to auto', 'cena']],
-    ['Due first', ['ta hora', 'číst', 'ten chléb', 'to auto', 'cena']],
-    ['Newest', ['cena', 'ta hora', 'to auto', 'číst', 'ten chléb']],
+    ['A to Z', ['to auto', 'cena', 'číst', 'ta hora', 'ten chléb', 'To bolí']],  // without ten, ta and to, and in the Czech order: ch comes after h
+    ['Last reviewed', ['ten chléb', 'číst', 'ta hora', 'to auto', 'cena', 'To bolí']],
+    ['Due first', ['ta hora', 'číst', 'ten chléb', 'to auto', 'cena', 'To bolí']],
+    ['Newest', ['cena', 'ta hora', 'to auto', 'číst', 'ten chléb', 'To bolí']],
   ]) {
     await phone.sort(order);
     assert.deepEqual(await phone.list(), list, order);

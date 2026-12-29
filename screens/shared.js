@@ -4,7 +4,6 @@ import { lastAnswer, lastSeen, seen, today } from '../schedule.js';
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-export const DIRECTION = { f: 'Czech → English', r: 'English → Czech' };
 export const click = (id, fn) => $(id).addEventListener('click', fn);
 
 // Lower case without accents, so "cist" finds "číst".

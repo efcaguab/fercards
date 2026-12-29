@@ -11,6 +11,7 @@ Plain JavaScript, no framework, no build step.
 | `schedule.js` | The repetition rules: when a card comes back, and which cards are next. Start reading here. |
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
+| `languages.js` | What the app knows about Czech and English, such as the voice, and the colours for ten, ta and to. |
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
