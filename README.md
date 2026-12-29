@@ -39,6 +39,10 @@ What the app decides itself, all in `schedule.js`:
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
+## Answering
+
+Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
+
 ## The voice
 
 The Czech is read aloud as soon as it shows: with the question from Czech to English, and with the answer from English to Czech. The speaker button on the Czech side repeats it. An iPhone stays silent until the first tap after the app opens, so a Czech question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a Czech voice the app stays silent, and the speaker button says so.

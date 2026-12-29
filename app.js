@@ -144,7 +144,7 @@ function hear() {
 
 let moving = false;  // true while the answered card slides away
 async function grade(remembered) {
-  if (!round?.shown || moving) return;
+  if (!round?.cards.length || moving) return;
   moving = true;
   stop();
   if (remembered) try { playKnew(); } catch {}  // without the sound, the answer still counts
@@ -157,7 +157,7 @@ async function grade(remembered) {
   if (!remembered) round.cards.push(card);  // comes back at the end, until it is recalled
   round.shown = false;
   heard = null;  // the last card of a round can come back at once
-  $('card').className = '';
+  $('card').className = $('card').style.transform = '';
   moving = false;
   save(store.setState(card.id, card.dir, answer(store.get(card.id), card.dir, remembered, today())));
 }
@@ -166,13 +166,58 @@ function undo() {
   const last = moving ? null : undos.pop();
   if (!last) return;
   stop();
-  round = { ...last.round, shown: true };
+  round = { ...last.round };  // an answer that was not shown stays covered
   stale ||= Boolean(last.stale);
-  heard = last.card;  // it was just read, so stay silent
+  heard = round.shown || last.card.dir === 'f' ? last.card : null;  // if it was just read, stay silent
   if (!store.get(last.card.id)) return render();
   // A new time makes the undone state win over the wrong answer if that was already synced.
   save(store.setState(last.card.id, last.card.dir, { ...(last.before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() }));
 }
+
+// A finger can swipe the card: right for "Knew it", left for "Forgot". Also before the
+// answer shows, for a word you are sure about.
+// A mouse can't, so that it can still select text.
+let swipe = null;  // { card, pointer, x, y, at, dx }; dx is 0 until the finger clearly goes sideways
+
+function swipeStart(e) {
+  if (e.pointerType === 'mouse' || !e.isPrimary || !round?.cards.length || moving) return;
+  swipe = { card: round.cards[0], pointer: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dx: 0 };
+}
+
+// Far enough, or a short quick flick. Otherwise the card goes back.
+const swiped = e => Math.abs(swipe.dx) > 90 || Math.abs(swipe.dx) > 30 && Math.abs(swipe.dx) / (e.timeStamp - swipe.at) > 0.4;
+
+function swipeMove(e) {
+  if (e.pointerId !== swipe?.pointer) return;
+  const dx = e.clientX - swipe.x;
+  if (!swipe.dx) {
+    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - swipe.y)) return;
+    $('card').setPointerCapture(e.pointerId);
+  }
+  swipe.dx = dx;
+  $('card').style.transform = `translateX(${dx}px) rotate(${dx / 50}deg)`;
+  $('card').className = !swiped(e) ? '' : dx > 0 ? 'to-right' : 'to-left';  // the border says what letting go will do
+}
+
+function swipeEnd(e) {
+  if (e.pointerId !== swipe?.pointer) return;
+  const { card, dx } = swipe, counts = e.type === 'pointerup' && swiped(e);
+  const from = $('card').style.transform;
+  swipe = null;
+  if (!from) return;  // it was a tap or a scroll
+  $('card').className = '';
+  // Sync can have put another card on the screen meanwhile.
+  if (counts && round?.cards[0] === card && !moving) return void grade(dx > 0);
+  $('card').style.transform = '';
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('card').animate([{ transform: from }, { transform: 'none' }], 150);
+}
+
+// Switching apps halfway a swipe may leave out its end, so put the card back.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !swipe) return;
+  swipe = null;
+  $('card').className = $('card').style.transform = '';
+});
 
 // ---------- Words ----------
 
@@ -361,6 +406,11 @@ document.addEventListener('click', e => {
   else if (button.dataset.id) openEditor(button.dataset.id);
 });
 click('card', e => { if (!e.target.closest('button')) show(); });
+$('card').addEventListener('pointerdown', swipeStart);
+$('card').addEventListener('pointermove', swipeMove);
+for (const end of ['pointerup', 'pointercancel']) $('card').addEventListener(end, swipeEnd);
+// Without this, the browser can take a quick tap right after a swipe as part of it, and ignore it.
+$('card').addEventListener('touchmove', e => { if (swipe?.dx) e.preventDefault(); }, { passive: false });
 click('show', show);
 click('forgot', () => grade(false));
 click('knew', () => grade(true));
@@ -386,7 +436,7 @@ $('file').addEventListener('change', importFile);
 addEventListener('keydown', e => {
   if (tab !== 'review' || $('editor').open || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = { ' ': $('round').hidden ? () => { if (!$('between').hidden && !$('next-round').hidden) $('next-round').click(); } : show,
-    ArrowLeft: () => grade(false), ArrowRight: () => grade(true), z: undo, Z: undo }[e.key];
+    ArrowLeft: () => round?.shown && grade(false), ArrowRight: () => round?.shown && grade(true), z: undo, Z: undo }[e.key];
   if (!act || $('round').hidden && !$('empty').hidden) return;
   e.preventDefault();
   if (!e.repeat) act();
