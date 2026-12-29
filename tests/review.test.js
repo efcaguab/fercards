@@ -156,6 +156,10 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.key('z');
   await eventually(() => computer.answers(), { [first.name]: [false] });
   assert.equal((await computer.card()).name, second.name);
+  await computer.key('ArrowRight');
+  await computer.press('Undo');
+  await computer.key('Space');
+  assert.equal((await computer.card()).name, second.name, 'Space doesn’t press the button that was clicked last');
 
   await computer.finish();
   await computer.key('Space');
