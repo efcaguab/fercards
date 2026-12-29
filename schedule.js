@@ -21,8 +21,8 @@ import { Rating, createEmptyCard, fsrs } from './vendor/ts-fsrs/ts-fsrs.js';
 const TARGET = 0.9;      // chance of still knowing a card when it comes back; higher means more reviews
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
-export const ROUND_SIZE = 20;  // cards a day; more only when you ask for another round
-const NEW_FIRST = 5;     // of those, up to this many are new cards of words you added yourself, ahead of the due ones
+export const ROUND_SIZE = 20;  // cards a day, until you choose another number; more only when you ask for another round
+export const NEW_FIRST = 5;    // the same for how many of those are new cards of words you added yourself, ahead of the due ones
 const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 
@@ -138,7 +138,7 @@ export function answeredOn(words, day) {
 }
 
 // The cards left to do until `goal` cards are answered today: first new ones of words
-// you added yourself (up to NEW_FIRST a day), then due ones, then other new ones, and
+// you added yourself (up to `newFirst` a day), then due ones, then other new ones, and
 // last the ones forgotten today and not yet recalled: [{ id, dir, missed }]. This follows
 // from the answers alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
@@ -146,13 +146,13 @@ export function answeredOn(words, day) {
 //   since    when this round began, in milliseconds; 0 for the first one of the day
 //   current  the card on the screen, which stays first if it can still be reviewed
 //   asked    the directions that you practise. Today's answers in the other one still count for the goal
-export function makeRound(words, day, { goal = ROUND_SIZE, since = 0, current = null, asked = DIRECTIONS } = {}) {
+export function makeRound(words, day, { goal = ROUND_SIZE, newFirst = NEW_FIRST, since = 0, current = null, asked = DIRECTIONS } = {}) {
   const { due, fresh } = available(words, day, asked);
   const answered = answeredOn(words, day), missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
   const own = c => words.get(c.id).from !== 'mochi';
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
   const startedToday = answered.filter(c => own(c) && words.get(c.id)[c.dir].log[0][0] === day).length;
-  let places = Math.max(0, NEW_FIRST - startedToday);
+  let places = Math.max(0, newFirst - startedToday);
   // Words with a due card that gets its turn today: their new direction must not take its place.
   const dueToday = new Set(due.slice(0, Math.max(0, goal - answered.length - places)).map(c => c.id));
   const used = new Set([...missed, ...answered.filter(c => c.at > since)].map(c => c.id)), cards = [];

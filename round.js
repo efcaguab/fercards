@@ -5,22 +5,22 @@
 // again every time, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 import * as store from './store.js';
-import { ROUND_SIZE, answer as stateAfter, answeredOn, available, makeRound, today } from './schedule.js';
-import { asked } from './settings.js';
+import { answer as stateAfter, answeredOn, available, makeRound, today } from './schedule.js';
+import { asked, cardsADay, newFirst } from './settings.js';
 
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
 //   missed  forgotten today, and not yet recalled
 //   shown   whether its answer shows
 //   read    whether its Czech was read aloud
 export let card;
-let day;    // the day that all of this is about
-let goal;   // how many cards to answer that day. Another round raises it
-let since;  // when this round began, in milliseconds. A word comes only once in a round
-let undos;  // the answers that can be taken back: [{ card, before }]
+let day;     // the day that all of this is about
+let earlier; // how many cards of that day don't count for this round, because they were answered before it
+let since;   // when this round began, in milliseconds. A word comes only once in a round
+let undos;   // the answers that can be taken back: [{ card, before }]
 
 function startDay() {
   day = today();
-  goal = ROUND_SIZE;
+  earlier = 0;
   since = 0;
   card = null;
   undos = [];
@@ -32,7 +32,8 @@ startDay();
 // done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (day !== today()) startDay();
-  const cards = makeRound(store.words, day, { goal, since, current: card, asked: asked() }), next = cards[0] ?? null;
+  const goal = earlier + cardsADay();
+  const cards = makeRound(store.words, day, { goal, newFirst: newFirst(), since, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
   const missed = cards.filter(c => c.missed).length;
@@ -63,12 +64,14 @@ export function answer(knew) {
 export function undo() {
   const [{ card: last, before }] = undos.splice(undos.findLastIndex(isAsked), 1);
   card = last;
+  // When the day was made shorter meanwhile, there is still a place for this card.
+  earlier = Math.max(earlier, answeredOn(store.words, today()).length - cardsADay());
   // A new time makes the undone state win over the wrong answer if that was already synced.
   return store.setState(card.id, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });
 }
 
 export function another() {
-  goal = answeredOn(store.words, today()).length + ROUND_SIZE;
+  earlier = answeredOn(store.words, today()).length;
   since = Date.now();
   undos = [];
 }
