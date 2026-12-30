@@ -66,7 +66,7 @@ export function schedule(log, key) {
   return result ? { d: counted + spread(card.scheduled_days, key + log.length), again: false } : { d: last, again: true };
 }
 
-const cardKey = (id, dir) => dir + id;
+export const cardKey = (id, dir) => dir + id;
 
 // The new state of one direction of a word after an answer.
 export function answer(word, dir, remembered, day, now = Date.now()) {
@@ -143,12 +143,12 @@ export function answeredOn(words, day) {
 // from the answers alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
-//   since    when this round began, in milliseconds; 0 for the first one of the day
+//   earlier  the cards that were answered today before this round, by cardKey; none in the first round
 //   current  the card on the screen, which stays first if it can still be reviewed, also when the round is full
 //   asked    the directions that you practise. Today's answers in the other one still count
-export function makeRound(words, day, { size, newSize, since = 0, current = null, asked = DIRECTIONS }) {
+export function makeRound(words, day, { size, newSize, earlier = new Set(), current = null, asked = DIRECTIONS }) {
   const { due, fresh } = available(words, day, asked);
-  const answered = answeredOn(words, day), inRound = answered.filter(c => c.at > since);
+  const answered = answeredOn(words, day), inRound = answered.filter(c => !earlier.has(cardKey(c.id, c.dir)));
   const missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
   const used = new Set([...missed, ...inRound].map(c => c.id)), cards = [];

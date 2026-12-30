@@ -5,7 +5,7 @@
 // again every time, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 import * as store from './store.js';
-import { answer as stateAfter, answeredOn, available, makeRound, seen, today } from './schedule.js';
+import { answer as stateAfter, answeredOn, available, cardKey, makeRound, seen, today } from './schedule.js';
 import { asked, cardsADay, newADay } from './settings.js';
 
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
@@ -13,13 +13,13 @@ import { asked, cardsADay, newADay } from './settings.js';
 //   shown   whether its answer shows
 //   read    whether its Czech was read aloud
 export let card;
-let day;    // the day that all of this is about
-let since;  // when this round began, in milliseconds. A word comes only once in a round
-let undos;  // the answers that can be taken back: [{ card, before }]
+let day;      // the day that all of this is about
+let earlier;  // the cards that were answered that day before this round. A word comes only once in a round
+let undos;    // the answers that can be taken back: [{ card, before }]
 
 function startDay() {
   day = today();
-  since = 0;
+  earlier = new Set();
   card = null;
   undos = [];
 }
@@ -30,7 +30,7 @@ startDay();
 // done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (day !== today()) startDay();
-  const cards = makeRound(store.words, day, { size: cardsADay(), newSize: newADay(), since, current: card, asked: asked() }), next = cards[0] ?? null;
+  const cards = makeRound(store.words, day, { size: cardsADay(), newSize: newADay(), earlier, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
   const missed = cards.filter(c => c.missed).length;
@@ -66,7 +66,7 @@ export function undo() {
 }
 
 export function another() {
-  since = Date.now();
+  earlier = new Set(answeredOn(store.words, today()).map(c => cardKey(c.id, c.dir)));
   undos = [];
 }
 

@@ -37,6 +37,22 @@ test('“Next round” gives new words again, up to the same number', async t =>
   assert.equal((await phone.finish()).length, 3);
 });
 
+test('“Next round” has the right size too when the clock of a device is wrong', async t => {
+  const github = new GitHub(), phone = await device(t, { date: DATE, github, words: fresh(30) });
+  await phone.cardsADay(5);
+  await phone.go('Review');
+  const done = (await phone.finish()).map(card => card.name.split(' ')[0]);
+  await phone.connect();
+  const fast = Date.parse(DATE) + 600000;  // the clock of the other device is 10 minutes ahead
+  github.change(find => { for (const w of fresh(30).filter(w => !done.includes(w.id)).slice(0, 3)) find(w.id).f = answered({ [DATE.slice(0, 10)]: true }, fast); });
+  await phone.sync();
+  await phone.go('Review');
+  await phone.press('Next round');
+  assert.equal(await phone.position(), '9 of 13');
+  await phone.setDate('2027-01-10T11:00+01:00');  // this one goes back an hour
+  assert.equal((await phone.finish()).length, 5);
+});
+
 test('without new words, the app asks only what is due, and says when the next cards come', async t => {
   const phone = await device(t, { date: DATE, words: [...fresh(5), ...due(2)] });
   await phone.newADay(0);

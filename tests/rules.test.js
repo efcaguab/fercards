@@ -22,8 +22,9 @@ class Learner {
   // The cards that are left to do on a day. `goal` is higher than 20 after asking for another round, which has the rest of them.
   // `newGoal` is how many of them can be new, here as many as there are places.
   round(day, { goal = 20, newGoal = goal, onScreen, asked } = {}) {
-    const [id, dir] = onScreen?.split(' ') ?? [], since = goal > 20 ? Date.now() : 0;
-    return schedule.makeRound(this.words, day, { size: since ? goal - 20 : goal, newSize: newGoal, since, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
+    const [id, dir] = onScreen?.split(' ') ?? [], again = goal > 20;
+    const earlier = new Set(again ? schedule.answeredOn(this.words, day).map(c => schedule.cardKey(c.id, c.dir)) : []);
+    return schedule.makeRound(this.words, day, { size: again ? goal - 20 : goal, newSize: newGoal, earlier, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
   }
 }
 
