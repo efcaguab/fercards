@@ -42,43 +42,52 @@ function byQuality(language) {
   return (a, b) => quality(a) - quality(b) || abroad(a) - abroad(b);
 }
 
-// Reads texts one after the other: [{ text, language }].
+// Reads texts one after the other: [{ text, language, done }]. done() is called when that one starts, and also when it
+// can't be read, so that nobody has to ask again. Until then it is waiting: for the one before it, a pause, or the first tap.
 // Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
 // of another language would teach the wrong sounds.
+let waiting = [];
+export const waits = ({ text, language }) => waiting.some(t => t.text === text && t.language === language);
 export function speak(texts, failed = () => {}) {
   if (!synth) return failed();
   stop();
+  waiting = texts;
+  const settled = t => { waiting = waiting.filter(other => other !== t); t.done?.(); };
   const none = !synth.getVoices().length;
   if (!tapped) {
     early = () => speak(texts, failed);
     if (none) return;
   }
-  for (const { text, language } of texts) {
+  for (const t of texts) {
+    const { text, language } = t;
     const [voice] = voices().filter(v => codeOf(v) === language).sort(byQuality(language));
     // If the list is still empty after the first tap, the language alone picks the voice.
-    if (!voice && !none) { failed(); continue; }
+    if (!voice && !none) { settled(t); failed(); continue; }
     const words = new SpeechSynthesisUtterance(spoken(text));
     words.lang = withCountry(language);
     if (voice) words.voice = voice;
-    words.onstart = () => { early = null; };
-    words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()
+    words.onstart = () => { early = null; settled(t); };
+    words.onerror = ({ error }) => {
+      if (['canceled', 'interrupted'].includes(error)) return;  // from stop()
+      if (error !== 'not-allowed') settled(t);  // that one still waits for the first tap
+      failed();
+    };
     synth.speak(words);
   }
 }
-
-// Whether something is still waiting for the first tap.
-export const isWaiting = () => Boolean(early);
 
 // The same as speak(), after a pause in milliseconds. stop() also ends the pause.
 let pause;
 export function speakAfter(ms, texts) {
   if (!ms) return speak(texts);
   stop();
+  waiting = texts;
   pause = setTimeout(() => speak(texts), ms);
 }
 
 export function stop() {
   early = null;
+  waiting = [];
   clearTimeout(pause);
   if (synth?.speaking || synth?.pending) synth.cancel();
 }

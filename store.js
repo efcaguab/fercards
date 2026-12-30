@@ -96,7 +96,7 @@ function firstDeck() {
   if (DAY_SIZES.includes(size)) settings.cardsADay = size;
   return { id: DECK, settings: Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, { value, at: 1 }])) };
 }
-let first, kept = false;  // the first deck until it is stored, and whether it is
+let first, kept = false;  // the first deck, and whether it is stored
 export const deck = () => decks.get(DECK)?.settings ? decks.get(DECK) : first ??= firstDeck();
 
 // Reads the cards again. Resolves with false when they can't be opened.
@@ -119,7 +119,6 @@ export async function load() {
   all = new Map(cardList.map(w => [w.id, rescheduled(w)]));
   decks = new Map(deckList.map(d => [d.id, d]));
   kept = Boolean(decks.get(DECK)?.settings);
-  // On a new device, the deck is there from the first load that finds cards.
   // If this can't be stored, the words show, and the next load tries again.
   if (!decks.get(DECK)?.settings && (old.length || all.size)) await mergeIn(old, 'load', [deck()]).catch(e => { decks.clear(); console.error(e); });
   refresh('load');
@@ -129,6 +128,7 @@ export async function load() {
 // Shows the change at once and resolves when it is safely stored.
 function put(list, by, newDecks = []) {
   changes++;
+  if (!kept && !newDecks.length) newDecks = [deck()];  // the deck is stored together with its first cards
   for (const d of newDecks) decks.set(d.id, d);
   for (const w of list) all.set(w.id, w);
   refresh(by);

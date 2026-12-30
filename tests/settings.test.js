@@ -127,6 +127,27 @@ test('a side that can’t be read doesn’t interrupt the other one', async t =>
   assert.deepEqual(await phone.page.evaluate(() => window.heard.map(({ text, stopped }) => [text, stopped])), [['hi', false]]);
 });
 
+test('news doesn’t interrupt a card that is being read, and both sides are read', async t => {
+  const github = new GitHub(), phone = await device(t, { date: DATE, github, words: frontFirst, iphone: true, voices: [voice('cs-CZ'), voice('en-US')] });
+  await phone.connect();
+  await phone.readAloud('back', 'English');
+  await phone.reopen();
+  await phone.page.evaluate(() => { window.oneByOne = true; });
+  await phone.press('Show answer');
+  github.change(find => Object.assign(find('a'), { note: 'news', changed: 5 }));
+  await phone.comeBack();
+  await eventually(async () => (await phone.card()).note, 'news');
+  await phone.page.evaluate(() => window.finishReading());
+  assert.deepEqual(await phone.page.evaluate(() => window.heard.map(({ text, stopped }) => [text, stopped])), [['ahoj', false], ['hi', false]]);
+});
+
+test('a question that was not read yet is read after coming back from another screen', async t => {
+  const phone = await device(t, { date: DATE, words: frontFirst, iphone: true });
+  await phone.go('Cards');
+  await phone.go('Review');
+  assert.deepEqual((await said(phone)).map(([text]) => text), ['ahoj']);
+});
+
 test('settings that are changed in two windows both stay', async t => {
   const one = await device(t, { computer: true, words: nouns(45) });
   await one.reopen();

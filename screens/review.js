@@ -2,7 +2,7 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
-import { canSpeak, isWaiting, speak, speakAfter, stop } from '../speech.js';
+import { canSpeak, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { cardsADay, setting } from '../settings.js';
@@ -33,7 +33,7 @@ function side(el, w, face) {
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 
-const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face) });
+const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
 
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
@@ -51,14 +51,9 @@ function drawCard(card, { known, missed, left, canUndo }) {
     $('reply').lang = 'en';
     $('reply').textContent = 'What’s on the other side?';
   }
-  // Read each side aloud once, as soon as it shows.
-  const readable = (card.shown ? [question, reply] : [question]).filter(setting), unread = readable.filter(face => !card.read[face]);
-  if (unread.length && !$('editor').open) {
-    // On an iPhone, the question may still be waiting for the first tap, and is then read before the answer.
-    const now = isWaiting() ? readable : unread;
-    for (const face of now) card.read[face] = true;
-    speakAfter(soundLeft(), now.map(face => aloud(card, face)));
-  }
+  // Read each side aloud once, as soon as it shows. The question may still be waiting then, and goes first.
+  const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
+  if (!unread.every(waits) && !$('editor').open) speakAfter(soundLeft(), unread);
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
@@ -111,7 +106,9 @@ function another() {
 
 // The speaker button. It is on the side that it reads, so it can't give away an answer.
 function hear(face) {
-  if (round.card) speak([aloud(round.card, face)], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
+  if (!round.card) return;
+  if (round.card.shown) round.card.read = { front: true, back: true };  // only this one now
+  speak([aloud(round.card, face)], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
