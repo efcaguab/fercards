@@ -11,6 +11,9 @@ export function nameOf(language) {
   try { return names.of(language); } catch { return language; }
 }
 
+// The languages that have more here than a name. They can always be chosen, also on a device without a voice for them.
+export const known = Object.keys(ARTICLES);
+
 // The country where a language is mostly spoken, such as 'cs-CZ' for 'cs'. For choosing a voice.
 export function withCountry(language) {
   try { const { language: code, region } = new Intl.Locale(language).maximize(); return region ? `${code}-${region}` : code; } catch { return language; }
@@ -18,15 +21,17 @@ export function withCountry(language) {
 
 // The gender that the articles in a text tell, or '' when there are none or different ones: "ten host, ta hostka".
 export function genderOf(text, language) {
-  const known = ARTICLES[language];
-  if (!known) return '';
-  const found = new Set(text.toLowerCase().split(/,\s*/).map(part => known.genders[part.match(known.article)?.[1]]).filter(Boolean));
+  const rules = ARTICLES[language];
+  if (!rules) return '';
+  const found = new Set(text.toLowerCase().split(/,\s*/).map(part => rules.genders[part.match(rules.article)?.[1]]).filter(Boolean));
   return found.size === 1 ? [...found][0] : '';
 }
 
 // Alphabetical order, without the articles. A sentence such as “To je škoda” keeps its first word.
 export function inOrder(language) {
-  const { compare } = new Intl.Collator(language || undefined), article = ARTICLES[language]?.article;
+  let order;
+  try { order = new Intl.Collator(language || undefined); } catch { order = new Intl.Collator(); }  // a voice can have a language that doesn't exist
+  const article = ARTICLES[language]?.article;
   const bare = text => article ? text.replace(article, '') : text;
-  return (a, b) => compare(bare(a), bare(b));
+  return (a, b) => order.compare(bare(a), bare(b));
 }

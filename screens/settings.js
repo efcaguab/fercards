@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { makeBackup } from '../format.js';
 import { readFile } from '../import.js';
-import { nameOf } from '../languages.js';
+import { known, nameOf } from '../languages.js';
 import { DAY_SIZES } from '../schedule.js';
 import { asked, cardsADay, setting } from '../settings.js';
 import { languages, onVoices, speak, stop } from '../speech.js';
@@ -41,10 +41,10 @@ async function importFile() {
   }
 }
 
-// The languages that the device can read, and the chosen one. The list only changes when that does, because it may be open.
+// The languages that the device can read, the ones with rules of their own, and the chosen one. The list only changes when that does, because it may be open.
 function drawLanguages(face) {
   const chosen = setting(face), list = $(`read-${face}`);
-  const codes = [...new Set([...languages(), chosen])].filter(Boolean).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const codes = [...new Set([...languages(), ...known, chosen])].filter(Boolean).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   if (codes.join() !== list.dataset.codes) {
     list.replaceChildren(new Option('Don’t read', ''), ...codes.map(code => new Option(nameOf(code), code)));
     list.dataset.codes = codes.join();

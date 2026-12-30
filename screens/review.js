@@ -33,6 +33,8 @@ function side(el, w, face) {
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 
+const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face), started: () => { card.read[face] = true; } });
+
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
@@ -51,9 +53,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   }
   // Read each side aloud once, as soon as it shows. On an iPhone the question may still wait for the first tap.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]);
-  if (unread.length && !$('editor').open) {
-    speakAfter(soundLeft(), unread.map(face => ({ text: w[face], language: setting(face), started: () => { card.read[face] = true; } })));
-  }
+  if (unread.length && !$('editor').open) speakAfter(soundLeft(), unread.map(face => aloud(card, face)));
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
@@ -106,7 +106,7 @@ function another() {
 
 // The speaker button. It is on the side that it reads, so it can't give away an answer.
 function hear(face) {
-  if (round.card) speak([{ text: store.get(round.card.id)[face], language: setting(face) }], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
+  if (round.card) speak([aloud(round.card, face)], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });

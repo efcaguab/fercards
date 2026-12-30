@@ -42,7 +42,8 @@ function byQuality(language) {
   return (a, b) => quality(a) - quality(b) || abroad(a) - abroad(b);
 }
 
-// Reads texts one after the other: [{ text, language, started }]. started() is called when that one is really read.
+// Reads texts one after the other: [{ text, language, started }]. started() is called when that one is
+// really read, and also when there is no voice for it, so that nobody tries again.
 // Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
 // of another language would teach the wrong sounds.
 export function speak(texts, failed = () => {}) {
@@ -56,7 +57,7 @@ export function speak(texts, failed = () => {}) {
   for (const { text, language, started } of texts) {
     const [voice] = voices().filter(v => codeOf(v) === language).sort(byQuality(language));
     // If the list is still empty after the first tap, the language alone picks the voice.
-    if (!voice && !none) { failed(); continue; }
+    if (!voice && !none) { started?.(); failed(); continue; }
     const words = new SpeechSynthesisUtterance(spoken(text));
     words.lang = withCountry(language);
     if (voice) words.voice = voice;

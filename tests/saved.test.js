@@ -121,6 +121,7 @@ test('when the words from before the update can’t be stored yet, they show, an
   await phone.leave();
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, database.length);
+  await phone.wait(7);  // the message is gone
   await phone.go('Review');
   assert.equal(await phone.position(), '5 of 13');
 });
