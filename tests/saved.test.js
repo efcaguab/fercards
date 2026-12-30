@@ -4,12 +4,14 @@
 // saved-2026-12.json was made with the app of that time and made-up words. It has the words as they
 // were in a phone's database, and the file that "Save a file" made of them. Three of the words were
 // last answered in the very first version of the app, which also kept a step `s`. Never change that
-// file to make a test pass. When the form changes, add a new one next to it.
+// file to make a test pass. When the form changes, add a new one next to it. saved-2026-12-decks.json is such a
+// newer one: a file that "Save a file" made of the same words, in a deck with some settings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
+import { asWords } from './helpers/words.js';
 
 const { database, file } = JSON.parse(readFileSync(new URL('saved-2026-12.json', import.meta.url), 'utf8'));
 const date = '2026-12-29T12:00+01:00';
@@ -39,7 +41,7 @@ const inOldDatabase = phone => phone.page.evaluate(() => new Promise(done => {
 test('a phone from December 2026 keeps every word, answer and due date', async t => {
   const phone = await device(t, { date, before: leftBehind });
   assert.equal(await phone.position(), '5 of 13');
-  assert.equal((await phone.saveFile()).text, JSON.stringify(file));
+  assert.equal(JSON.stringify(asWords((await phone.saveFile()).text)), JSON.stringify(file.words));
 });
 
 test('what you do after the update counts, and the database from before it stays as it was', async t => {
@@ -149,23 +151,33 @@ test('a file from December 2026, or from the very first version, brings all of t
   for (const words of [file.words, database]) {
     const computer = await device(t, { date, computer: true });
     assert.equal(await computer.importFile(JSON.stringify({ ...file, words })), '13 cards added, 0 updated.');
-    assert.equal((await computer.saveFile()).text, JSON.stringify(file));
+    assert.equal(JSON.stringify(asWords((await computer.saveFile()).text)), JSON.stringify(file.words));
     await computer.reopen();
-    assert.equal((await computer.saveFile()).text, JSON.stringify(file));
+    assert.equal(JSON.stringify(asWords((await computer.saveFile()).text)), JSON.stringify(file.words));
   }
 });
 
 test('a phone from December 2026 stays connected, and doesn’t write the same words to GitHub again', async t => {
   const github = new GitHub();
-  github.text = JSON.stringify(file);
+  github.old = JSON.stringify(file);
   const phone = await device(t, { date, github, before: leftBehind });
   assert.match(await phone.sync(), /^Connected to me\/words/);
-  assert.equal(github.writes, 0);
-  assert.equal((await phone.saveFile()).text, JSON.stringify(file));
+  assert.deepEqual(github.writes, ['decks/czech.json']);
+  assert.deepEqual(github.words, file.words);
+  assert.deepEqual(asWords((await phone.saveFile()).text), file.words);
 
   // Words on GitHub that are still in the form of the very first version are brought up to date.
-  github.text = JSON.stringify({ ...file, words: database });
+  github.old = JSON.stringify({ ...file, words: database });
   await phone.sync();
-  assert.deepEqual([github.text, github.writes], [JSON.stringify(file), 1]);
-  assert.equal((await phone.saveFile()).text, JSON.stringify(file));
+  assert.deepEqual(github.writes, ['decks/czech.json', 'fercards.json']);
+  assert.deepEqual(JSON.parse(github.old), file);
+  assert.deepEqual(asWords((await phone.saveFile()).text), file.words);
+});
+
+test('a file with decks from December 2026 brings all of that to a new device', async t => {
+  const text = readFileSync(new URL('saved-2026-12-decks.json', import.meta.url), 'utf8'), phone = await device(t, { date });
+  assert.equal(await phone.importFile(text), '13 cards added, 0 updated.');
+  await phone.reopen();
+  assert.equal(await phone.chosenCardsADay(), '30');
+  assert.deepEqual(JSON.parse((await phone.saveFile()).text), JSON.parse(text));
 });

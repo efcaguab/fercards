@@ -112,7 +112,7 @@ test('a card that comes up behind the form is read when the form closes', async 
   await phone.connect();
   await phone.go('Review');
   await phone.press('Add a card');
-  github.text = file([word('a', 'ahoj', 'hi', { r: answered({ '2027-01-09': true }) })]);  // only the Czech question is due
+  github.old = file([word('a', 'ahoj', 'hi', { r: answered({ '2027-01-09': true }) })]);  // only the Czech question is due
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, 1);
   assert.deepEqual(await phone.heard(), []);

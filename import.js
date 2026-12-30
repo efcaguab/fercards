@@ -3,13 +3,13 @@
 import { readBackup } from './format.js';
 import { today } from './schedule.js';
 
-// Returns { words, skipped } or throws an Error with a message to show.
+// Returns { decks, skipped } for a Fercards file and { cards, skipped } for others, or throws an Error with a message to show.
 export async function readFile(file) {
   const start = new Uint8Array(await file.slice(0, 2).arrayBuffer());
   if (start[0] !== 0x50 || start[1] !== 0x4b) {  // zip files start with "PK"
     let data;
     try { data = JSON.parse(await file.text()); } catch { throw new Error('This file can’t be read. Use a Fercards file or a Mochi export.'); }
-    return { words: readBackup(data), skipped: 0 };
+    return { decks: readBackup(data), skipped: 0 };
   }
   const files = await listZip(file);
   const data = files.find(f => /(^|\/)data\.json$/.test(f.name));
@@ -158,7 +158,7 @@ function fromMochi(data) {
     words.set(id, { ...newWord(id, text), f: fromMochiReviews(card.reviews), r: fromMochiReviews(card['reverse-reviews']) });
   }
   if (!words.size) throw new Error('No cards with two sides found in this Mochi export.');
-  return { words: [...words.values()], skipped };
+  return { cards: [...words.values()], skipped };
 }
 
 async function fromMarkdown(files) {
@@ -171,5 +171,5 @@ async function fromMarkdown(files) {
     texts.add(key);
     words.push(newWord(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, ''), text));
   }
-  return { words, skipped };
+  return { cards: words, skipped };
 }
