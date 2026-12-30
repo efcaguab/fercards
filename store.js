@@ -133,17 +133,19 @@ function put(list, by, newDecks = []) {
   refresh(by);
   return use('readwrite', (cards, decks) => {
     for (const w of list) cards.put(w);
+    let left = newDecks.length;
     for (const d of newDecks) decks.get(d.id).onsuccess = ({ target: { result: stored } }) => {
       decks.put(stored?.settings ? mergeDeck(stored, d) : d);  // another window may have changed other settings
       if (!stored) for (const w of all.values()) cards.put(w);  // these may not be stored yet either
+      if (!--left) decks.transaction.commit?.();
     };
   }, newDecks.length > 0);
 }
 
 // Changes a setting of the deck.
 export function choose(name, value) {
-  const now = deck();
-  return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at: Date.now() } } }]);
+  const now = deck(), at = Math.max(Date.now(), (now.settings[name]?.at ?? 0) + 1);  // the newest, also when the clock went back
+  return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at } } }]);
 }
 
 // Two copies of the same deck: for each setting, the newest choice wins.

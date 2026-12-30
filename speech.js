@@ -35,7 +35,7 @@ export const languages = () => [...new Set(voices().map(codeOf))];
 // The best voice first: Apple's better ones, which have this in their address, and then its normal ones. The robot and
 // joke voices, which only come in some languages, are last. Some browsers give the address, others only the name.
 // Among equals, the one from the usual country.
-const JOKES = /eloquence|speech\.synthesis\.voice|^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+const JOKES = /eloquence|speech\.synthesis\.voice|^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Jacques|Reed|Rocko|Sandy|Shelley)\b/i;
 function byQuality(language) {
   const quality = ({ voiceURI: uri }) => /enhanced|premium/i.test(uri) ? 0 : JOKES.test(uri) ? 2 : 1;
   const abroad = v => v.lang.replace('_', '-') !== withCountry(language);
