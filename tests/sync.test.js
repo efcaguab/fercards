@@ -163,7 +163,7 @@ test('connecting says what is wrong, and then nothing is sent or remembered', as
   github.private = false;
   assert.match(await phone.connect(), /public, so anyone could read your words/);
   assert.deepEqual(github.files, {});
-  github.files['decks/notes.txt'] = 'hello';
+  github.files['decks/cards.json'] = '{}';
   assert.match(await phone.connect(), /public, so anyone could read your words/);
   assert.equal(github.writes.length, 0);
   await phone.reopen();
@@ -261,6 +261,26 @@ test('only the deck that changed is read, and decks with the same card stay apar
   assert.deepEqual((await phone.cards()).filter(c => c.id === 'w0').map(c => c.front).sort(), ['le château', 'ten hrad']);
   await phone.go('Review');
   assert.equal(await phone.position(), '1 of 3');
+});
+
+test('a backup with more decks that was put on GitHub is left alone', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), settings = {}, cards = [];
+  await phone.connect();
+  const backup = deckFile({ id: 'czech', settings, cards }, { id: 'french', settings, cards });
+  for (const path of ['decks/czech.json', 'fercards.json']) {
+    const before = { ...github.files };
+    github.files[path] = backup;
+    assert.match(await phone.sync(), /^Sync failed for “Czech”. The file .* should have only this deck/);
+    assert.equal(github.files[path], backup);
+    github.files = before;
+  }
+});
+
+test('a device without cards keeps the number of cards a day that it had', async t => {
+  const github = new GitHub(), phone = await device(t, { github, before: page => page.evaluate(() => localStorage.setItem('fercards-cards-a-day', '30')) });
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { name: { value: 'Czech', at: 1 } }, cards: [card('a', 'ahoj', 'hi')] });
+  await phone.connect();
+  assert.equal(await phone.chosenCardsADay(), '30');
 });
 
 test('another file in that folder is ignored', async t => {

@@ -12,6 +12,7 @@ const OLD = 'fercards.json';
 const KEY = 'fercards-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
+let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
 export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '' };
@@ -24,10 +25,11 @@ const fromBase64 = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.repl
 const problem = code => Object.assign(new Error(), { code });
 
 async function call(path, options = {}) {
-  const reply = await fetch(`https://api.github.com/repos/${settings.repo}/${path}`, {
+  const sent = fetch(`https://api.github.com/repos/${settings.repo}/${path}`, {
     cache: 'no-store', ...options,
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${settings.token}` },
   });
+  const reply = await sent.catch(() => { throw problem('offline'); });
   if (reply.ok) return reply.json();
   throw problem(reply.status);
 }
@@ -38,18 +40,19 @@ const deckAt = path => path === OLD ? FIRST : path.match(/^decks\/([\w-]+)\.json
 // The files with decks in the repository: path → sha, which changes when the file does.
 async function list() {
   const read = path => call(path).catch(e => { if (e.code === 404) return []; throw e; });  // GitHub also says 404 for an empty repository
-  const root = await read('contents'), folder = root.some(f => f.name === 'decks') ? await read('contents/decks') : [];
-  const files = new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
-  // Nothing yet. Check that it is the files that are missing and not the repository, and that nobody else can read them.
-  if (!files.size && !(await call('')).private) throw problem('public');
-  return files;
+  // Once: does the repository exist, and can nobody else read it?
+  if (!checked && !(await call('')).private) throw problem('public');
+  checked = true;
+  const root = await read('contents'), folder = root.some(f => f.name === 'decks' && f.type === 'dir') ? await read('contents/decks') : [];
+  return new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
 }
 
 async function read(path, sha) {
   if (seen.get(path)?.sha !== sha) {
     const data = JSON.parse(fromBase64((await call(`git/blobs/${sha}`)).content));  // this also works for files over 1 MB
-    const deck = readBackup(data).find(d => d.id === deckAt(path));
-    if (!deck) throw new Error('This Fercards file is damaged.');
+    const [deck, ...others] = readBackup(data);
+    // Such as a backup that was put there by hand. Writing it again would lose the rest.
+    if (others.length || deck?.id !== deckAt(path) || (path === OLD && deck.settings)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
     seen.set(path, { sha, deck });
   }
   await store.mergeIn([seen.get(path).deck], 'sync');
@@ -70,7 +73,7 @@ async function once() {
   const attempt = async (id, action) => {
     if (problems.has(id)) return;
     try { await action(); } catch (e) {
-      if (e instanceof TypeError || (e.code && !BUSY.includes(e.code))) throw e;  // no connection, or GitHub refuses
+      if (e.code && !BUSY.includes(e.code)) throw e;  // no connection, or GitHub refuses
       problems.set(id, e);
     }
   };
@@ -90,6 +93,7 @@ const REASONS = {
   403: 'GitHub refused. The token needs “Contents: read and write” for this repository.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   409: 'Another device was writing at the same time. Try again.',
+  offline: 'No connection. Your changes are safe on this device and will sync later.',
   public: 'That repository is public, so anyone could read your words. Make it private first.',
 };
 
@@ -112,7 +116,7 @@ export function sync() {
       if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
       refused = true;
-      status.problem = REASONS[e.code] ?? (e.code || !(e instanceof TypeError) ? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}` : 'No connection. Your changes are safe on this device and will sync later.');
+      status.problem = REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
     }
     status.busy = false;
     running = null;
@@ -131,6 +135,7 @@ export function soon() {
 export async function connect(repo, token) {
   const before = settings;
   await running;
+  checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   await sync();

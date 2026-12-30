@@ -205,7 +205,7 @@ export async function mergeIn(incoming, by) {
   const list = [], newDecks = [];
   let added = 0, updated = 0;
   for (const { id, settings, cards } of incoming) {
-    const mine = decks.get(id), merged = settings && (mine?.settings ? mergeDeck(mine, { settings }) : { id, settings });
+    const mine = decks.get(id)?.settings || id === FIRST ? deckOf(id) : null, merged = settings && (mine ? mergeDeck(mine, { settings }) : { id, settings });
     if (merged && !(kept.has(id) && same(merged, mine))) newDecks.push(merged);
     for (const card of cards) {
       const w = { ...card, deck: id }, mine = cardsOf(id).get(w.id);
