@@ -17,8 +17,8 @@ export function openEditor(id) {
   editing = id;
   const w = store.get(id);
   $('editor-title').textContent = w ? 'Edit word' : 'Add word';
-  $('target').value = w?.[target] ?? '';
-  $('source').value = w?.[source] ?? '';
+  $('target').value = w?.front ?? '';
+  $('source').value = w?.back ?? '';
   $('note').value = w?.note ?? '';
   $('delete').hidden = !w;
   $('form-hint').textContent = '';
@@ -33,15 +33,15 @@ export function openEditor(id) {
 
 function saveWord(event) {
   event.preventDefault();
-  const text = { [target]: $('target').value.trim(), [source]: $('source').value.trim(), note: $('note').value.trim() };
-  if (!text[target] || !text[source]) return void ($('form-hint').textContent = `Fill in both ${nameOf(target)} and ${nameOf(source)}.`);
+  const text = { front: $('target').value.trim(), back: $('source').value.trim(), note: $('note').value.trim() };
+  if (!text.front || !text.back) return void ($('form-hint').textContent = `Fill in both ${nameOf(target)} and ${nameOf(source)}.`);
   if (editing) {
     $('editor').close();
     return save(store.edit(editing, text));
   }
   save(store.add(text));
   $('form').reset();  // stay open for the next word
-  $('form-hint').textContent = `Added “${text[target]}”.`;
+  $('form-hint').textContent = `Added “${text.front}”.`;
   $('target').focus();
 }
 
@@ -49,14 +49,14 @@ function deleteWord() {
   const word = store.get(editing);
   $('editor').close();
   save(store.remove(word.id));
-  toast(`Deleted “${word[target]}”`, () => save(store.restore(word)));
+  toast(`Deleted “${word.front}”`, () => save(store.restore(word)));
 }
 
 // Say so while adding a word that is already there.
 function checkDouble() {
   const typed = plain($('target').value.trim());
-  const same = typed && [...store.words.values()].find(w => w.id !== editing && plain(w[target]) === typed);
-  $('form-hint').textContent = same ? `Already in your list: ${same[target]}, ${same[source]}` : '';
+  const same = typed && [...store.words.values()].find(w => w.id !== editing && plain(w.front) === typed);
+  $('form-hint').textContent = same ? `Already in your list: ${same.front}, ${same.back}` : '';
 }
 
 $('form').addEventListener('submit', saveWord);

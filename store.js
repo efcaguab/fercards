@@ -1,30 +1,34 @@
-// Keeps the words on this device, in the browser's own database (IndexedDB).
+// Keeps the cards on this device, in the browser's own database (IndexedDB).
 //
-// A word: { id, cs, en, note, from: 'mochi' | 'me', added, changed, f, r }
-//   cs, en   its text in both languages, see languages.js
+// A card: { deck, id, front, back, note, from: 'mochi' | 'me', added, changed, f, r }
+//   deck     the id of its deck. An id of a card belongs to one deck, so another deck can have the same one
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
-// A deleted word stays as { id, deleted: true, changed }, so that a sync or an
+// A deleted card stays as { deck, id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
-import { source, target } from './languages.js';
+import { toCard } from './format.js';
 import { rescheduled } from './schedule.js';
+
+const DECK = 'czech';  // the only deck so far. Every device has to use the same id for it
 
 // An iPhone can drop the connection to the database while the app is in the background, and then
 // every use of it fails. So something that fails gets one more try, with a new connection.
 let connection = null;
 
 const connect = () => new Promise((resolve, reject) => {
-  const open = indexedDB.open('fercards', 1);
+  const open = indexedDB.open('fercards-2', 1);
   open.onupgradeneeded = () => {
-    const stored = open.result.createObjectStore('words', { keyPath: 'id' });
+    const stored = open.result.createObjectStore('cards', { keyPath: ['deck', 'id'] }), kept = open.result.createObjectStore('decks', { keyPath: 'id' });
+    for (const d of decks.values()) kept.put(d);
     for (const w of all.values()) stored.put(w);  // if the phone cleared the database while the app was open
   };
   open.onsuccess = () => resolve(open.result);
   open.onerror = () => reject(open.error);
 });
 
-// Does something with the stored words. Resolves with its result once that is safely stored.
-// One at a time, so that a second try can't put an older copy of a word over a newer one.
+// Does something with the stored cards and decks. An action that reads returns a function that gives the result.
+// Resolves with that once everything is safely stored.
+// One at a time, so that a second try can't put an older copy of a card over a newer one.
 let last = Promise.resolve();
 function use(mode, action) {
   const result = last.then(() => attempt(mode, action));
@@ -37,8 +41,8 @@ async function attempt(mode, action, tries = 2) {
   try {
     const db = await current;
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction('words', mode), request = action(tx.objectStore('words'));
-      tx.oncomplete = () => resolve(request?.result);
+      const tx = db.transaction(['cards', 'decks'], mode), result = action(tx.objectStore('cards'), tx.objectStore('decks'));
+      tx.oncomplete = () => resolve(result?.());
       tx.onerror = tx.onabort = e => reject(tx.error ?? e.target.error);
       tx.commit?.();  // at once, so that it also counts when the app closes right now
     });
@@ -49,8 +53,27 @@ async function attempt(mode, action, tries = 2) {
   }
 }
 
-let all = new Map();             // id → word, deleted ones included
-export let words = new Map();    // id → word, the ones to show
+// The database from before there were decks, `fercards`. Its words become the first deck. This happens once, when
+// that deck isn't there yet. The app never changes that database, so its words are still there if the older
+// version has to come back. What a window with the older version does after this only comes in through a sync.
+const readOld = () => new Promise((resolve, reject) => {
+  const open = indexedDB.open('fercards');
+  let missing = false;
+  open.onupgradeneeded = () => { missing = true; open.transaction.abort(); };  // don't make it
+  open.onerror = () => missing ? resolve([]) : reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result, close = then => value => { db.close(); then(value); };
+    try {
+      const tx = db.transaction('words'), read = tx.objectStore('words').getAll();
+      tx.oncomplete = close(() => resolve(read.result.map(toCard)));
+      tx.onerror = tx.onabort = close(() => reject(tx.error ?? read.error));
+    } catch (e) { close(reject)(e); }
+  };
+});
+
+let decks = new Map();           // id → deck: { id }
+let all = new Map();             // id → card, deleted ones included
+export let words = new Map();    // id → card, the ones to show
 const listeners = [];
 
 export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load'
@@ -62,43 +85,55 @@ function refresh(by) {
   for (const fn of listeners) fn(by);
 }
 
-// Reads the words again. Resolves with false when they can't be opened.
+// Reads the cards again. Resolves with false when they can't be opened.
 let changes = 0;
 export async function load() {
-  let list, before;
+  let cardList, deckList, old, before;
   try {
     do {  // a change that is made meanwhile isn't in what was read
       before = changes;
-      list = await use('readonly', words => words.getAll());
+      [cardList, deckList] = await use('readonly', (cards, decks) => {
+        const both = [cards.getAll(), decks.getAll()];
+        return () => both.map(request => request.result);
+      });
+      old = deckList.length ? [] : await readOld().catch(readOld);  // one more try, as above
     } while (changes !== before);
   } catch (e) {
     console.error(e);
     return false;
   }
-  all = new Map(list.map(w => [w.id, rescheduled(w)]));
+  all = new Map(cardList.map(w => [w.id, rescheduled(w)]));
+  decks = new Map(deckList.map(d => [d.id, d]));
+  // On a new device, the deck is there from the first load that finds cards.
+  // If this can't be stored, the words show, and the next load tries again.
+  if (!decks.size && (old.length || all.size)) await mergeIn(old, 'load', [{ id: DECK }]).catch(e => { decks.clear(); console.error(e); });
   refresh('load');
   return true;
 }
 
 // Shows the change at once and resolves when it is safely stored.
-function put(list, by) {
+function put(list, by, newDecks = []) {
   changes++;
+  for (const d of newDecks) decks.set(d.id, d);
   for (const w of list) all.set(w.id, w);
   refresh(by);
-  return use('readwrite', words => { for (const w of list) words.put(w); });
+  return use('readwrite', (cards, decks) => {
+    for (const d of newDecks) decks.put(d);
+    for (const w of list) cards.put(w);
+  });
 }
 
 export function add(text) {
   const now = Date.now();
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-  return put([{ id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
+  return put([{ deck: DECK, id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
 }
 export const edit = (id, text) => put([{ ...all.get(id), ...text, changed: Date.now() }], 'user');
 export const setState = (id, dir, state) => put([{ ...all.get(id), [dir]: state }], 'user');
-export const remove = id => put([{ id, deleted: true, changed: Date.now() }], 'user');
+export const remove = id => put([{ deck: DECK, id, deleted: true, changed: Date.now() }], 'user');
 export const restore = word => put([{ ...word, changed: Date.now() }], 'user');
 
-// Two copies of the same word: the newest text wins, and separately for each
+// Two copies of the same card: the newest text wins, and separately for each
 // direction the newest answer wins. Answers from before the winner's first one
 // (such as Mochi history imported later) are kept in its log, and count for when
 // the card is due.
@@ -114,32 +149,19 @@ export function mergeWord(a, b) {
   return rescheduled(merged);
 }
 
-// Brings in words from a file or a sync. Returns how many were added and updated.
-export async function mergeIn(incoming, by) {
+// Brings in cards from a file, a sync, or the older database. Returns how many were added and updated.
+export async function mergeIn(incoming, by, newDecks = []) {
   const list = [];
   let added = 0, updated = 0;
-  for (const w of incoming) {
+  for (const card of incoming) {
+    const w = { deck: DECK, ...card };
     const mine = all.get(w.id);
+    if (mine && JSON.stringify(mine) === JSON.stringify(w)) continue;  // saves working out its due dates
     const merged = mine ? mergeWord(mine, w) : rescheduled(w);
     if (mine && JSON.stringify(merged) === JSON.stringify(mine)) continue;
     list.push(merged);
     if (!mine) added += w.deleted ? 0 : 1; else updated++;
   }
-  if (list.length) await put(list, by);
+  if (list.length || newDecks.length) await put(list, by, newDecks);
   return { added, updated };
 }
-
-// Checks that a file really holds words before it is brought in.
-export function readBackup(data) {
-  if (data?.app !== 'fercards' || !Array.isArray(data.words)) throw new Error('This is not a Fercards file.');
-  const okAnswer = a => Array.isArray(a) && Number.isInteger(a[0]) && [0, 1, 2].includes(a[1]);
-  const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));
-  for (const w of data.words) {
-    if (typeof w?.id !== 'string' || !Number.isFinite(w.changed) ||
-        !(w.deleted || (typeof w[target] === 'string' && typeof w[source] === 'string' && okState(w.f) && okState(w.r)))) {
-      throw new Error('This Fercards file is damaged.');
-    }
-  }
-  return data.words;
-}
-export const makeBackup = () => ({ app: 'fercards', version: 1, words: everything() });

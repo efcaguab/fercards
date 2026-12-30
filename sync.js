@@ -4,6 +4,7 @@
 // anything is new. The key is a GitHub token that can only reach that repository.
 // It is kept on this device and sent only to api.github.com.
 import * as store from './store.js';
+import { makeBackup, readBackup } from './format.js';
 
 const KEY = 'fercards-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
@@ -35,12 +36,13 @@ async function once() {
   if (file) {
     // GitHub leaves the content out for files over 1 MB; those are read another way.
     const content = file.content || (await call(`git/blobs/${file.sha}`)).content;
-    remote = store.readBackup(JSON.parse(fromBase64(content)));
-    await store.mergeIn(remote, 'sync');
+    const data = JSON.parse(fromBase64(content));
+    await store.mergeIn(readBackup(data), 'sync');
+    remote = data.words;
   }
-  const mine = store.everything(), theirs = new Map(remote.map(w => [w.id, JSON.stringify(w)]));
-  if (mine.some(w => theirs.get(w.id) !== JSON.stringify(w))) {
-    await call('contents/fercards.json', { method: 'PUT', body: JSON.stringify({ message: 'Sync', content: toBase64(JSON.stringify(store.makeBackup())), ...(file && { sha: file.sha }) }) });
+  const mine = makeBackup(store.everything()), theirs = new Map(remote.map(w => [w.id, JSON.stringify(w)]));
+  if (mine.words.some(w => theirs.get(w.id) !== JSON.stringify(w))) {
+    await call('contents/fercards.json', { method: 'PUT', body: JSON.stringify({ message: 'Sync', content: toBase64(JSON.stringify(mine)), ...(file && { sha: file.sha }) }) });
   }
 }
 

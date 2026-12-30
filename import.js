@@ -1,8 +1,7 @@
 // Reads words from a file: a Fercards export (.json), a Mochi export (.mochi),
 // or a Mochi markdown export (.zip).
-import { source, target } from './languages.js';
+import { readBackup } from './format.js';
 import { today } from './schedule.js';
-import { readBackup } from './store.js';
 
 // Returns { words, skipped } or throws an Error with a message to show.
 export async function readFile(file) {
@@ -113,7 +112,7 @@ export function decodeTransit(json) {
 
 const newWord = (id, text) => ({ id, ...text, from: 'mochi', added: 0, changed: 0, f: null, r: null });
 
-// Splits the text of a card into both languages and a note, or null if it has no two sides.
+// Splits the text of a card into its front, its back and a note, or null if it has no two sides.
 export function parseCard(markdown) {
   const sides = markdown.replace(/<speech[^>]*>[^]*?<\/speech>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').split(/\n\s*---\s*\n/);
   if (sides.length < 2) return null;
@@ -126,7 +125,7 @@ export function parseCard(markdown) {
   let front = clean(sides[0]).replace(/^#+\s*/gm, '');
   if (front.includes('_coll._')) { front = front.replace('_coll._', '').trim(); notes.push('colloquial'); }
   const back = clean(sides.slice(1).join('\n'));
-  return front && back ? { [target]: front, [source]: back, note: notes.join(', ') } : null;
+  return front && back ? { front, back, note: notes.join(', ') } : null;
 }
 
 // Mochi's review dates are whole days, so rounding finds the day in any time zone.
@@ -152,7 +151,7 @@ function fromMochi(data) {
     const front = fields.find(([id]) => id === 'name')?.[1] ?? card.name;
     const back = fields.filter(([id]) => id !== 'name').map(([, v]) => v).join('\n');
     const text = parseCard(card.content || '') || (front && back ? parseCard(`${front}\n---\n${back}`) : null);
-    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
+    const key = text && `${text.front}\n${text.back}`.toLowerCase();
     if (!text || card['trashed?'] || card['archived?'] || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     const id = String(card.id ?? key).replace(/^:/, '');
@@ -167,7 +166,7 @@ async function fromMarkdown(files) {
   let skipped = 0;
   for (const file of files) {
     const text = parseCard(await file.text());
-    const key = text && `${text[target]}\n${text[source]}`.toLowerCase();
+    const key = text && `${text.front}\n${text.back}`.toLowerCase();
     if (!text || texts.has(key)) { skipped++; continue; }
     texts.add(key);
     words.push(newWord(file.name.split('/').pop().split(' - ')[0].replace(/\.md$/, ''), text));
