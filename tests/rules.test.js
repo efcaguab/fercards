@@ -159,6 +159,15 @@ test('while enough cards are due, no new ones come', () => {
   assert.equal(countNew(busy().round(TODAY)), 0);
 });
 
+test('when both directions of a word are due, the second one waits for another round, and a new card takes the place', () => {
+  const learner = new Learner(word('a', '', ''), many('new', 40, 'me'));
+  for (const card of ['a f', 'a r']) learner.answer(card, true, TODAY - 50);
+  const round = learner.round(TODAY), [first] = round;
+  assert.deepEqual([round.length, wordOf(first), countNew(round)], [20, 'a', 19]);
+  for (const card of round) learner.answer(card, true, TODAY);
+  assert.equal(wordOf(learner.round(TODAY, { goal: 40 })[0]), 'a');
+});
+
 test('a due card of a word comes before the other, new direction of that word', () => {
   const learner = new Learner(word('a', '', '', { from: 'me' }));
   learner.answer('a f', false, TODAY - 1);

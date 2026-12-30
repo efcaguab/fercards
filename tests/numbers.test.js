@@ -7,7 +7,7 @@ import { answered, nouns, word } from './helpers/words.js';
 
 const DATE = '2027-01-10T12:00+01:00';
 const fresh = n => Array.from({ length: n }, (_, i) => word(`new${i}`, `nové${i}`, `new${i}`, { from: 'me' }));
-const due = n => nouns(n, { f: answered({ '2026-12-01': true }), r: answered({ '2026-12-01': true }) });
+const due = n => nouns(n, { f: answered({ '2026-12-01': true }), r: answered({ '2027-01-09': true }) });  // only one direction is due
 const answer = async (phone, n) => { for (let i = 0; i < n; i++) await phone.answer(true); };
 const kinds = cards => cards.map(card => card.name.startsWith('new') ? 'new' : 'due');
 
