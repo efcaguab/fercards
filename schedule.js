@@ -22,7 +22,6 @@ const TARGET = 0.9;      // chance of still knowing a card when it comes back; h
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
 export const ROUND_SIZE = 20;  // cards a day, until you choose another number; more only when you ask for another round
-export const NEW_A_DAY = 5;    // the same for how many of those can be new cards
 const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 
@@ -122,8 +121,7 @@ export function available(words, day, asked = DIRECTIONS) {
   return { due, fresh };
 }
 
-// The cards answered on a day, on any device: [{ id, dir, isNew, knew, again, at }].
-//   isNew  whether it was answered for the first time ever that day
+// The cards answered on a day, on any device: [{ id, dir, knew, again, at }].
 //   knew   whether the first answer of that day was right
 //   again  true when forgotten and not yet recalled
 //   at     when it was answered last, in milliseconds
@@ -132,37 +130,32 @@ export function answeredOn(words, day) {
   for (const [id, w] of words) {
     for (const dir of DIRECTIONS) {
       if (lastSeen(w[dir]) !== day) continue;
-      cards.push({ id, dir, isNew: w[dir].log[0][0] === day, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again, at: w[dir].at });
+      cards.push({ id, dir, knew: w[dir].log.find(([d]) => d === day)[1] > 0, again: w[dir].again, at: w[dir].at });
     }
   }
   return cards;
 }
 
-// The cards left to do in a round of `size` cards, of which `newSize` can be new: first due ones, then
-// new ones, and last the ones forgotten today and not yet recalled: [{ id, dir, missed }]. This follows
+// The cards left to do in a round of `size` cards: first due ones, then new ones, and last
+// the ones forgotten today and not yet recalled: [{ id, dir, missed }]. This follows
 // from the answers alone, so closing the app or changing device doesn't start the day over.
 // A word appears in one direction per round, so that one card doesn't give away the
 // other. For the same reason its other direction waits until you ask for another round.
 //   earlier  the cards that were answered today before this round, by cardKey; none in the first round
 //   current  the card on the screen, which stays first if it can still be reviewed, also when the round is full
 //   asked    the directions that you practise. Today's answers in the other one still count
-export function makeRound(words, day, { size, newSize, earlier = new Set(), current = null, asked = DIRECTIONS }) {
+export function makeRound(words, day, { size, earlier = new Set(), current = null, asked = DIRECTIONS }) {
   const { due, fresh } = available(words, day, asked);
   const answered = answeredOn(words, day), inRound = answered.filter(c => !earlier.has(cardKey(c.id, c.dir)));
   const missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
   const used = new Set([...missed, ...inRound].map(c => c.id)), cards = [];
-  let places = size - inRound.length, newPlaces = newSize - inRound.filter(c => c.isNew).length;
-  const take = ({ id, dir, isNew }) => {
-    const full = places <= 0 || (isNew && newPlaces <= 0);
-    if (used.has(id) || (full && !isCurrent({ id, dir }))) return;
-    used.add(id);
-    cards.push({ id, dir, missed: false });
-    places--;
-    if (isNew) newPlaces--;
-  };
-  const all = [...due, ...fresh.map(card => ({ ...card, isNew: true }))];
-  for (const card of [...all.filter(isCurrent), ...all]) take(card);
+  const all = [...due, ...fresh];
+  for (const card of [...all.filter(isCurrent), ...all]) {
+    if (used.has(card.id) || (inRound.length + cards.length >= size && !isCurrent(card))) continue;
+    used.add(card.id);
+    cards.push({ ...card, missed: false });
+  }
   cards.push(...missed.map(({ id, dir }) => ({ id, dir, missed: true })));
   return [...cards.filter(isCurrent), ...cards.filter(c => !isCurrent(c))];
 }

@@ -124,9 +124,6 @@ progress::-moz-progress-bar { background: var(--ink) }
 #levels { display: flex; gap: 3px; height: 14px }
 #levels i { border-radius: 3px; min-width: 4px }
 #levels .known { background: var(--blue) } #levels .learning { background: var(--yellow) } #levels .new { background: var(--line) }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
-.pair label { font-size: 15px; color: var(--soft) }
-.pair select { margin-top: 4px; color: var(--ink); font-size: 18px }
 form { display: grid; gap: 14px }
 form ol { margin: 0; padding-left: 1.3em }
 form label { font-size: 15px; color: var(--soft) }

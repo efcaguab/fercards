@@ -20,11 +20,10 @@ class Learner {
     return w[direction].d;
   }
   // The cards that are left to do on a day. `goal` is higher than 20 after asking for another round, which has the rest of them.
-  // `newGoal` is how many of them can be new, here as many as there are places.
-  round(day, { goal = 20, newGoal = goal, onScreen, asked } = {}) {
+  round(day, { goal = 20, onScreen, asked } = {}) {
     const [id, dir] = onScreen?.split(' ') ?? [], again = goal > 20;
     const earlier = new Set(again ? schedule.answeredOn(this.words, day).map(c => schedule.cardKey(c.id, c.dir)) : []);
-    return schedule.makeRound(this.words, day, { size: again ? goal - 20 : goal, newSize: newGoal, earlier, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
+    return schedule.makeRound(this.words, day, { size: again ? goal - 20 : goal, earlier, current: onScreen && { id, dir }, asked }).map(card => `${card.id} ${card.dir}`);
   }
 }
 
@@ -160,19 +159,6 @@ test('while enough cards are due, no new ones come', () => {
   assert.equal(countNew(busy().round(TODAY)), 0);
 });
 
-test('a day has no more new cards than you chose, however the day goes', () => {
-  const learner = new Learner(many('new', 40, 'me'), many('due', 10, 'mochi'));
-  for (let i = 0; i < 10; i++) learner.answer(`due${i} f`, true, TODAY - 50);
-  assert.deepEqual([0, 1, 5, 20].map(newGoal => countNew(learner.round(TODAY, { newGoal }))), [0, 1, 5, 10]);
-  const round = learner.round(TODAY, { newGoal: 5 }), [first] = round.filter(card => card.startsWith('new'));
-  assert.equal(round.length, 15);
-  learner.answer(first, false, TODAY);
-  assert.deepEqual(learner.round(TODAY, { newGoal: 5 }), [...round.filter(card => card !== first), first], 'a forgotten one takes one place');
-  for (const card of [first, ...round.filter(card => card !== first)]) learner.answer(card, true, TODAY);
-  assert.deepEqual(learner.round(TODAY, { newGoal: 5 }), []);
-  assert.equal(countNew(learner.round(TODAY + 1, { newGoal: 5 }).filter(card => card !== first)), 5);
-});
-
 test('a due card of a word comes before the other, new direction of that word', () => {
   const learner = new Learner(word('a', '', '', { from: 'me' }));
   learner.answer('a f', false, TODAY - 1);
@@ -180,16 +166,10 @@ test('a due card of a word comes before the other, new direction of that word', 
 });
 
 test('the card on the screen keeps its place when other cards come before it', () => {
-  const learner = new Learner(many('new', 20, 'me')), [onScreen] = learner.round(TODAY, { newGoal: 5 });
+  const learner = new Learner(many('new', 40, 'me')), [onScreen] = learner.round(TODAY);
   for (const w of busy().words.values()) if (w.id.startsWith('due')) learner.add(w);
-  const round = learner.round(TODAY, { newGoal: 5, onScreen });
+  const round = learner.round(TODAY, { onScreen });
   assert.deepEqual([round.length, round[0], countNew(round)], [20, onScreen, 1]);
-});
-
-test('a new card that is on the screen is one of the new ones of that day', () => {
-  const learner = new Learner(many('new', 20, 'me')), onScreen = learner.round(TODAY, { newGoal: 5 })[2];
-  const round = learner.round(TODAY, { newGoal: 5, onScreen });
-  assert.deepEqual([round[0], round.length], [onScreen, 5]);
 });
 
 test('with one direction, only that one is asked, and today’s answers in the other one still count', () => {

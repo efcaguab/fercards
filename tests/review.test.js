@@ -105,7 +105,7 @@ test('forgotten cards come back at the end of the round, until you know them', a
     assert.deepEqual([card.name, card.position, card.last], [name, position, 'Forgot today']);
     await phone.answer(knew);
   }
-  assert.match(await phone.text(), /Done for today[^]*You knew 3 and forgot 2 today/);
+  assert.match(await phone.text(), /Round done[^]*You knew 3 and forgot 2 today/);
 });
 
 test('the bar fills up with the cards you know, and is red for the missed ones', async t => {

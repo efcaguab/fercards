@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { DIRECTION, source, target } from '../languages.js';
-import { DAY_SIZES, NEW_SIZES, ask, asked, cardsADay, chooseCardsADay, chooseNewADay, newADay } from '../settings.js';
+import { DAY_SIZES, ask, asked, cardsADay, chooseCardsADay } from '../settings.js';
 import { $, click, count, toast } from './shared.js';
 
 async function exportFile() {
@@ -41,7 +41,6 @@ async function importFile() {
 export function draw() {
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
-  $('new-size').value = newADay();
   const { on, repo, busy, last, problem } = sync.status;
   $('sync-status').hidden = !on && !busy && !problem;
   $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
@@ -59,9 +58,7 @@ async function connectSync(event) {
 for (const dir in DIRECTION) $('directions').add(new Option(`Only ${DIRECTION[dir]}`, dir));
 $('directions').addEventListener('change', () => ask($('directions').value));
 for (const n of DAY_SIZES) $('day-size').add(new Option(n));
-for (const n of NEW_SIZES) $('new-size').add(new Option(n || 'None', n));
 $('day-size').addEventListener('change', () => chooseCardsADay(Number($('day-size').value)));
-$('new-size').addEventListener('change', () => chooseNewADay(Number($('new-size').value)));
 click('export', exportFile);
 $('file').addEventListener('change', importFile);
 click('sync-now', () => sync.sync());

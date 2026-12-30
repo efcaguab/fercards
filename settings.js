@@ -1,5 +1,5 @@
 // What you chose on the Data screen. It is kept on this device only.
-import { DIRECTIONS, NEW_A_DAY, ROUND_SIZE } from './schedule.js';
+import { DIRECTIONS, ROUND_SIZE } from './schedule.js';
 
 const KEY = 'fercards-direction';  // 'f' or 'r' for only that direction; anything else means both
 let changed = () => {};
@@ -15,24 +15,15 @@ export function ask(choice) {
   changed();
 }
 
-// How many cards a day has, and how many of those can be new.
+// How many cards a day has.
 export const DAY_SIZES = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
-export const NEW_SIZES = [0, 1, 2, 3, 4, ...DAY_SIZES];
-const DAY_KEY = 'fercards-cards-a-day', NEW_KEY = 'fercards-new-a-day';
+const DAY_KEY = 'fercards-cards-a-day';
 
-const stored = (key, sizes, otherwise) => sizes.find(n => String(n) === localStorage.getItem(key)) ?? otherwise;
-let daySize = stored(DAY_KEY, DAY_SIZES, ROUND_SIZE), newSize = stored(NEW_KEY, NEW_SIZES, NEW_A_DAY);
+let daySize = DAY_SIZES.find(n => String(n) === localStorage.getItem(DAY_KEY)) ?? ROUND_SIZE;
 export const cardsADay = () => daySize;
-export const newADay = () => newSize;
 
 export function chooseCardsADay(n) {
   daySize = n;
   localStorage.setItem(DAY_KEY, n);
-  changed();
-}
-
-export function chooseNewADay(n) {
-  newSize = n;
-  localStorage.setItem(NEW_KEY, n);
   changed();
 }
