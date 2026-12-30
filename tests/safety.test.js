@@ -77,7 +77,7 @@ test('an answer that you give while the words are read again is kept', async t =
   await eventually(() => phone.answers(), { [name]: [true] });
   assert.equal(await phone.position(), '2 of 3');
   // What the app holds in memory is written with the next change to that word.
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord((await phone.stored()).find(w => w.id === name.split(' ')[0]).cs);
   await phone.fill({ note: 'new' });
   await phone.press('Save');

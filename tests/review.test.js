@@ -137,7 +137,7 @@ test('Undo takes back the last answers one by one, also after the end of the rou
 
 test('on a computer the keys do the same: Space shows, ← forgot, → knew it, Z undoes', async t => {
   const computer = await device(t, { computer: true, words: nouns(3) });
-  await computer.go('Words');
+  await computer.go('Cards');
   await computer.go('Review');  // the button that was clicked must not take the keys
   const first = await computer.card();
   for (const key of ['ArrowRight', 'ArrowLeft', 'z']) await computer.key(key);
@@ -191,7 +191,7 @@ test('Undo leaves a word alone that was deleted after its answer', async t => {
     await computer.answer(true);
   }
   const [gone, back] = cards.map(card => card.name);
-  await computer.go('Words');
+  await computer.go('Cards');
   await computer.openWord(words.find(w => w.id === gone.split(' ')[0]).cs);
   await computer.press('Delete');
   const deleted = async () => (await computer.stored()).find(w => w.id === gone.split(' ')[0]);
@@ -304,8 +304,8 @@ test('when nothing is due, the app says when the next cards come', async t => {
 
 test('without words, the app helps you to start', async t => {
   const phone = await device(t, { before: page => page.addInitScript(() => { navigator.standalone = false; }) });
-  assert.match(await phone.text(), /No words yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
-  await phone.press('Add a word');
+  assert.match(await phone.text(), /No cards yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
+  await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });
   await phone.press('Save');
   await phone.press('Close');

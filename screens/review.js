@@ -2,10 +2,10 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
-import { canSpeak, speak, speakAfter, stop } from '../speech.js';
+import { canSpeak, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
-import { DIRECTION, genderOf, nameOf, source, target } from '../languages.js';
-import { cardsADay } from '../settings.js';
+import { genderOf, nameOf } from '../languages.js';
+import { cardsADay, setting } from '../settings.js';
 import { openEditor } from './form.js';
 import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
 import { swipeable } from './swipe.js';
@@ -24,36 +24,36 @@ export function draw() {
 
 const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
-// The side in the language you learn has the colour of the gender and the speaker button, the other side has the note.
+// A side that is read aloud has the speaker button, and the colour of the gender if the language has one. The back has the note.
 function side(el, w, face) {
-  const learned = face === 'front', text = w[face];
-  el.className = learned ? `target ${genderOf(text)}` : '';
-  el.lang = learned ? target : source;
-  el.innerHTML = `<strong>${esc(text)}</strong>` + (!learned && w.note ? `<small>${esc(w.note)}</small>` : '') +
-    (learned && canSpeak ? `<button type="button" data-speak aria-label="Hear the ${nameOf(target)}">${SPEAKER}</button>` : '');
+  const language = setting(face), text = w[face];
+  el.className = `${face} ${genderOf(text, language)}`;
+  el.lang = language;
+  el.innerHTML = `<strong>${esc(text)}</strong>` + (face === 'back' && w.note ? `<small>${esc(w.note)}</small>` : '') +
+    (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 
+const aloud = (card, face) => ({ card, text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
+
 function drawCard(card, { known, missed, left, canUndo }) {
-  const w = store.get(card.id), forward = card.dir === 'f', total = known + missed + left;
+  const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
   $('position').textContent = card.missed ? `Missed: ${missed} left` : `${known + missed + 1} of ${total}`;
   $('progress').max = total;
   $('progress').value = known;
   $('progress').style.setProperty('--answered', `${100 * (known + missed) / total}%`);  // the missed part is red
-  $('direction').textContent = DIRECTION[card.dir];
+  $('direction').textContent = setting('name');
   $('last').textContent = lastText(w[card.dir]);
-  side($('question'), w, forward ? 'front' : 'back');
-  if (card.shown) side($('reply'), w, forward ? 'back' : 'front');
+  side($('question'), w, question);
+  if (card.shown) side($('reply'), w, reply);
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').textContent = forward ? 'What does it mean?' : `How do you say it in ${nameOf(target)}?`;
+    $('reply').textContent = 'What’s on the other side?';
   }
-  // Read it aloud once, as soon as it shows: with the question, or with the answer.
-  if (!card.read && (forward || card.shown) && !$('editor').open) {
-    card.read = true;
-    speakAfter(soundLeft(), w.front);
-  }
+  // Read each side aloud once, as soon as it shows. The question may still be waiting then, and goes first.
+  const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
+  if (!unread.every(waits) && !$('editor').open) speakAfter(soundLeft(), unread);
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
@@ -105,11 +105,13 @@ function another() {
 }
 
 // The speaker button. It is on the side that it reads, so it can't give away an answer.
-function hear() {
-  if (round.card) speak(store.get(round.card.id).front, () => toast(`No working ${nameOf(target)} voice on this device.`));
+function hear(face) {
+  if (!round.card) return;
+  if (round.card.shown) round.card.read = { front: true, back: true };  // only this one now
+  speak([aloud(round.card, face)], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
 }
 
-click('card', e => { if (e.target.closest('[data-speak]')) hear(); else show(); });
+click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
 click('show', show);
 click('forgot', () => answer(false));
 click('knew', () => answer(true));

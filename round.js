@@ -11,7 +11,7 @@ import { asked, cardsADay } from './settings.js';
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
 //   missed  forgotten today, and not yet recalled
 //   shown   whether its answer shows
-//   read    whether its Czech was read aloud
+//   read    the sides that were read aloud: { front: true, back: true }
 export let card;
 let day;      // the day that all of this is about
 let earlier;  // the cards that were answered that day before this round. A word comes only once in a round
@@ -32,7 +32,7 @@ export function now() {
   if (day !== today()) startDay();
   const cards = makeRound(store.words, day, { size: cardsADay(), earlier, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
-  card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: false };
+  card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: {} };
   const missed = cards.filter(c => c.missed).length;
   return { known: answeredOn(store.words, day).filter(c => !c.again || !asked().includes(c.dir)).length, missed, left: cards.length - missed, canUndo: canUndo() };
 }

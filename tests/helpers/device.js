@@ -82,7 +82,7 @@ export async function device(t, { computer = false, words, date, github, voices 
   return it;
 }
 
-const FIELDS = { cs: 'Czech', en: 'English', note: 'Note' };  // the boxes in the form for a word
+const FIELDS = { cs: 'Front', en: 'Back', note: 'Note' };  // the boxes in the form for a card
 
 class Device {
   constructor(page, context, computer) { Object.assign(this, { page, context, computer }); }
@@ -90,7 +90,8 @@ class Device {
   // ---------- What a person sees ----------
 
   // The card on the screen, or null when there is none. `answer` is null while it is covered.
-  // `name` says which card it is, such as "w3 f". That is not on the screen.
+  // `name` says which card it is, such as "w3 f", and `direction` which side is the question, as in a deck with
+  // Czech on the front and English on the back. These two are not on the screen, `deck` is.
   async card() {
     const card = await this.page.evaluate(() => {
       const find = id => document.getElementById(id), text = el => el?.innerText.trim() ?? '';
@@ -99,12 +100,13 @@ class Device {
         question: text(find('question').querySelector('strong')),
         answer: find('show').checkVisibility() ? null : text(find('reply').querySelector('strong')),
         note: text(document.querySelector('#card small')),
-        direction: text(find('direction')), last: text(find('last')), position: text(find('position')),
+        deck: text(find('direction')), last: text(find('last')), position: text(find('position')),
       };
     });
     if (!card) return null;
     const w = (await this.stored()).find(w => [w.cs, w.en].includes(card.question));
-    return { ...card, name: `${w?.id} ${card.direction.startsWith('Czech') ? 'f' : 'r'}` };
+    const forward = w?.cs === card.question;
+    return { ...card, name: `${w?.id} ${forward ? 'f' : 'r'}`, direction: forward ? 'Czech → English' : 'English → Czech' };
   }
   position = async () => (await this.card())?.position;
 
@@ -116,7 +118,7 @@ class Device {
 
   // The colour of the Czech side or the edge of the card, as a person would call it.
   async colour(part) {
-    const [selector, property] = { czech: ['#card .target', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
+    const [selector, property] = { czech: ['#card .front', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
     const rgb = await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
     const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
     if (!visible) return 'none';
@@ -135,7 +137,7 @@ class Device {
 
   keyboardIsUp = () => this.page.evaluate(() => document.activeElement.matches('input, textarea'));
 
-  // The list on the Words screen: { cs, en, when }.
+  // The list on the Cards screen: { cs, en, when }.
   rows = () => this.page.locator('#rows button').evaluateAll(rows => rows.map(row => {
     const [cs, , en, when] = row.children;
     return { cs: cs.innerText, en: en.innerText, when: when.innerText };
@@ -156,7 +158,7 @@ class Device {
   key = name => this.page.keyboard.press(name);
   tapCard = () => this.tap(this.page.locator('#direction'));
 
-  async go(screen) {  // Review, Words, Add, History or Data
+  async go(screen) {  // Review, Cards, Add a card, History or Settings
     if (await this.sees('Menu')) await this.press('Menu');
     await this.tap(this.button(screen, this.page.locator('nav')));
   }
@@ -196,9 +198,11 @@ class Device {
     await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: x === undefined ? [] : [{ x, y }] });
   }
 
-  practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
-  cardsADay = async n => { await this.go('Data'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
-  chosenCardsADay = async () => { await this.go('Data'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
+  practise = async directions => { await this.go('Settings'); await this.page.getByLabel('Practise').selectOption(directions); };
+  // A side is 'front' or 'back'. Without a language it isn't read.
+  readAloud = async (side, language = 'Don’t read') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
+  cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
+  chosenCardsADay = async () => { await this.go('Settings'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
   dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);
@@ -206,18 +210,18 @@ class Device {
   fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
   form = () => this.page.getByRole('dialog').innerText();
 
-  // Reads a file with the Import button, which is on the Data screen and on the first one. Returns the message about it.
+  // Reads a file with the Import button, which is on the Settings screen and on the first one. Returns the message about it.
   async importFile(content, name = 'words.json') {
-    if (!await this.sees('Import a file')) await this.go('Data');
+    if (!await this.sees('Import')) await this.go('Settings');
     const chooser = this.page.waitForEvent('filechooser');
-    await this.press('Import a file');
+    await this.press('Import');
     await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
     await eventually(async () => ['', 'Reading the file…'].includes(await this.message()), false);
     return this.message();
   }
   // Presses "Save a file". Returns its name and what is in it.
   async saveFile() {
-    await this.go('Data');
+    await this.go('Settings');
     const download = this.page.waitForEvent('download');
     await this.press('Save a file');
     return { name: (await download).suggestedFilename(), text: await readFile(await (await download).path(), 'utf8') };
@@ -236,15 +240,15 @@ class Device {
 
   // ---------- Sync ----------
 
-  // Fills in the form on the Data screen. Returns what the screen says then.
+  // Fills in the form on the Settings screen. Returns what the screen says then.
   async connect({ repository = 'me/words', token = 'good' } = {}) {
-    await this.go('Data');
+    await this.go('Settings');
     await this.page.getByLabel('Repository').fill(repository);
     await this.page.getByLabel('Token').fill(token);
     await this.press('Connect');
     return this.syncResult();
   }
-  sync = async () => { await this.go('Data'); await this.press('Sync now'); return this.syncResult(); };
+  sync = async () => { await this.go('Settings'); await this.press('Sync now'); return this.syncResult(); };
   async syncResult() {
     const status = this.page.locator('#sync-status');
     await eventually(async () => await status.isVisible() && await status.innerText() !== 'Syncing…', true);

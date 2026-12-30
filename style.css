@@ -64,14 +64,14 @@ progress::-moz-progress-bar { background: var(--ink) }
 @media (pointer: coarse) { #card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none } } /* holding the card before a swipe would select its text */
 #card.to-right { border-color: var(--green) } #card.to-left { border-color: var(--red) }
 #meta { display: flex; justify-content: space-between; gap: 12px; padding: 7px 14px; font-size: 14px; color: var(--soft) }
-#direction { color: var(--ink); font-weight: 500; white-space: nowrap }
-#last { text-align: right }
+#direction { color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#last { flex: none; text-align: right }
 #card section { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 14px; gap: 6px; overflow: auto; background: var(--blank) }
 #card strong { font-weight: 500; font-size: clamp(26px, 8vw, 40px); line-height: 1.15; white-space: pre-line; overflow-wrap: anywhere }
 #card small { font-size: 16px; opacity: .8 }
-/* The side in the language you learn has the colour of the gender, if there is one */
-#card .target { color: #fff; background: var(--black) }
-#card .masculine { background: var(--blue) } #card .feminine { background: var(--red) } #card .neuter { background: var(--yellow); color: #161618 }
+/* The front is black. A gender, where a language has one, gives a side its own colour */
+#card .front { color: #fff; background: var(--black) }
+#card .masculine { color: #fff; background: var(--blue) } #card .feminine { color: #fff; background: var(--red) } #card .neuter { color: #161618; background: var(--yellow) }
 #card section button { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; padding: 11px; border: 0 }
 #card svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 #card .covered { background: none; color: var(--soft) }
@@ -106,14 +106,20 @@ progress::-moz-progress-bar { background: var(--ink) }
 #rows em { font-style: normal; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
 #rows .when { grid-column: 1 / -1; font-size: 14px }
 
-/* History and data */
-#history, #data { max-width: 640px }
-#history > * + *, #data > * + * { margin-top: 14px }
+/* History and settings */
+#history, #settings { max-width: 640px }
+#history > * + *, #settings > * + * { margin-top: 14px }
 @media (max-width: 799px) {
-  #history header, #data header { position: sticky; z-index: 1; top: calc(-1 * max(12px, env(safe-area-inset-top))); display: flex; align-items: center; gap: 6px; margin-top: calc(-1 * max(12px, env(safe-area-inset-top))); padding: max(12px, env(safe-area-inset-top)) 0 8px; background: var(--bg) }
-  #history h1, #data h1 { font-size: 28px }
+  #history header, #settings header { position: sticky; z-index: 1; top: calc(-1 * max(12px, env(safe-area-inset-top))); display: flex; align-items: center; gap: 6px; margin-top: calc(-1 * max(12px, env(safe-area-inset-top))); padding: max(12px, env(safe-area-inset-top)) 0 8px; background: var(--bg) }
+  #history h1, #settings h1 { font-size: 28px }
 }
-#history h2, #data h2 { margin-top: 30px }
+#history h2, #settings h2 { margin-top: 30px }
+#settings label { display: grid; gap: 4px; font-size: 15px; color: var(--soft) }
+#settings label > * { color: var(--ink); font-size: 18px; margin: 0 }
+#settings > p { font-size: 15px; color: var(--soft) }
+#deck-title { overflow-wrap: anywhere }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.pair select { padding: 10px 6px 10px 10px }
 #numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
 #numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end }
 #numbers dd { font-size: 40px; font-weight: 500; line-height: 1.05 }

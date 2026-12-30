@@ -9,7 +9,7 @@ const directions = cards => [...new Set(cards.map(card => card.direction))].sort
 
 test('both directions are asked until you choose one, and the choice stays', async t => {
   const phone = await device(t, { words: nouns(45) });
-  for (const [choice, asked] of [[null, ['Czech → English', 'English → Czech']], ['Only Czech → English', ['Czech → English']], ['Only English → Czech', ['English → Czech']], ['Both directions', ['Czech → English', 'English → Czech']]]) {
+  for (const [choice, asked] of [[null, ['Czech → English', 'English → Czech']], ['Front first', ['Czech → English']], ['Back first', ['English → Czech']], ['Both directions', ['Czech → English', 'English → Czech']]]) {
     if (choice) await phone.practise(choice);
     await phone.reopen();
     const cards = [];
@@ -25,7 +25,7 @@ test('a direction that is switched off keeps its answers, and goes on from there
   const phone = await device(t, { date: DATE, words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-01': true }) })] });
   assert.equal((await phone.card()).name, 'a r');
   const before = await phone.stored();
-  await phone.practise('Only Czech → English');
+  await phone.practise('Front first');
   await phone.go('Review');
   assert.match(await phone.text(), /Nothing due[^]*The next cards are due in 2 days/);
   assert.deepEqual(await phone.stored(), before);
@@ -42,12 +42,12 @@ test('the number of due cards, the list, the form and History are about the dire
     word('b', 'ano', 'yes', { f: answered({ '2027-01-01': true }) }),
   ] });
   assert.equal(await computer.dueBadge(), '3');
-  await computer.practise('Only English → Czech');
+  await computer.practise('Back first');
   assert.equal(await computer.dueBadge(), '1', 'at once');
-  await computer.go('Words');
+  await computer.go('Cards');
   assert.deepEqual((await computer.rows()).map(row => row.when), ['Last reviewed 3 months ago, due now', 'Not reviewed yet']);
   await computer.openWord('ano');
-  assert.match(await computer.form(), /Czech → English\s+Knew it 9 days ago, switched off now. 1 review[^]*English → Czech\s+Not reviewed yet/);
+  assert.match(await computer.form(), /Front first\s+Knew it 9 days ago, switched off now. 1 review[^]*Back first\s+Not reviewed yet/);
   await computer.press('Close');
   await computer.go('History');
   assert.match(await computer.text(), /1 well known, 0 learning, 1 not reviewed yet/);
@@ -60,7 +60,7 @@ test('switching in the middle of a round goes on with the chosen direction, and 
     given[name] = true;
     await phone.answer(true);
   }
-  await phone.practise('Only Czech → English');
+  await phone.practise('Front first');
   await phone.go('Review');
   const card = await phone.card();
   assert.deepEqual([card.direction, card.position, card.answer], ['Czech → English', '7 of 20', null]);
@@ -81,7 +81,7 @@ test('a forgotten card keeps its place in the day when its direction is switched
     await phone.answer(card.direction.startsWith('Czech'));
   } while (card.direction.startsWith('Czech'));
   const position = await phone.position();
-  await phone.practise('Only Czech → English');
+  await phone.practise('Front first');
   await phone.go('Review');
   assert.equal(await phone.position(), position);
   await phone.practise('Both directions');

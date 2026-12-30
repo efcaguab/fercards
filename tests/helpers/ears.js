@@ -3,7 +3,7 @@
 // each note ends.
 export function ears({ voices, iphone, soundFails }) {
   const heard = window.heard = [], sounds = window.sounds = [];
-  let now = null, inTap = false, maySpeak = !iphone, voicesArrive = () => {};  // `now` is what is being read
+  let now = null, queue = [], inTap = false, maySpeak = !iphone, voicesArrive = () => {};  // `now` is what is being read
 
   // An iPhone only lets a page speak once it has done so during a tap.
   for (const kind of ['click', 'keydown']) {
@@ -20,6 +20,7 @@ export function ears({ voices, iphone, soundFails }) {
       if (!maySpeak && !inTap) return;
       maySpeak = true;
       if (!words.text) return;
+      if (window.oneByOne && now) return queue.push(words);  // the others don't wait, so that a test needn't say when each ends
       if (window.voiceFails) return words.onerror?.({ error: 'synthesis-failed' });
       now = { text: words.text, voice: words.voice?.voiceURI ?? words.lang, at: performance.now(), stopped: false };
       now.stop = () => { now = null; words.onerror?.({ error: 'interrupted' }); };
@@ -27,12 +28,13 @@ export function ears({ voices, iphone, soundFails }) {
       words.onstart?.();
     },
     cancel() {
+      queue = [];
       if (!now) return;
       now.stopped = true;
       now.stop();
     },
   } });
-  window.finishReading = () => { now = null; };
+  window.finishReading = () => { now = null; if (queue.length) speechSynthesis.speak(queue.shift()); };
   window.giveVoices = list => { voices = list; voicesArrive(); };
 
   // After switching apps, or during a phone call, an iPhone can leave a sound output stuck. Notes that go there are not heard.

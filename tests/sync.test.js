@@ -13,7 +13,7 @@ test('two devices end up with the same words, whatever changed on each', async t
   assert.match(await computer.connect({ repository: 'https://github.com/me/words' }), /^Connected to me\/words/);
   assert.deepEqual(await computer.stored(), await phone.stored());
 
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord('ten hrad');
   await phone.press('Delete');
   await phone.openWord('ta žába');
@@ -169,7 +169,7 @@ test('connecting says what is wrong, and then nothing is sent or remembered', as
   assert.match(await phone.connect(), /public, so anyone could read your words/);
   assert.equal(github.text, null);
   await phone.reopen();
-  await phone.go('Data');
+  await phone.go('Settings');
   assert(await phone.sees('Connect') && !await phone.sees('Sync now'));
 });
 
@@ -195,7 +195,7 @@ test('after disconnecting, the words stay and nothing is sent any more', async t
   await phone.answer(true);
   await phone.wait(60);
   await phone.reopen();
-  await phone.go('Data');
+  await phone.go('Settings');
   assert(await phone.sees('Connect'));
   assert.equal((await phone.stored()).length, 3);
   assert.deepEqual([github.writes, answersIn(github.words)], [1, {}]);

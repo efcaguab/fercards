@@ -6,10 +6,10 @@ import { answered, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
   const phone = await device(t);
-  assert.match(await phone.text(), /No words yet/);
+  assert.match(await phone.text(), /No cards yet/);
   assert(await phone.sees('Menu'));
   await phone.importFile(JSON.stringify({ app: 'fercards', words: nouns(40) }));
-  for (const [screen, text] of [['Words', /40 words/], ['History', /reviews today/], ['Data', /Save a file/], ['Review', /1 of 20/]]) {
+  for (const [screen, text] of [['Cards', /40 cards/], ['History', /reviews today/], ['Settings', /Save a file/], ['Review', /1 of 20/]]) {
     await phone.go(screen);
     assert.match(await phone.text(), text);
     assert.equal(await phone.openScreen(), screen, 'the menu marks the screen that is open');
@@ -38,7 +38,7 @@ test('a tap next to the menu, its button or Escape closes it, and does nothing e
     assert.deepEqual(await phone.card(), card);
   }
   // Not even in the search box.
-  await phone.go('Words');
+  await phone.go('Cards');
   const box = await phone.page.getByRole('searchbox').boundingBox();
   await phone.press('Menu');
   await touchscreen.tap(box.x + box.width - 20, box.y + 20);
@@ -51,7 +51,7 @@ test('turning the phone closes the menu, and shows the tabs above everything els
   await phone.press('Menu');
   await phone.page.setViewportSize({ width: 844, height: 390 });
   await eventually(() => phone.sees('Menu'), false);
-  const tabs = await phone.button('Words').boundingBox(), top = await phone.button('Edit').boundingBox();
+  const tabs = await phone.button('Cards').boundingBox(), top = await phone.button('Edit').boundingBox();
   assert(tabs.y >= 0 && tabs.y + tabs.height <= top.y);
 });
 
@@ -60,7 +60,7 @@ test('a look at another screen leaves the card as it was', async t => {
   await phone.answer(false);
   await phone.tapCard();
   const card = await phone.card();
-  for (const screen of ['Words', 'History', 'Data']) {
+  for (const screen of ['Cards', 'History', 'Settings']) {
     await phone.go(screen);
     assert.equal(await phone.card(), null);
     await phone.go('Review');
