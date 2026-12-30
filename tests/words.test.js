@@ -6,13 +6,13 @@ import { answered, nouns, word } from './helpers/words.js';
 
 test('search finds a word by its Czech, English or note, also without accents or capitals', async t => {
   const phone = await device(t, { words: [word('a', 'číst', 'to read', { note: 'imperfective' }), word('b', 'přečíst', 'to read', { note: 'perfective' }), word('c', 'Vánoce', 'Christmas')] });
-  await phone.go('Words');
+  await phone.go('Cards');
   for (const [text, found] of [['cist', ['číst', 'přečíst']], ['PŘEČ', ['přečíst']], ['christ', ['Vánoce']], ['imperf', ['číst']], ['', ['číst', 'přečíst', 'Vánoce']]]) {
     await phone.search(text);
     assert.deepEqual(await phone.list(), found, text);
   }
   await phone.search('xyz');
-  assert.match(await phone.text(), /No word matches/);
+  assert.match(await phone.text(), /No card matches/);
 });
 
 test('the list has four orders', async t => {
@@ -24,7 +24,7 @@ test('the list has four orders', async t => {
     word('e', 'cena', 'price', { added: 5 }),
     word('f', 'To bolí', 'It hurts', { added: 0 }),
   ] });
-  await phone.go('Words');
+  await phone.go('Cards');
   for (const [order, list] of [
     ['A to Z', ['to auto', 'cena', 'číst', 'ta hora', 'ten chléb', 'To bolí']],  // without ten, ta and to, and in the Czech order: ch comes after h
     ['Last reviewed', ['ten chléb', 'číst', 'ta hora', 'to auto', 'cena', 'To bolí']],
@@ -46,16 +46,16 @@ test('the list says when a word was last reviewed, and when it is due', async t 
     'Last reviewed 3 years ago, due now': '2024-01-10',
   };
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('new', 'nový', 'new'), ...Object.values(dates).map(date => word(date, date, date, { from: 'me', f: answered({ [date]: true }) }))] });
-  await phone.go('Words');
+  await phone.go('Cards');
   assert.deepEqual(Object.fromEntries((await phone.rows()).map(({ cs, when }) => [when, cs])), { ...dates, 'Not reviewed yet': 'nový' });
 });
 
 test('a tap on a word opens it, with its history, to edit it', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'dum', 'hosue', { from: 'me', r: answered({ '2027-01-06': false, '2027-01-09': true }) })] });
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord('dum');
   assert(!await phone.keyboardIsUp(), 'so that its history is in sight');
-  assert.match(await phone.form(), /Czech → English\s+Not reviewed yet[^]*English → Czech\s+Knew it yesterday, due .*2 reviews, remembered 1/);
+  assert.match(await phone.form(), /Front first\s+Not reviewed yet[^]*Back first\s+Knew it yesterday, due .*2 reviews, remembered 1/);
   await phone.fill({ cs: 'ten dům', en: 'house', note: 'also: home' });
   await phone.press('Save');
   const [{ cs, en }] = await phone.rows();
@@ -65,7 +65,7 @@ test('a tap on a word opens it, with its history, to edit it', async t => {
 
 test('a deleted word can be brought back, with its answers', async t => {
   const phone = await device(t, { words: [word('a', 'ahoj', 'hi', { f: answered({ '2026-01-05': true }) }), word('b', 'ano', 'yes')] });
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord('ahoj');
   await phone.press('Delete');
   assert.deepEqual([await phone.list(), await phone.message()], [['ano'], 'Deleted “ahoj”']);
@@ -77,7 +77,7 @@ test('a deleted word can be brought back, with its answers', async t => {
 
 test('a message, with its Undo, stays for 6 seconds, also when another one came just before', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) });
-  await phone.go('Words');
+  await phone.go('Cards');
   for (const cs of ['ta žába', 'to jezero']) {
     await phone.openWord(cs);
     await phone.press('Delete');
@@ -90,9 +90,9 @@ test('a message, with its Undo, stays for 6 seconds, also when another one came 
 
 test('after adding a word, the form is ready for the next one', async t => {
   const phone = await device(t, { words: nouns(2) });
-  await phone.go('Add');
+  await phone.go('Add a card');
   const form = await phone.form();
-  assert(form.startsWith('Add word') && !form.includes('Delete'));
+  assert(form.startsWith('Add a card') && !form.includes('Delete'));
   for (const [cs, en] of [['nový', 'new'], ['starý', 'old']]) {
     await phone.page.keyboard.type(cs);  // the cursor is already in the box
     await phone.fill({ en });
@@ -101,12 +101,12 @@ test('after adding a word, the form is ready for the next one', async t => {
   }
   await phone.fill({ cs: '  ', en: 'nothing' });
   await phone.press('Save');
-  assert.match(await phone.form(), /Fill in both Czech and English/);
+  assert.match(await phone.form(), /Fill in both the front and the back/);
   await phone.press('Close');
-  await phone.go('Add');
+  await phone.go('Add a card');
   assert.equal(await phone.form(), form, 'the next time, those messages are gone');
   await phone.press('Close');
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.sort('Newest');
   assert.deepEqual((await phone.list()).slice(0, 2), ['starý', 'nový']);
   assert.equal((await phone.list()).length, 4);
@@ -114,16 +114,16 @@ test('after adding a word, the form is ready for the next one', async t => {
 
 test('adding a word that is already there gives a warning', async t => {
   const phone = await device(t, { words: nouns(2) });
-  await phone.go('Add');
+  await phone.go('Add a card');
   await phone.fill({ cs: 'Ta zaba' });
-  assert.match(await phone.form(), /Already in your list: ta žába, frog/);
+  assert.match(await phone.form(), /Already in this deck: ta žába, frog/);
   await phone.fill({ cs: 'Ta zabka' });
   assert.doesNotMatch(await phone.form(), /Already/);
 });
 
 test('texts show as they are, also when they look like code, and fit the screen', async t => {
   const cs = '<b>tučně</b> & „uvozovky“', en = '<img src=x onerror=alert(1)>', phone = await device(t, { words: [word('a', cs, en), word('b', 'n'.repeat(80), 'x'.repeat(80))] });
-  await phone.go('Words');
+  await phone.go('Cards');
   assert.deepEqual((await phone.rows()).map(row => [row.cs, row.en])[0], [cs, en]);
   assert(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await phone.openWord('tučně');

@@ -47,18 +47,18 @@
   </div>
   <div id="empty" hidden>
     <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
-    <h1>No words yet</h1>
-    <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Words you add here in Safari don’t move along.</p>
-    <p>Bring in a Mochi export or a Fercards file, or add a word yourself.</p>
+    <h1>No cards yet</h1>
+    <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Cards you add here in Safari don’t move along.</p>
+    <p>Bring in a Mochi export or a Fercards file, or add a card yourself.</p>
     <button type="button" class="main" data-import>Import a file</button>
-    <button type="button" data-add>Add a word</button>
+    <button type="button" data-add>Add a card</button>
   </div>
 </main>
 
 <main id="words" hidden>
   <header>
     <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <input id="search" type="search" placeholder="Search" aria-label="Search words" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input id="search" type="search" placeholder="Search" aria-label="Search cards" autocapitalize="off" autocorrect="off" spellcheck="false">
     <select id="sort" aria-label="Order">
       <option value="az">A to Z</option>
       <option value="recent">Last reviewed</option>
@@ -76,25 +76,30 @@
   <h2>Reviews per day</h2>
   <div id="calendar" role="img"></div>
   <p id="calendar-text"></p>
-  <h2>Your words</h2>
+  <h2>Your cards</h2>
   <div id="levels" aria-hidden="true"></div>
   <p id="levels-text"></p>
 </main>
 
-<main id="data" hidden>
-  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Your data</h1></header>
-  <p>Your words and progress are stored on this device only. Save a file now and then as a backup, or to move them to another device.</p>
-  <div class="buttons">
-    <button id="export" type="button" class="main">Save a file</button>
-    <button type="button" data-import>Import a file</button>
+<main id="settings" hidden>
+  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Settings</h1></header>
+  <h2 id="deck-title"></h2>
+  <label>Name <input id="deck-name" autocomplete="off"></label>
+  <div class="pair">
+    <label>Read the front aloud <select id="read-front"></select></label>
+    <label>Read the back aloud <select id="read-back"></select></label>
   </div>
-  <p>Import takes a Fercards file or a Mochi export. It adds to what is here and keeps the newest answer for each card, so importing twice does no harm.</p>
-  <h2>Directions to practise</h2>
-  <select id="directions" aria-label="Directions to practise"><option value="both">Both directions</option></select>
-  <p>A direction that you switch off keeps its answers, and goes on from there when you switch it on again. Each device has its own choice.</p>
-  <h2>Cards a day</h2>
-  <select id="day-size" aria-label="Cards a day"></select>
-  <p>Reviews come first, the longest overdue ones before the others. New words fill the places that are left. A change counts at once, also for today. Each device has its own choice.</p>
+  <p>A side is read when it appears. The list has the languages that your device has a voice for.</p>
+  <div class="pair">
+    <label>Practise <select id="directions"><option value="both">Both directions</option><option value="f">Front first</option><option value="r">Back first</option></select></label>
+    <label>Cards a day <select id="day-size"></select></label>
+  </div>
+  <p>A direction that you switch off keeps its answers. Reviews come first, and new cards fill the places that are left.</p>
+  <div class="buttons"><button type="button" data-import>Import into this deck</button></div>
+  <p>Takes a Mochi export or a Fercards file. It adds to what is here and keeps the newest answer for each card, so importing twice does no harm.</p>
+  <h2>Your data</h2>
+  <p>Your cards and progress are stored on this device only. Save a file now and then as a backup, or to move them to another device.</p>
+  <div class="buttons"><button id="export" type="button">Save a file</button></div>
   <h2>Sync with GitHub, optional</h2>
   <p id="sync-status"></p>
   <div class="buttons">
@@ -115,17 +120,17 @@
 
 <nav id="tabs" popover><div>
   <button type="button" data-tab="review"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.500A2.500 2.500 0 0 1 21 5.500V17"/></svg>Review<b id="due-badge" hidden></b></button>
-  <button type="button" data-tab="words"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Words</button>
-  <button type="button" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  <button type="button" data-tab="words"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Cards</button>
+  <button type="button" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a card</button>
   <button type="button" data-tab="history"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>History</button>
-  <button type="button" data-tab="data"><svg viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>Data</button>
+  <button type="button" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5"/></svg>Settings</button>
 </div></nav>
 
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form">
     <h2 id="editor-title"></h2>
-    <label><span id="target-name"></span> <input id="target" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label><span id="source-name"></span> <textarea id="source" rows="2" required autocapitalize="off"></textarea></label>
+    <label>Front <input id="front" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Back <textarea id="back" rows="2" required autocapitalize="off"></textarea></label>
     <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="perfective, adjective, informal…"></label>
     <p id="form-hint" role="status"></p>
     <div id="card-history"></div>

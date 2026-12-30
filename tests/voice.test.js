@@ -23,7 +23,7 @@ test('the Czech is read aloud once, as soon as it shows', async t => {
     await phone.tapCard();
     card = await phone.card();
     assert.deepEqual(await phone.heardAfterSound(), isCzech(card) ? [] : [card.answer]);
-    await phone.go('Words');
+    await phone.go('Cards');
     await phone.go('Review');
     assert.deepEqual(await phone.heardAfterSound(), [], 'not again after a look at another screen');
   }
@@ -74,7 +74,7 @@ test('the voice stops when you leave the card', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3, { f: answered({ '2027-01-09': true }) }) });
   await phone.tapCard();
   for (const [leave, back] of [
-    [() => phone.go('Words'), () => phone.go('Review')],
+    [() => phone.go('Cards'), () => phone.go('Review')],
     [() => phone.press('Edit'), () => phone.press('Close')],
     [() => phone.press('Forgot'), () => phone.tapCard()],
     [() => phone.press('Undo'), () => {}],
@@ -111,7 +111,7 @@ test('a card that comes up behind the form is read when the form closes', async 
   const github = new GitHub(), phone = await device(t, { github, date: '2027-01-10T12:00+01:00' });
   await phone.connect();
   await phone.go('Review');
-  await phone.press('Add a word');
+  await phone.press('Add a card');
   github.text = file([word('a', 'ahoj', 'hi', { r: answered({ '2027-01-09': true }) })]);  // only the Czech question is due
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, 1);
@@ -213,7 +213,7 @@ test('leaving the card during the sound keeps the voice silent', async t => {
   const phone = await device(t, { words: nouns(20) });
   for (;;) {
     await knowUntilCzech(phone);
-    await phone.go('Words');
+    await phone.go('Cards');
     if (!(await phone.heard()).length) break;
     await phone.go('Review');  // on a slow computer the sound can be over before the screen changes, so try the next card
   }

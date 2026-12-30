@@ -4,10 +4,12 @@
 //   deck     the id of its deck. An id of a card belongs to one deck, so another deck can have the same one
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
+// A deck: { id, settings: { name: { value, at }, ... } }
+//   at       when that setting was chosen, in milliseconds. See settings.js for what there is to choose
 // A deleted card stays as { deck, id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
 import { toCard } from './format.js';
-import { rescheduled } from './schedule.js';
+import { DAY_SIZES, DIRECTIONS, rescheduled } from './schedule.js';
 
 const DECK = 'czech';  // the only deck so far. Every device has to use the same id for it
 
@@ -71,7 +73,7 @@ const readOld = () => new Promise((resolve, reject) => {
   };
 });
 
-let decks = new Map();           // id → deck: { id }
+let decks = new Map();           // id → deck
 let all = new Map();             // id → card, deleted ones included
 export let words = new Map();    // id → card, the ones to show
 const listeners = [];
@@ -84,6 +86,18 @@ function refresh(by) {
   words = new Map([...all].filter(([, w]) => !w.deleted));
   for (const fn of listeners) fn(by);
 }
+
+// The first deck, with the settings that this device had before a deck had any. They count as chosen long ago,
+// so that a device that updates later can't change what you choose now.
+function firstDeck() {
+  const settings = { name: 'Czech', front: 'cs' };
+  const direction = localStorage.getItem('fercards-direction'), size = Number(localStorage.getItem('fercards-cards-a-day'));
+  if (DIRECTIONS.includes(direction)) settings.directions = direction;
+  if (DAY_SIZES.includes(size)) settings.cardsADay = size;
+  return { id: DECK, settings: Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, { value, at: 1 }])) };
+}
+let first;  // until the deck is stored
+export const deck = () => decks.get(DECK)?.settings ? decks.get(DECK) : first ??= firstDeck();
 
 // Reads the cards again. Resolves with false when they can't be opened.
 let changes = 0;
@@ -106,7 +120,7 @@ export async function load() {
   decks = new Map(deckList.map(d => [d.id, d]));
   // On a new device, the deck is there from the first load that finds cards.
   // If this can't be stored, the words show, and the next load tries again.
-  if (!decks.size && (old.length || all.size)) await mergeIn(old, 'load', [{ id: DECK }]).catch(e => { decks.clear(); console.error(e); });
+  if (!decks.get(DECK)?.settings && (old.length || all.size)) await mergeIn(old, 'load', [deck()]).catch(e => { decks.clear(); console.error(e); });
   refresh('load');
   return true;
 }
@@ -121,6 +135,12 @@ function put(list, by, newDecks = []) {
     for (const d of newDecks) decks.put(d);
     for (const w of list) cards.put(w);
   });
+}
+
+// Changes a setting of the deck. If the deck itself isn't stored yet, its cards may not be either.
+export function choose(name, value) {
+  const cards = decks.has(DECK) ? [] : everything();
+  return put(cards, 'user', [{ ...deck(), settings: { ...deck().settings, [name]: { value, at: Date.now() } } }]);
 }
 
 export function add(text) {

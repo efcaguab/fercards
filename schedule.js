@@ -5,8 +5,8 @@
 // chance of still knowing it has dropped to TARGET. The formulas are in the
 // ts-fsrs library, used unchanged; schedule() below is the only place that calls it.
 //
-// Every word is learned in two directions, each with its own state:
-//   f = Czech → English,  r = English → Czech
+// Every card is learned in two directions, each with its own state:
+//   f = the front is the question,  r = the back is
 //
 // A state is null until the first answer, then:
 //   log    every answer as [day, 0 forgotten | 1 remembered | 2 remembered, and
@@ -22,6 +22,7 @@ const TARGET = 0.9;      // chance of still knowing a card when it comes back; h
 const LONGEST = 365;     // no wait is longer than this, in days
 const WELL_KNOWN = 30;   // from a wait of this many days on, a direction counts as well known
 export const ROUND_SIZE = 20;  // cards a day, until you choose another number; more only when you ask for another round
+export const DAY_SIZES = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
 const APP_BEGAN = 20813;  // 26 December 2026; answers from before this day were given in Mochi
 export const DIRECTIONS = ['f', 'r'];
 

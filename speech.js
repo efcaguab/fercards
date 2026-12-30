@@ -1,5 +1,5 @@
 // Reads words aloud with the voice that is built into the device. Nothing is downloaded or sent by the app.
-import { target, voice as lang } from './languages.js';
+import { withCountry } from './languages.js';
 
 const synth = window.speechSynthesis;  // missing in a few browsers
 export const canSpeak = Boolean(synth);
@@ -12,7 +12,9 @@ synth?.getVoices();
 // in `early`, and read when the voices arrive or at the first tap or key. If there is
 // nothing to read then, an empty text does, so that later cards can speak by themselves.
 let tapped = false, early = null;
-synth?.addEventListener?.('voiceschanged', () => { if (!synth.speaking) early?.(); });
+let voicesChanged = () => {};
+export const onVoices = fn => { voicesChanged = fn; };
+synth?.addEventListener?.('voiceschanged', () => { voicesChanged(); if (!synth.speaking) early?.(); });
 for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
   tapped = true;
   if (!synth || synth.speaking) return;
@@ -23,24 +25,35 @@ for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
 export const spoken = text => text.replace(/(\p{L})\((\p{L}+)\)|\((\p{L}+)\)(?=\p{L})/gu, '$1$2$3')
   .replace(/[()\n…]|\.{2,}/g, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '').trim();
 
-// Calls failed() when the device has no voice for the language, or can't use it. It then stays
-// silent, because the voice of another language would teach the wrong sounds.
 // Online voices (localService is false) don't count: they need a connection, and
 // would send the words to another company.
-export function speak(text, failed = () => {}) {
+const codeOf = voice => voice.lang.split(/[-_]/)[0].toLowerCase();
+const voices = () => synth?.getVoices().filter(v => v.localService) ?? [];
+// The languages that this device can read, such as ['cs', 'en'].
+export const languages = () => [...new Set(voices().map(codeOf))];
+
+// The best voice first: Apple's better ones, which have this in their address, and then its normal ones. The robot and
+// joke voices, which only come in some languages, are last. Among equals, the one from the usual country.
+function byQuality(language) {
+  const quality = ({ voiceURI: uri }) => /enhanced|premium/i.test(uri) ? 0 : /eloquence|speech\.synthesis\.voice/i.test(uri) ? 2 : 1;
+  const abroad = v => v.lang.replace('_', '-') !== withCountry(language);
+  return (a, b) => quality(a) - quality(b) || abroad(a) - abroad(b);
+}
+
+// Reads a text in a language. Calls failed() when the device has no voice for the language, or can't use it. It then stays
+// silent, because the voice of another language would teach the wrong sounds.
+export function speak(text, language, failed = () => {}) {
   if (!synth) return failed();
   stop();
-  const voices = synth.getVoices(), fitting = voices.filter(v => v.localService && v.lang.split(/[-_]/)[0].toLowerCase() === target);
+  const none = !synth.getVoices().length, [voice] = voices().filter(v => codeOf(v) === language).sort(byQuality(language));
   if (!tapped) {
-    early = () => speak(text, failed);
-    if (!voices.length) return;
+    early = () => speak(text, language, failed);
+    if (none) return;
   }
   // If the list is still empty after the first tap, the language alone picks the voice.
-  if (voices.length && !fitting.length) return failed();
+  if (!voice && !none) return failed();
   const words = new SpeechSynthesisUtterance(spoken(text));
-  words.lang = lang;
-  // Apple's better voices, for browsers that offer them, have this in their address.
-  const voice = fitting.find(v => /enhanced|premium/i.test(v.voiceURI)) ?? fitting[0];
+  words.lang = withCountry(language);
   if (voice) words.voice = voice;
   words.onstart = () => { early = null; };
   words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()
@@ -49,10 +62,10 @@ export function speak(text, failed = () => {}) {
 
 // The same, after a pause in milliseconds. stop() also ends the pause.
 let pause;
-export function speakAfter(ms, text) {
-  if (!ms) return speak(text);
+export function speakAfter(ms, text, language) {
+  if (!ms) return speak(text, language);
   stop();
-  pause = setTimeout(() => speak(text), ms);
+  pause = setTimeout(() => speak(text, language), ms);
 }
 
 export function stop() {

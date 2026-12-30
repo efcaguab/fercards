@@ -46,7 +46,7 @@ test('what you do after the update counts, and the database from before it stays
   const phone = await device(t, { date, before: leftBehind });
   const { name } = await phone.card();
   await phone.answer(true);
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord('ten strom');
   await phone.press('Delete');
   await phone.openWord('ten most');
@@ -74,7 +74,7 @@ test('the words from before the update come in once, so they can’t undo what y
       };
     }));
   } });
-  await phone.go('Words');
+  await phone.go('Cards');
   await phone.openWord('ten most');
   await phone.press('Delete');
   await phone.reopen();
@@ -115,9 +115,11 @@ test('when the words from before the update can’t be stored yet, they show, an
   assert.equal(await phone.position(), '5 of 13');
   assert.equal((await phone.stored()).length, 0);
   await phone.page.evaluate(() => { window.full = false; });
+  await phone.cardsADay(30);  // now the deck is stored, and that may not leave the words behind
   await phone.leave();
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, database.length);
+  await phone.go('Review');
   assert.equal(await phone.position(), '5 of 13');
 });
 
@@ -142,7 +144,7 @@ test('a new device gets no database of the older version', async t => {
 test('a file from December 2026, or from the very first version, brings all of that to a new device', async t => {
   for (const words of [file.words, database]) {
     const computer = await device(t, { date, computer: true });
-    assert.equal(await computer.importFile(JSON.stringify({ ...file, words })), '13 words added, 0 updated.');
+    assert.equal(await computer.importFile(JSON.stringify({ ...file, words })), '13 cards added, 0 updated.');
     assert.equal((await computer.saveFile()).text, JSON.stringify(file));
     await computer.reopen();
     assert.equal((await computer.saveFile()).text, JSON.stringify(file));
