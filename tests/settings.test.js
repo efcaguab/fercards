@@ -142,6 +142,14 @@ test('settings that are changed in two windows both stay', async t => {
   assert.deepEqual([cards.length, cards.filter(card => card.name.endsWith('f')).length], [10, 0]);
 });
 
+test('a setting is kept when the app closes right after it', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.reopen();
+  await phone.cardsADay(5);
+  await phone.reload();
+  assert.equal(await phone.chosenCardsADay(), '5');
+});
+
 test('a long name leaves room for when the card was seen last', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.go('Settings');

@@ -29,16 +29,16 @@ const connect = () => new Promise((resolve, reject) => {
 });
 
 // Does something with the stored cards and decks. An action that reads returns a function that gives the result.
-// Resolves with that once everything is safely stored.
+// Resolves with that once everything is safely stored. `more` says that the action goes on after something was read.
 // One at a time, so that a second try can't put an older copy of a card over a newer one.
 let last = Promise.resolve();
-function use(mode, action) {
-  const result = last.then(() => attempt(mode, action));
+function use(mode, action, more) {
+  const result = last.then(() => attempt(mode, action, more));
   last = result.catch(() => {});
   return result;
 }
 
-async function attempt(mode, action, tries = 2) {
+async function attempt(mode, action, more = false, tries = 2) {
   const current = connection ??= connect();
   try {
     const db = await current;
@@ -46,11 +46,11 @@ async function attempt(mode, action, tries = 2) {
       const tx = db.transaction(['cards', 'decks'], mode), result = action(tx.objectStore('cards'), tx.objectStore('decks'));
       tx.oncomplete = () => resolve(result?.());
       tx.onerror = tx.onabort = e => reject(tx.error ?? e.target.error);
-      tx.commit?.();  // at once, so that it also counts when the app closes right now
+      if (!more) tx.commit?.();  // at once, so that it also counts when the app closes right now
     });
   } catch (e) {
     if (connection === current) connection = null;
-    if (tries > 1) return attempt(mode, action, tries - 1);
+    if (tries > 1) return attempt(mode, action, more, tries - 1);
     throw e;
   }
 }
@@ -132,17 +132,18 @@ function put(list, by, newDecks = []) {
   for (const w of list) all.set(w.id, w);
   refresh(by);
   return use('readwrite', (cards, decks) => {
-    for (const d of newDecks) decks.put(d);
     for (const w of list) cards.put(w);
-  });
+    for (const d of newDecks) decks.get(d.id).onsuccess = ({ target: { result: stored } }) => {
+      decks.put(stored?.settings ? mergeDeck(stored, d) : d);  // another window may have changed other settings
+      if (!stored) for (const w of all.values()) cards.put(w);  // these may not be stored yet either
+    };
+  }, newDecks.length > 0);
 }
 
-// Changes a setting of the deck. Another window may have changed others meanwhile, so those are read first.
-export async function choose(name, value) {
-  const at = Date.now(), stored = await use('readonly', (cards, decks) => { const request = decks.get(DECK); return () => request.result; });
-  const now = stored?.settings ? mergeDeck(deck(), stored) : deck();
-  // If the deck isn't stored yet, its cards may not be either.
-  return put(stored ? [] : everything(), 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at } } }]);
+// Changes a setting of the deck.
+export function choose(name, value) {
+  const now = deck();
+  return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at: Date.now() } } }]);
 }
 
 // Two copies of the same deck: for each setting, the newest choice wins.

@@ -109,7 +109,8 @@ test('when the words from before the update can’t be stored yet, they show, an
     await page.addInitScript(() => {
       const put = IDBObjectStore.prototype.put;
       window.full = true;
-      IDBObjectStore.prototype.put = function (w) { if (window.full) throw new DOMException('full', 'QuotaExceededError'); return put.call(this, w); };
+      // Adding the same thing twice fails like a full device does: later, and for everything in the transaction.
+      IDBObjectStore.prototype.put = function (w) { const request = put.call(this, w); return window.full ? this.add(w) : request; };
     });
   } });
   assert.equal(await phone.position(), '5 of 13');

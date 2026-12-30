@@ -2,7 +2,7 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
-import { canSpeak, speak, speakAfter, stop } from '../speech.js';
+import { canSpeak, isWaiting, speak, speakAfter, stop } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { cardsADay, setting } from '../settings.js';
@@ -33,7 +33,7 @@ function side(el, w, face) {
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 
-const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face), started: () => { card.read[face] = true; } });
+const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face) });
 
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
@@ -51,9 +51,14 @@ function drawCard(card, { known, missed, left, canUndo }) {
     $('reply').lang = 'en';
     $('reply').textContent = 'What’s on the other side?';
   }
-  // Read each side aloud once, as soon as it shows. On an iPhone the question may still wait for the first tap.
-  const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]);
-  if (unread.length && !$('editor').open) speakAfter(soundLeft(), unread.map(face => aloud(card, face)));
+  // Read each side aloud once, as soon as it shows.
+  const readable = (card.shown ? [question, reply] : [question]).filter(setting), unread = readable.filter(face => !card.read[face]);
+  if (unread.length && !$('editor').open) {
+    // On an iPhone, the question may still be waiting for the first tap, and is then read before the answer.
+    const now = isWaiting() ? readable : unread;
+    for (const face of now) card.read[face] = true;
+    speakAfter(soundLeft(), now.map(face => aloud(card, face)));
+  }
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
