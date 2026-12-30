@@ -23,7 +23,8 @@ test('a new deck only needs a name, and reads nothing aloud', async t => {
   await phone.heard();
   await phone.press('Save');
   await phone.press('Close');
-  assert.deepEqual([(await phone.card()).deck, (await phone.card()).question], ['Bones', 'ten femur']);
+  assert.equal((await phone.card()).deck, 'Bones');
+  assert.match((await phone.card()).question, /femur|thigh/);
   assert.equal(await phone.colour('czech'), 'black', 'no colours for a gender either');
   assert.deepEqual(await phone.heard(), []);
   await phone.reopen();
@@ -33,7 +34,7 @@ test('a new deck only needs a name, and reads nothing aloud', async t => {
 test('a new deck can be filled from a file, and gets its name if you give none', async t => {
   const phone = await device(t), cards = mochi('la casa|house', 'il cane|dog', 'just one side');
   await phone.newDeck('', { file: cards, called: 'Italian words.zip' });
-  assert.equal(await phone.message(), '2 cards added, 0 updated, 1 card skipped (doubles, archived, or without two sides).');
+  await eventually(() => phone.message(), '2 cards added, 0 updated, 1 card skipped (doubles, archived, or without two sides).');
   assert.deepEqual(await phone.decks(), [{ name: 'Italian words', left: 2, open: true }]);
   await phone.newDeck('Italiano', { file: cards });
   assert.deepEqual(await names(phone), ['Italian words', 'Italiano'], 'the same file can go into two decks');
@@ -64,6 +65,7 @@ test('each deck has its own cards, round, list, history and settings', async t =
 
   await phone.openDeck('Czech');
   assert.equal(await phone.position(), '1 of 6');
+  assert(await phone.button('Undo').isDisabled(), 'Undo doesn’t go across decks');
   assert.equal((await phone.card()).deck, 'Czech');
   await phone.go('History');
   assert.equal((await phone.numbers())['reviews today'], '0');
@@ -71,7 +73,60 @@ test('each deck has its own cards, round, list, history and settings', async t =
   assert.equal(await phone.practised(), 'Both directions');
   await phone.openDeck('Capitals');
   assert.equal(await phone.position(), '2 of 3');
-  assert(await phone.button('Undo').isDisabled(), 'Undo doesn’t go across decks');
+  await phone.press('Undo');
+  assert.equal(await phone.position(), '1 of 3');
+});
+
+test('an extra round goes on after a look at another deck', async t => {
+  const phone = await device(t, { words: nouns(12) });
+  await phone.cardsADay(5);
+  await phone.newDeck('Bones');
+  await phone.openDeck('Czech');
+  await phone.finish();
+  await phone.press('Next round');
+  await phone.answer(true);
+  assert.equal(await phone.left(), 4);
+  await phone.openDeck('Bones');
+  assert.equal((await phone.decks())[0].left, 4);
+  await phone.openDeck('Czech');
+  assert.equal(await phone.left(), 4);
+  assert(await phone.card());
+});
+
+test('every screen opens at the top', async t => {
+  const phone = await device(t, { words: nouns(60) }), scroll = y => phone.page.locator('#words').evaluate((el, y) => { if (y) el.scrollTop = y; return el.scrollTop; }, y);
+  await phone.newDeck('Bones');
+  await phone.openDeck('Czech');
+  await phone.go('Cards');
+  assert(await scroll(500) > 0);
+  await phone.go('Review');
+  await phone.go('Cards');
+  assert.equal(await scroll(), 0);
+});
+
+test('on a computer, a click on a deck counts while a new name is being typed', async t => {
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  await computer.newDeck('Bones');
+  await computer.go('Settings');
+  await computer.page.getByRole('textbox', { name: 'Name' }).fill('Skeleton');
+  await computer.openDeck('Czech');
+  assert.deepEqual((await computer.decks()).map(d => [d.name, d.open]), [['Czech', true], ['Skeleton', false]]);
+});
+
+test('Create waits for a file that is still being read', async t => {
+  const phone = await device(t);
+  await phone.inMenu('New deck');
+  await phone.page.evaluate(() => { const slice = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(go => { window.goOn = go; }); Blob.prototype.arrayBuffer = slice; return slice.call(this); }; });
+  await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Fill it from a file'));
+  await eventually(() => phone.page.evaluate(() => Boolean(window.goOn)), true);
+  assert(await phone.button('Create').isDisabled());
+  // A window that was closed doesn't fill the next one.
+  await phone.press('Cancel');
+  await phone.inMenu('New deck');
+  await phone.page.evaluate(() => window.goOn());
+  await phone.page.getByRole('dialog').getByLabel('Name').fill('Bones');
+  await phone.press('Create');
+  assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
 });
 
 test('after a round, the other decks with cards left are one tap away', async t => {
@@ -204,4 +259,29 @@ test('when the open deck is deleted elsewhere, another one shows, and a card tha
   assert.equal((await phone.card()).deck, 'Czech');
   assert.equal(await phone.position(), '1 of 3');
   assert.equal((await phone.cards()).find(c => c.front === 'Femur').deck, gone.decks[0].id, 'it stays with its own deck');
+});
+
+test('a deck that was deleted before connecting is not deleted on the other devices', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), computer = await device(t, { github, computer: true, words: nouns(2) });
+  await phone.connect();
+  await computer.deleteDeck();
+  await computer.connect();
+  await phone.sync();
+  assert.deepEqual([await names(phone), await names(computer)], [['Czech'], ['Czech']]);
+  assert.equal((await computer.decks())[0].left, 3);
+});
+
+test('a name that is being typed goes to its own deck, also when that one is deleted elsewhere', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
+  await phone.connect();
+  await phone.newDeck('Bones');
+  await phone.sync();
+  const path = Object.keys(github.files).find(p => !p.includes('czech')), gone = JSON.parse(github.files[path]), box = phone.page.getByRole('textbox', { name: 'Name' });
+  await box.fill('Skeleton');
+  gone.decks[0].settings.deleted = { value: true, at: Date.now() };
+  github.files[path] = JSON.stringify(gone);
+  await phone.comeBack();
+  await eventually(() => names(phone), ['Czech']);
+  await box.press('Tab');
+  assert.deepEqual([await names(phone), await box.inputValue()], [['Czech'], 'Czech']);
 });

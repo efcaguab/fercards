@@ -44,7 +44,7 @@ function saveWord(event) {
 }
 
 function deleteWord() {
-  const word = editing;
+  const word = store.cardsIn(deck).get(editing.id) ?? editing;  // a sync may have brought news
   $('editor').close();
   save(store.remove(word));
   toast(`Deleted “${word.front}”`, () => save(store.restore(word)));

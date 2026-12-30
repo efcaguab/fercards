@@ -94,6 +94,9 @@ const isFirst = d => d.id === FIRST;
 export const list = () => [...decks.values()].filter(d => d.settings && !isDeleted(d)).sort((a, b) => isFirst(b) - isFirst(a) || (a.id < b.id ? -1 : 1));
 export const cardsIn = id => new Map([...cardsOf(id)].filter(([, w]) => !w.deleted));
 
+// Whether a deck was deleted here.
+export const wasDeleted = id => Boolean(decks.get(id)?.settings && isDeleted(decks.get(id)));
+
 // The deck that is open. Each device remembers its own. There is none when there are no decks.
 const OPEN = 'fercards-deck';
 let openId = localStorage.getItem(OPEN);

@@ -14,6 +14,7 @@ import { asked, cardsADay } from './settings.js';
 //   read    the sides that were read aloud: { front: true, back: true }
 export let card;
 let day, deck;  // the day and the id of the deck that all of this is about
+const others = new Map();  // id → the same for the other decks that were open: { card, day, earlier, undos }
 let earlier;  // the cards that were answered that day before this round. A word comes only once in a round
 let undos;    // the answers that can be taken back: [{ card, before }]
 
@@ -30,7 +31,12 @@ start();
 // (still to be asked). A card that was forgotten in a direction that is now switched off counts as
 // done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
-  if (day !== today() || deck !== store.deck()?.id) start();
+  if (deck !== store.deck()?.id) {
+    others.set(deck, { card, day, earlier, undos });
+    deck = store.deck()?.id;
+    ({ card, day, earlier, undos } = others.get(deck) ?? {});
+  }
+  if (day !== today()) start();
   const cards = makeRound(store.words, day, { size: cardsADay(), earlier, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: {} };
@@ -73,8 +79,8 @@ export function another() {
 
 // How many cards are left today in a deck, which may be another one.
 export function left(d) {
-  const mine = d.id === deck && day === today();
-  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), ...(mine && { earlier, current: card }) }).length;
+  const its = d.id === deck ? { card, day, earlier } : others.get(d.id);
+  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), ...(its?.day === today() && { earlier: its.earlier, current: its.card }) }).length;
 }
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.

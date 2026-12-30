@@ -21,8 +21,7 @@ function draw() {
   screens[open].draw();
 }
 
-function show(screen) { stop(); open = screen; $(screen).scrollTop = 0; }
-function go(to) { show(to); draw(); }
+function go(to) { stop(); open = to; draw(); $(to).scrollTop = 0; }
 
 // These buttons are in the menu, and some also on a screen.
 document.addEventListener('click', e => {
@@ -39,8 +38,7 @@ click('tabs', () => $('tabs').hidePopover());
 matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
 
 store.onChange(by => {
-  if (by === 'open') show('review');
-  draw();
+  if (by === 'open') go('review'); else draw();
   if (by === 'user') sync.soon();
 });
 sync.watch(() => { if (open === 'settings') settingsScreen.draw(); });

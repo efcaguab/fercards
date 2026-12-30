@@ -8,23 +8,30 @@ import { $, click, count, esc, save, toast } from './shared.js';
 
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
 
-// The menu. The number is what is left of the day's cards.
+// The menu. The number is what is left of the day's cards. Buttons stay when they can, because one may be pressed right now.
 export function draw() {
-  const open = store.deck();
-  $('decks').innerHTML = store.list().map(d => {
-    const n = left(d);
-    return `<button type="button" data-deck="${esc(d.id)}" aria-pressed="${d === open}">${d === open ? CHECK : NONE}<span>${esc(setting('name', d))}</span>${n ? `<b>${n > 99 ? '99+' : n}</b>` : ''}</button>`;
-  }).join('');
+  const open = store.deck(), old = new Map([...$('decks').children].map(b => [b.dataset.deck, b]));
+  const buttons = store.list().map(d => {
+    const n = left(d), button = old.get(d.id) ?? Object.assign(document.createElement('button'), { type: 'button' });
+    const inside = `${d === open ? CHECK : NONE}<span>${esc(setting('name', d))}</span>${n ? `<b>${n > 99 ? '99+' : n}</b>` : ''}`;
+    if (button.inside !== inside) button.innerHTML = button.inside = inside;
+    button.dataset.deck = d.id;
+    button.setAttribute('aria-pressed', d === open);
+    return button;
+  });
+  if (buttons.some((b, i) => b !== $('decks').children[i]) || buttons.length < old.size) $('decks').replaceChildren(...buttons);
   for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
 }
 
 // ---------- A new deck ----------
 
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }
+let reading;        // the file that is being read for it. Closing the window forgets that
 const HINT = 'You can add cards and change the settings later.';
 
 export function newDeck() {
-  filled = null;
+  filled = reading = null;
+  $('new-create').disabled = false;
   $('new-form').reset();
   $('new-file').textContent = 'Fill it from a file';
   $('new-hint').textContent = HINT;
@@ -80,10 +87,12 @@ async function fileChosen() {
   const say = text => { if (isNew) $('new-hint').textContent = text; else toast(text); };
   $('file').value = '';
   if (!file) return;
+  if (isNew) reading = file;
+  $('new-create').disabled = isNew;
   say('Reading the file…');
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (isNew && !$('new-deck').open) return;  // cancelled meanwhile
+    if (isNew && reading !== file) return;  // cancelled meanwhile
     if (decks) return await keep(restore(decks));
     if (!isNew) return await keep(store.mergeIn([withKnownIds({ id, cards })], 'user').then(result => toast(report(result, skipped))));
     filled = { cards, skipped };
@@ -91,8 +100,9 @@ async function fileChosen() {
     $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
     say(HINT);
   } catch (e) {
-    say(e.message || 'This file could not be read.');
+    if (!isNew || reading === file) say(e.message || 'This file could not be read.');
   }
+  if (reading === file) $('new-create').disabled = false;
 }
 
 // ---------- Deleting ----------
@@ -117,6 +127,7 @@ function deleteDeck() {
 $('new-form').addEventListener('submit', create);
 click('new-file', () => $('file').click());
 click('new-cancel', () => $('new-deck').close());
+$('new-deck').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);
 click('ask-yes', deleteDeck);

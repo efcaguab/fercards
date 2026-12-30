@@ -61,10 +61,13 @@ async function connectSync(event) {
 }
 
 const choose = (name, value) => save(store.choose(name, value));
+let naming;  // the id of the deck whose name is being typed. A sync can open another deck meanwhile
+$('deck-name').addEventListener('focus', () => { naming = store.deck().id; });
 $('deck-name').addEventListener('change', () => {
   const name = $('deck-name').value.trim();
-  if (name) choose('name', name); else $('deck-name').value = setting('name');
+  if (name) save(store.choose('name', name, naming)); else $('deck-name').value = setting('name');
 });
+$('deck-name').addEventListener('blur', draw);
 for (const face of ['front', 'back']) $(`read-${face}`).addEventListener('change', e => {
   const language = e.target.value, [card] = store.words.values();
   choose(face, language);
