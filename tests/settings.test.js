@@ -68,37 +68,6 @@ test('the deck can get another name, which shows on the card', async t => {
   assert.equal((await phone.card()).deck, 'Slovíčka <1>');
 });
 
-test('what was chosen before a deck had settings still counts', async t => {
-  const phone = await device(t, { words: nouns(45), before: page => page.evaluate(() => {
-    localStorage.setItem('fercards-direction', 'r');
-    localStorage.setItem('fercards-cards-a-day', '10');
-  }) });
-  await phone.reopen();
-  const cards = await phone.finish();
-  assert.deepEqual([cards.length, cards.filter(card => card.name.endsWith('f')).length], [10, 0]);
-  await phone.cardsADay(15);
-  await phone.reopen();
-  assert.equal(await phone.chosenCardsADay(), '15');
-});
-
-test('a deck that was stored before it had settings gets them', async t => {
-  const phone = await device(t, { words: nouns(3) });
-  await phone.reopen();
-  await phone.page.evaluate(() => new Promise(done => {
-    const open = indexedDB.open('fercards-2');
-    open.onsuccess = () => {
-      const save = open.result.transaction('decks', 'readwrite');
-      save.objectStore('decks').put({ id: 'czech' });
-      save.oncomplete = () => { open.result.close(); done(); };
-    };
-  }));
-  await phone.reopen();
-  assert.equal((await phone.card()).deck, 'Czech');
-  assert.equal((await phone.stored()).length, 3);
-  await phone.tapCard();
-  assert(await phone.sees('Hear the Czech'));
-});
-
 test('on an iPhone, the first tap reads the question, and also the answer if it shows that', async t => {
   const phone = await device(t, { date: DATE, words: frontFirst, iphone: true, voices: [voice('cs-CZ'), voice('en-US')] });
   await phone.readAloud('back', 'English');

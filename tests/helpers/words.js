@@ -13,7 +13,7 @@ export const nouns = (n, more) => Array.from({ length: n }, (_, i) => {
   return word(`w${i}`, cs + number, en + number, more);
 });
 
-// What "Save a file" made then, and what older versions of the app still have on GitHub.
+// What "Save a file" made then.
 export const file = words => JSON.stringify({ app: 'fercards', version: 1, words });
 
 // A file of today, with decks. A deck: { id, settings, cards }, and a card has `front` and `back` in place of `cs` and `en`.

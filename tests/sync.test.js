@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { answered, answersIn, card, deckFile, file, nouns, word } from './helpers/words.js';
+import { answersIn, card, deckFile, file, nouns } from './helpers/words.js';
 
 const date = '2027-01-10T12:00+01:00';
 
@@ -282,20 +282,9 @@ test('a backup with more decks that was put on GitHub is left alone', async t =>
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), settings = {}, cards = [];
   await phone.connect();
   const backup = deckFile({ id: 'czech', settings, cards }, { id: 'french', settings, cards });
-  for (const path of ['decks/czech.json', 'fercards.json']) {
-    const before = { ...github.files };
-    github.files[path] = backup;
-    assert.match(await phone.sync(), /^Sync failed for “Czech”. The file .* should have only this deck/);
-    assert.equal(github.files[path], backup);
-    github.files = before;
-  }
-});
-
-test('a device without cards keeps the number of cards a day that it had', async t => {
-  const github = new GitHub(), phone = await device(t, { github, before: page => page.evaluate(() => localStorage.setItem('fercards-cards-a-day', '30')) });
-  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { name: { value: 'Czech', at: 1 } }, cards: [card('a', 'ahoj', 'hi')] });
-  await phone.connect();
-  assert.equal(await phone.chosenCardsADay(), '30');
+  github.files['decks/czech.json'] = backup;
+  assert.match(await phone.sync(), /^Sync failed for “Czech”. The file .* should have only this deck/);
+  assert.equal(github.files['decks/czech.json'], backup);
 });
 
 test('another file in that folder is ignored', async t => {
@@ -305,47 +294,11 @@ test('another file in that folder is ignored', async t => {
   assert.deepEqual(github.writes, ['decks/czech.json']);
 });
 
-// ---------- Devices with an older version ----------
-
-test('devices with an older version keep everything in step through the file that they know', async t => {
-  const github = new GitHub(), old = nouns(4);
-  github.old = file(old);
-  const phone = await device(t, { github, date });
+test('the file from before there were decks is left alone', async t => {
+  const github = new GitHub(), older = file(nouns(4)), phone = await device(t, { github, words: nouns(3) });
+  github.files['fercards.json'] = older;
   assert.match(await phone.connect(), /^Connected/);
-  assert.deepEqual([(await phone.stored()).length, github.words.length, github.writes], [4, 4, ['decks/czech.json']]);
-  // An answer there comes in here, and goes to the other new devices.
-  github.oldAnswer('w1 f', true, '2027-01-09');
   await phone.sync();
-  assert.deepEqual([await phone.answers(), answersIn(github.words)], [{ 'w1 f': [true] }, { 'w1 f': [true] }]);
-  // An answer and a new card here go there, in the older form and without settings.
-  await phone.cardsADay(30);
-  await phone.go('Cards');
-  await phone.go('Add a card');
-  await phone.fill({ cs: 'nový', en: 'new' });
-  await phone.press('Save');
-  await phone.press('Close');
-  await phone.go('Review');
-  const { name } = await phone.card();
-  await phone.answer(false);
-  await phone.sync();
-  const there = JSON.parse(github.old);
-  assert.deepEqual(Object.keys(there), ['app', 'version', 'words']);
-  assert.equal(there.version, 1);
-  assert(there.words.every(w => typeof w.cs === 'string' && typeof w.en === 'string' && !('front' in w)));
-  assert(name in answersIn(there.words) && there.words.some(w => w.cs === 'nový'));
-  // And then it is quiet.
-  const { length } = github.writes;
-  await phone.sync();
-  assert.equal(github.writes.length, length);
-});
-
-test('a new device that gets the deck from its own file keeps quiet about the older one', async t => {
-  const github = new GitHub();
-  github.old = file([word('a', 'ahoj', 'hi', { f: answered({ '2027-01-01': true }) })]);
-  const phone = await device(t, { github, date }), computer = await device(t, { github, date, computer: true });
-  await phone.connect();
-  await computer.connect();
-  const { length } = github.writes;
-  for (const one of [phone, computer, phone]) await one.sync();
-  assert.equal(github.writes.length, length);
+  assert.deepEqual([(await phone.stored()).length, github.words.length, github.writes], [3, 3, ['decks/czech.json']]);
+  assert.equal(github.files['fercards.json'], older);
 });

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { answered, asWords } from './words.js';
 
 const shaOf = text => createHash('sha1').update(text).digest('hex');
-const OLD = 'fercards.json', DECK = 'decks/czech.json';
+const DECK = 'decks/czech.json';
 
 export class GitHub {
   files = {};          // path → text
@@ -12,10 +12,6 @@ export class GitHub {
   private = true;
   online = true;
   beforeWrite = null;  // runs once, just before a device writes
-
-  // The file from before there were decks, which older versions of the app use, or null.
-  get old() { return this.files[OLD] ?? null; }
-  set old(text) { this.files[OLD] = text; }
 
   // The words of the first deck.
   get words() { return this.files[DECK] ? asWords(this.files[DECK]) : []; }
@@ -32,9 +28,6 @@ export class GitHub {
     const [id, direction] = card.split(' ');
     this.change(find => { find(id)[direction] = answered({ [date]: knew }); }, path);
   }
-  // What a device with an older version does, in the only file that it knows.
-  oldAnswer = (card, knew, date) => this.answer(card, knew, date, OLD);
-
   async handle(route) {
     if (!this.online) return route.abort();
     const request = route.request(), path = request.url().split('/repos/')[1].replace(/^me\/words/i, 'me/words');

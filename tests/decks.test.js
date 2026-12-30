@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { answersIn, deckFile, file, nouns } from './helpers/words.js';
+import { answersIn, card, deckFile, file, nouns } from './helpers/words.js';
 import { zip } from './helpers/zip.js';
 
 const mochi = (...lines) => zip(Object.fromEntries(lines.map((line, i) => [`Deck/id${i} - x.md`, line.replace('|', '\n---\n')])));
@@ -225,22 +225,6 @@ test('new, renamed and deleted decks reach the other devices', async t => {
   assert(name in answersIn((await phone.stored())), 'with the answer that was given meanwhile');
 });
 
-test('deleting the first deck leaves the file for older versions alone, and it doesn’t bring the deck back', async t => {
-  const github = new GitHub();
-  github.old = file(nouns(3));
-  const phone = await device(t, { github, date });
-  await phone.connect();
-  await phone.deleteDeck();
-  const { old } = github;
-  await phone.sync();
-  github.oldAnswer('w1 f', true, '2027-01-09');
-  await phone.sync();
-  await phone.reopen();
-  assert.match(await phone.text(), /No decks yet/);
-  assert.equal(JSON.parse(github.old).words.length, JSON.parse(old).words.length);
-  assert.deepEqual(github.deck().cards, []);
-});
-
 test('when the open deck is deleted elsewhere, another one shows, and the form says that a card can’t be saved', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
   await phone.connect();
@@ -278,11 +262,10 @@ test('a deck that was deleted elsewhere before connecting stays, if this device 
   await phone.deleteDeck();
   await phone.sync();
   const empty = await device(t, { github });
-  github.old = file(nouns(3));
   await empty.importFile(file(nouns(1)));
   await empty.deleteDeck();
   await empty.connect();
-  assert.deepEqual(await names(empty), [], 'and the file for older versions doesn’t bring it back');
+  assert.deepEqual(await names(empty), []);
   await computer.connect();
   assert.deepEqual(await names(computer), ['Czech']);
 });
@@ -314,7 +297,7 @@ test('a deck that comes in from another device doesn’t take the place of the o
   const github = new GitHub(), phone = await device(t, { github });
   github.files['decks/bones.json'] = deckFile({ id: 'bones', settings: { name: { value: 'Bones', at: 1 } }, cards: [] });
   await phone.connect();
-  github.old = file(nouns(3));
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { name: { value: 'Czech', at: 1 } }, cards: [card('a', 'ahoj', 'hi')] });
   await phone.sync();
   assert.deepEqual((await phone.decks()).map(d => [d.name, d.open]), [['Czech', false], ['Bones', true]]);
 });
