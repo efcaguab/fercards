@@ -42,12 +42,12 @@ function byQuality(language) {
   return (a, b) => quality(a) - quality(b) || abroad(a) - abroad(b);
 }
 
-// Reads texts one after the other: [{ text, language, done }]. done() is called when that one starts, and also when it
+// Reads texts one after the other: [{ card, text, language, done }]. done() is called when that one starts, and also when it
 // can't be read, so that nobody has to ask again. Until then it is waiting: for the one before it, a pause, or the first tap.
 // Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
 // of another language would teach the wrong sounds.
 let waiting = [];
-export const waits = ({ text, language }) => waiting.some(t => t.text === text && t.language === language);
+export const waits = ({ card, text, language }) => waiting.some(t => t.card === card && t.text === text && t.language === language);
 export function speak(texts, failed = () => {}) {
   if (!synth) return failed();
   stop();

@@ -33,7 +33,7 @@ function side(el, w, face) {
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 
-const aloud = (card, face) => ({ text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
+const aloud = (card, face) => ({ card, text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
 
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
