@@ -1,8 +1,6 @@
 // What the app knows about languages. No other file mentions one, so a new language starts here.
-//
-// A word keeps its texts under the codes of the two languages, such as { cs: 'ten hrad', en: 'castle' }.
-export const target = 'cs';  // the language you learn
-export const source = 'en';  // the language you know
+export const target = 'cs';  // the language you learn, on the front of a card
+export const source = 'en';  // the language you know, on the back
 
 const LANGUAGES = {
   // Czech has no articles, but learners write "ten hrad" to remember the gender.

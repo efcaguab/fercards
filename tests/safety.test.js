@@ -39,7 +39,7 @@ const control = page => page.addInitScript(() => {
   window.database = what => {
     state = what;
     for (const db of connections.splice(0)) db.close();
-    if (what === 'remove') return new Promise((done, failed) => { const gone = indexedDB.deleteDatabase('fercards'); gone.onsuccess = () => done(); gone.onerror = gone.onblocked = failed; });
+    if (what === 'remove') return new Promise((done, failed) => { const gone = indexedDB.deleteDatabase('fercards-2'); gone.onsuccess = () => done(); gone.onerror = gone.onblocked = failed; });
   };
 });
 const database = (phone, what) => phone.page.evaluate(what => window.database(what), what);
@@ -117,7 +117,7 @@ test('when a change has to be stored a second time, a newer one stays', async t 
 
 test('when a file can’t be stored, the app says so', async t => {
   const phone = await device(t, { words: nouns(3) });
-  await phone.page.evaluate(() => { IDBObjectStore.prototype.put = function () { return this.add({ id: 'w0' }); }; });  // fails, because w0 is there
+  await phone.page.evaluate(() => { IDBObjectStore.prototype.put = function () { return this.add({ deck: 'czech', id: 'w0' }); }; });  // fails, because w0 is there
   assert.notEqual(await phone.importFile(file(nouns(4))), 'Reading the file…');
   assert.match(await phone.message(), /[a-z]/i);
 });

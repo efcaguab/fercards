@@ -13,7 +13,8 @@ Plain JavaScript, no framework, no build step.
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
 | `languages.js` | What the app knows about Czech and English, such as the voice, and the colours for ten, ta and to. |
 | `settings.js` | What you chose on this device: which directions are asked, and how many cards a day. |
-| `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
+| `store.js` | Keeps the cards in the browser's database (IndexedDB) and merges two copies of the same card. |
+| `format.js` | How cards are written in a file, which is the same form as before there were decks. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
 | `speech.js` | Reads the Czech aloud with the voice built into the device. |

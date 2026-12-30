@@ -1,15 +1,16 @@
 // The Data screen: files, and sync with GitHub.
 import * as store from '../store.js';
 import * as sync from '../sync.js';
+import { makeBackup } from '../format.js';
 import { readFile } from '../import.js';
-import { DIRECTION, source, target } from '../languages.js';
+import { DIRECTION } from '../languages.js';
 import { DAY_SIZES, ask, asked, cardsADay, chooseCardsADay } from '../settings.js';
 import { $, click, count, toast } from './shared.js';
 
 async function exportFile() {
   const date = new Date(), pad = n => String(n).padStart(2, '0');
   const name = `fercards-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
-  const file = new File([JSON.stringify(store.makeBackup())], name, { type: 'application/json' });
+  const file = new File([JSON.stringify(makeBackup(store.everything()))], name, { type: 'application/json' });
   // On a phone, open the share sheet: AirDrop, Save to Files, mail.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     return navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('The file could not be shared.'); });
@@ -27,7 +28,7 @@ async function importFile() {
   try {
     const { words, skipped } = await readFile(file);
     // A word that is already here under another id keeps the one it has.
-    const key = w => `${w[target]}\n${w[source]}`.toLowerCase();
+    const key = w => `${w.front}\n${w.back}`.toLowerCase();
     const known = new Map([...store.words.values()].map(w => [key(w), w.id]));
     for (const w of words) if (!w.deleted && !store.get(w.id) && known.has(key(w))) w.id = known.get(key(w));
     const { added, updated } = await store.mergeIn(words, 'user');

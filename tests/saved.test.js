@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { device } from './helpers/device.js';
+import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
 
 const { database, file } = JSON.parse(readFileSync(new URL('saved-2026-12.json', import.meta.url), 'utf8'));
@@ -27,10 +27,77 @@ const leftBehind = page => page.evaluate(words => new Promise(done => {
   };
 }), database);
 
+// What is in the database of that app.
+const inOldDatabase = phone => phone.page.evaluate(() => new Promise(done => {
+  const open = indexedDB.open('fercards');
+  open.onsuccess = () => {
+    const read = open.result.transaction('words').objectStore('words').getAll();
+    read.onsuccess = () => { open.result.close(); done(read.result); };
+  };
+}));
+
 test('a phone from December 2026 keeps every word, answer and due date', async t => {
   const phone = await device(t, { date, before: leftBehind });
   assert.equal(await phone.position(), '5 of 13');
   assert.equal((await phone.saveFile()).text, JSON.stringify(file));
+});
+
+test('what you do after the update counts, and the database from before it stays as it was', async t => {
+  const phone = await device(t, { date, before: leftBehind });
+  const { name } = await phone.card();
+  await phone.answer(true);
+  await phone.go('Words');
+  await phone.openWord('ten strom');
+  await phone.press('Delete');
+  await phone.openWord('ten most');
+  await phone.fill({ en: 'corrected' });
+  await phone.press('Save');
+  const after = await phone.stored();
+  await phone.reopen();
+  assert.deepEqual(await phone.stored(), after);
+  assert.equal((await phone.answers())[name].at(-1), true);
+  assert.equal(after.find(w => w.cs === 'ten most').en, 'corrected');
+  assert(!after.some(w => w.cs === 'ten strom'));
+  assert.deepEqual(await inOldDatabase(phone), database);
+});
+
+test('an answer from a window that still had the older version is brought in at the next start', async t => {
+  const phone = await device(t, { date, before: leftBehind });
+  const id = (await phone.stored()).find(w => w.cs === 'ten strom').id;
+  await phone.page.evaluate(id => new Promise(done => {
+    const open = indexedDB.open('fercards');
+    open.onsuccess = () => {
+      const save = open.result.transaction('words', 'readwrite'), words = save.objectStore('words');
+      words.get(id).onsuccess = e => words.put({ ...e.target.result, f: { d: 20819, again: false, at: Date.now(), log: [[20816, 2]] } });
+      save.oncomplete = () => { open.result.close(); done(); };
+    };
+  }), id);
+  await phone.reopen();
+  assert.deepEqual((await phone.answers())[`${id} f`], [true]);
+});
+
+test('when the words from before the update can’t be stored yet, they show, and are stored later', async t => {
+  const phone = await device(t, { date, before: async page => {
+    await leftBehind(page);
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      window.full = true;
+      IDBObjectStore.prototype.put = function (w) { if (window.full) throw new DOMException('full', 'QuotaExceededError'); return put.call(this, w); };
+    });
+  } });
+  assert.equal(await phone.position(), '5 of 13');
+  assert.equal((await phone.stored()).length, 0);
+  await phone.page.evaluate(() => { window.full = false; });
+  await phone.leave();
+  await phone.comeBack();
+  await eventually(async () => (await phone.stored()).length, database.length);
+  assert.equal(await phone.position(), '5 of 13');
+});
+
+test('a new device gets no database of the older version', async t => {
+  const phone = await device(t, { words: file.words });
+  await phone.reopen();
+  assert.deepEqual((await phone.page.evaluate(() => indexedDB.databases())).map(db => db.name), ['fercards-2']);
 });
 
 test('a file from December 2026, or from the very first version, brings all of that to a new device', async t => {

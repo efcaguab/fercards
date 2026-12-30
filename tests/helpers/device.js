@@ -263,13 +263,15 @@ class Device {
 
   // ---------- What is kept on the device ----------
 
-  // The words in the device's own database. Real phones hold real words in exactly this form.
-  stored = () => this.page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open('fercards');
-    open.onupgradeneeded = () => reject(new Error('The app has no database called “fercards”.'));
+  // The cards in the device's own database, in the form of a file, see words.js.
+  stored = async () => (await this.cards()).map(({ deck, front, back, ...card }) => card.deleted ? card : { ...card, cs: front, en: back });
+  // The same, exactly as they are there. Real phones hold real cards in this form.
+  cards = () => this.page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('fercards-2');
+    open.onupgradeneeded = () => reject(new Error('The app has no database called “fercards-2”.'));
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const read = open.result.transaction('words').objectStore('words').getAll();
+      const read = open.result.transaction('cards').objectStore('cards').getAll();
       read.onerror = () => reject(read.error);
       read.onsuccess = () => { open.result.close(); resolve(read.result); };
     };
