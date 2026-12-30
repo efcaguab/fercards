@@ -197,6 +197,8 @@ class Device {
   }
 
   practise = async directions => { await this.go('Data'); await this.page.getByLabel('Directions to practise').selectOption(directions); };
+  cardsADay = async n => { await this.go('Data'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
+  chosenCardsADay = async () => { await this.go('Data'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
   dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);

@@ -12,7 +12,7 @@ Plain JavaScript, no framework, no build step.
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
 | `languages.js` | What the app knows about Czech and English, such as the voice, and the colours for ten, ta and to. |
-| `settings.js` | What you chose on this device: which directions are asked. |
+| `settings.js` | What you chose on this device: which directions are asked, and how many cards a day. |
 | `store.js` | Keeps the words in the browser's database (IndexedDB) and merges two copies of the same word. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through one file in a private GitHub repository. |
@@ -37,8 +37,9 @@ What the app decides itself, all in `schedule.js`:
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
-- A day is 20 cards, counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives 20 more.
-- Up to 5 cards a day are new ones from words you added yourself. They come first, so they don't wait behind the due cards. New words from Mochi come after the due cards.
+- A day is 20 cards, unless you choose another number on the Data screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
+- Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for “Next round”, and a new card can take that place.
+- Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice is for one device and doesn't sync, but the answers do. So with 20 on one device and 30 on another, the second one goes on when the first one is done.
 - Each word is asked in both directions, and each direction has its own schedule. On the Data screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again. The choice is for one device and doesn't sync.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
