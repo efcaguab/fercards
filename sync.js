@@ -24,13 +24,15 @@ const fromBase64 = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.repl
 
 const problem = code => Object.assign(new Error(), { code });
 
+const offline = () => { throw problem('offline'); };
+
 async function call(path, options = {}) {
-  const sent = fetch(`https://api.github.com/repos/${settings.repo}/${path}`, {
+  if (!settings) throw problem('stopped');  // disconnected meanwhile
+  const reply = await fetch(`https://api.github.com/repos/${settings.repo}${path && `/${path}`}`, {
     cache: 'no-store', ...options,
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${settings.token}` },
-  });
-  const reply = await sent.catch(() => { throw problem('offline'); });
-  if (reply.ok) return reply.json();
+  }).catch(offline);
+  if (reply.ok) return reply.json().catch(offline);  // the connection can also drop halfway
   throw problem(reply.status);
 }
 
@@ -40,11 +42,12 @@ const deckAt = path => path === OLD ? FIRST : path.match(/^decks\/([\w-]+)\.json
 // The files with decks in the repository: path → sha, which changes when the file does.
 async function list() {
   const read = path => call(path).catch(e => { if (e.code === 404) return []; throw e; });  // GitHub also says 404 for an empty repository
-  // Once: does the repository exist, and can nobody else read it?
-  if (!checked && !(await call('')).private) throw problem('public');
-  checked = true;
   const root = await read('contents'), folder = root.some(f => f.name === 'decks' && f.type === 'dir') ? await read('contents/decks') : [];
-  return new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
+  const files = new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
+  // The first time, and before anything is written to an empty repository: does it exist, and can nobody else read it?
+  if (!(checked && files.size) && !(await call('')).private) throw problem('public');
+  checked = true;
+  return files;
 }
 
 async function read(path, sha) {
@@ -116,7 +119,7 @@ export function sync() {
       if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
       refused = true;
-      status.problem = REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
+      status.problem = e.code === 'stopped' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
     }
     status.busy = false;
     running = null;

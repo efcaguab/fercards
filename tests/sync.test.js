@@ -183,6 +183,21 @@ test('without a connection the app says so, and syncs later', async t => {
   assert.deepEqual(answersIn(github.words), await phone.answers());
 });
 
+test('disconnecting during a sync stops it without a message', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) }), handle = github.handle;
+  await phone.connect();
+  let go;
+  github.handle = async route => { await new Promise(next => { go = next; }); return handle.call(github, route); };
+  await phone.press('Sync now');
+  await eventually(() => Boolean(go), true);
+  await phone.press('Disconnect');
+  github.handle = handle;
+  go();
+  await eventually(() => phone.sees('Connect'), true);
+  await eventually(() => phone.text(), /^(?![^]*Syncing…)/);
+  assert.doesNotMatch(await phone.text(), /Sync failed|Connected/);
+});
+
 test('after disconnecting, the words stay and nothing is sent any more', async t => {
   const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) });
   assert.match(await phone.connect(), /Connected to me\/words/);

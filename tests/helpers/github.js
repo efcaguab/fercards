@@ -43,7 +43,7 @@ export class GitHub {
 
     if (request.method() === 'OPTIONS') return reply(200);
     if (request.headers().authorization !== 'Bearer good') return reply(401);
-    if (path === 'me/words/') return reply(200, { private: this.private });
+    if (path === 'me/words') return reply(200, { private: this.private });
     const paths = Object.keys(this.files), blob = path.match(/^me\/words\/git\/blobs\/(\w+)$/)?.[1];
     if (blob) {
       const found = paths.find(p => shaOf(this.files[p]) === blob);
