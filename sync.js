@@ -3,11 +3,7 @@
 // ones for which this device has news. The key is a GitHub token that can only reach that repository.
 // It is kept on this device and sent only to api.github.com.
 import * as store from './store.js';
-import { FIRST, makeBackup, makeWords, readBackup, same } from './format.js';
-
-// The only file from before there were decks. Devices with an older version of the app still use it for the first deck,
-// so while it is there, that deck goes into both. They would drop the settings and other decks, so those never go in it.
-const OLD = 'fercards.json';
+import { makeBackup, readBackup, same } from './format.js';
 
 const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
@@ -38,13 +34,12 @@ async function call(path, options = {}) {
 }
 
 const pathOf = id => `decks/${id}.json`;
-const deckAt = path => path === OLD ? FIRST : path.match(/^decks\/([\w-]+)\.json$/)?.[1];
+const deckAt = path => path.match(/^decks\/([\w-]+)\.json$/)?.[1];
 
 // The files with decks in the repository: path → sha, which changes when the file does.
 async function list() {
-  const read = path => call(path).catch(e => { if (e.code === 404) return []; throw e; });  // GitHub also says 404 for an empty repository
-  const root = await read('contents'), folder = root.some(f => f.name === 'decks' && f.type === 'dir') ? await read('contents/decks') : [];
-  const files = new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
+  const folder = await call('contents/decks').catch(e => { if (e.code === 404) return []; throw e; });  // there are none yet
+  const files = new Map(folder.filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
   // The first time, and before anything is written to an empty repository: does it exist, and can nobody else read it?
   if (!(checked && files.size) && !(await call('')).private) throw problem('public');
   checked = true;
@@ -56,7 +51,7 @@ async function read(path, sha) {
     const data = JSON.parse(fromBase64((await call(`git/blobs/${sha}`)).content));  // this also works for files over 1 MB
     const [deck, ...others] = readBackup(data);
     // Such as a backup that was put there by hand. Writing it again would lose the rest.
-    if (others.length || deck?.id !== deckAt(path) || (path === OLD && deck.settings)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
+    if (others.length || deck?.id !== deckAt(path)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
     seen.set(path, { sha, deck });
   }
   await store.mergeIn([seen.get(path).deck], 'sync');
@@ -65,8 +60,8 @@ async function read(path, sha) {
 async function write(path, sha, { id, settings, cards }) {
   const theirs = sha && seen.get(path).deck, known = new Map(theirs?.cards.map(c => [c.id, c]));
   const bare = ({ deck, ...card }) => card;
-  if (theirs && (path === OLD || same(theirs.settings, settings)) && cards.every(c => same(bare(c), known.get(c.id)))) return;
-  const data = path === OLD ? makeWords(cards) : makeBackup([{ id, settings, cards }]);
+  if (theirs && same(theirs.settings, settings) && cards.every(c => same(bare(c), known.get(c.id)))) return;
+  const data = makeBackup([{ id, settings, cards }]);
   const reply = await call(`contents/${path}`, { method: 'PUT', body: JSON.stringify({ message: 'Sync', content: toBase64(JSON.stringify(data)), ...(sha && { sha }) }) });
   seen.set(path, { sha: reply.content.sha, deck: { id, settings, cards: cards.map(bare) } });
 }
@@ -86,9 +81,7 @@ async function once() {
   for (const [path, sha] of files) await attempt(deckAt(path), () => read(path, sha));
   // One after the other, because GitHub refuses changes that come at the same time.
   for (const { id } of store.everything()) {
-    for (const path of [pathOf(id), ...(id === FIRST && files.has(OLD) ? [OLD] : [])]) {
-      await attempt(id, () => write(path, files.get(path), store.everything().find(d => d.id === id)));
-    }
+    await attempt(id, () => write(pathOf(id), files.get(pathOf(id)), store.everything().find(d => d.id === id)));
   }
   return problems;
 }

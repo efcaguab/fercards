@@ -13,12 +13,6 @@ export function toCard({ deck, front, back, ...word }) {  // a word has none of 
   return { id, front: cs, back: en, ...rest };
 }
 
-export function toWord({ deck, ...card }) {
-  if (card.deleted) return card;
-  const { id, front, back, ...rest } = card;
-  return { id, cs: front, en: back, ...rest };
-}
-
 // Whether two things are the same, in whatever order their parts are.
 const inOrder = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
 export const same = (a, b) => JSON.stringify(a, inOrder) === JSON.stringify(b, inOrder);
@@ -47,4 +41,3 @@ export function readBackup(data) {
 }
 
 export const makeBackup = decks => ({ app: 'fercards', version: 2, decks: decks.map(({ id, settings, cards }) => ({ id, settings, cards: cards.map(({ deck, ...card }) => card) })) });
-export const makeWords = cards => ({ app: 'fercards', version: 1, words: cards.map(toWord) });
