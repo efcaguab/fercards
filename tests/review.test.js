@@ -302,9 +302,11 @@ test('when nothing is due, the app says when the next cards come', async t => {
   await eventually(() => phone.position(), '1 of 1');
 });
 
-test('without words, the app helps you to start', async t => {
+test('without decks, the app helps you to start', async t => {
   const phone = await device(t, { before: page => page.addInitScript(() => { navigator.standalone = false; }) });
-  assert.match(await phone.text(), /No cards yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
+  assert.match(await phone.text(), /No decks yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
+  await phone.newDeck('Czech');
+  assert.match(await phone.text(), /Czech\s+This deck has no cards yet/);
   await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });
   await phone.press('Save');

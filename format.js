@@ -28,7 +28,7 @@ const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer)
 const okCard = c => typeof c?.id === 'string' && Number.isFinite(c.changed) &&
   (c.deleted || (typeof c.front === 'string' && typeof c.back === 'string' && okState(c.f) && okState(c.r)));
 // A later version may have settings that this one doesn't know. Those are kept.
-const KINDS = { name: 'string', front: 'string', back: 'string', directions: 'string', cardsADay: 'number' };
+const KINDS = { name: 'string', front: 'string', back: 'string', directions: 'string', cardsADay: 'number', deleted: 'boolean' };
 const okSettings = s => s && typeof s === 'object' && !Array.isArray(s) &&
   Object.entries(s).every(([name, choice]) => Number.isFinite(choice?.at) && typeof choice.value === (KINDS[name] ?? typeof choice.value));
 const okDeck = d => typeof d?.id === 'string' && /^[\w-]+$/.test(d.id) && okSettings(d.settings) && Array.isArray(d.cards) && d.cards.every(okCard);

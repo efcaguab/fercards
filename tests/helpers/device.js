@@ -158,10 +158,7 @@ class Device {
   key = name => this.page.keyboard.press(name);
   tapCard = () => this.tap(this.page.locator('#direction'));
 
-  async go(screen) {  // Review, Cards, Add a card, History or Settings
-    if (await this.sees('Menu')) await this.press('Menu');
-    await this.tap(this.button(screen, this.page.locator('nav')));
-  }
+  go = screen => this.inMenu(screen);  // Review, Cards, Add a card, History or Settings
 
   // Answers the card on the screen, and waits until it is gone.
   async answer(knew) {
@@ -200,23 +197,59 @@ class Device {
 
   practise = async directions => { await this.go('Settings'); await this.page.getByLabel('Practise').selectOption(directions); };
   practised = async () => { await this.go('Settings'); return this.page.locator('#directions option:checked').innerText(); };
-  // A side is 'front' or 'back'. Without a language it isn't read.
+  rename = async name => { await this.go('Settings'); const box = this.page.getByRole('textbox', { name: 'Name' }); await box.fill(name); await box.press('Enter'); };
   readAloud = async (side, language = 'Don’t read') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
   cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
   chosenCardsADay = async () => { await this.go('Settings'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
-  dueBadge = async () => (await this.page.locator('#due-badge').textContent()).trim();
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);
   openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));
   fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
   form = () => this.page.getByRole('dialog').innerText();
 
-  // Reads a file with the Import button, which is on the Settings screen and on the first one. Returns the message about it.
-  async importFile(content, name = 'words.json') {
-    if (!await this.sees('Import')) await this.go('Settings');
+  // ---------- Decks ----------
+
+  // The decks in the menu: { name, left, open }. `left` is the number of cards that are left today.
+  decks = () => this.page.locator('#decks button').evaluateAll(all => all.map(el => (
+    { name: el.querySelector('span').textContent, left: Number(el.querySelector('b')?.textContent ?? 0), open: el.getAttribute('aria-pressed') === 'true' })));
+  left = async () => (await this.decks()).find(deck => deck.open).left;
+  // Opens the menu on a phone, and presses something in it.
+  async inMenu(name) {
+    if (await this.sees('Menu')) await this.press('Menu');
+    await this.tap(this.button(name, this.page.locator('nav')));
+  }
+  openDeck = name => this.inMenu(name);
+  // Makes a deck, maybe from a file: { file, called }. Returns what the window says if it stays open.
+  async newDeck(name, { file, called = 'cards.zip' } = {}) {
+    await this.inMenu('New deck');
+    const window = this.page.getByRole('dialog');
+    if (name) await window.getByLabel('Name').fill(name);
+    if (file) {
+      await this.choose(file, called, () => this.press('Fill it from a file'));
+      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && /Fill it from a file[^]*(Reading|You can add cards)/.test(document.getElementById('new-form').innerText)), false);
+    }
+    if (await window.isVisible()) await this.press('Create');
+    return await window.isVisible() ? window.innerText() : '';
+  }
+  async deleteDeck() {
+    await this.go('Settings');
+    await this.press('Delete deck');
+    await this.tap(this.page.getByRole('dialog').getByRole('button', { name: 'Delete' }));
+  }
+
+  async choose(content, name, press) {
     const chooser = this.page.waitForEvent('filechooser');
-    await this.press('Import');
+    await press();
     await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
+  }
+  // Reads a file with the Import button of the deck that is open. Without one, it makes a new deck with the file.
+  // Returns the message about it.
+  async importFile(content, name = 'words.json') {
+    if (!(await this.decks()).length) await this.newDeck('', { file: content, called: name });
+    else {
+      if (!await this.sees('Import')) await this.go('Settings');
+      await this.choose(content, name, () => this.press('Import'));
+    }
     await eventually(async () => ['', 'Reading the file…'].includes(await this.message()), false);
     return this.message();
   }

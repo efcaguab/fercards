@@ -1,0 +1,207 @@
+// Several decks: making, filling, switching, renaming and deleting them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device, eventually } from './helpers/device.js';
+import { GitHub } from './helpers/github.js';
+import { answersIn, deckFile, file, nouns } from './helpers/words.js';
+import { zip } from './helpers/zip.js';
+
+const mochi = (...lines) => zip(Object.fromEntries(lines.map((line, i) => [`Deck/id${i} - x.md`, line.replace('|', '\n---\n')])));
+const names = async device => (await device.decks()).map(deck => deck.name);
+const date = '2027-01-10T12:00+01:00';
+
+test('a new deck only needs a name, and reads nothing aloud', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  assert.match(await phone.newDeck(''), /Give the deck a name/);
+  await phone.press('Cancel');
+  assert.equal(await phone.newDeck('  Bones '), '');
+  assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Bones', left: 0, open: true }]);
+  assert.match(await phone.text(), /Bones\s+This deck has no cards yet/);
+  await phone.press('Add a card');
+  assert.match(await phone.form(), /^Add to Bones/);
+  await phone.fill({ cs: 'ten femur', en: 'thigh bone' });
+  await phone.heard();
+  await phone.press('Save');
+  await phone.press('Close');
+  assert.deepEqual([(await phone.card()).deck, (await phone.card()).question], ['Bones', 'ten femur']);
+  assert.equal(await phone.colour('czech'), 'black', 'no colours for a gender either');
+  assert.deepEqual(await phone.heard(), []);
+  await phone.reopen();
+  assert.equal((await phone.card()).deck, 'Bones', 'the same deck is open the next time');
+});
+
+test('a new deck can be filled from a file, and gets its name if you give none', async t => {
+  const phone = await device(t), cards = mochi('la casa|house', 'il cane|dog', 'just one side');
+  await phone.newDeck('', { file: cards, called: 'Italian words.zip' });
+  assert.equal(await phone.message(), '2 cards added, 0 updated, 1 card skipped (doubles, archived, or without two sides).');
+  assert.deepEqual(await phone.decks(), [{ name: 'Italian words', left: 2, open: true }]);
+  await phone.newDeck('Italiano', { file: cards });
+  assert.deepEqual(await names(phone), ['Italian words', 'Italiano'], 'the same file can go into two decks');
+  assert.equal(new Set((await phone.cards()).map(c => c.deck)).size, 2);
+});
+
+test('a file that can’t be read says so in the window, and Cancel makes nothing', async t => {
+  const phone = await device(t);
+  assert.match(await phone.newDeck('', { file: 'hello' }), /Give the deck a name/);
+  await phone.press('Cancel');
+  assert.deepEqual(await phone.decks(), []);
+  assert.match(await phone.text(), /No decks yet/);
+});
+
+test('each deck has its own cards, round, list, history and settings', async t => {
+  const phone = await device(t, { date, words: nouns(6) });
+  await phone.newDeck('Capitals', { file: mochi('Peru|Lima', 'Norway|Oslo', 'Kenya|Nairobi') });
+  await phone.cardsADay(5);
+  await phone.practise('Front first');
+  await phone.go('Review');
+  await phone.answer(true);
+  assert.equal((await phone.decks())[1].left, 2);
+  await phone.go('Cards');
+  assert.match(await phone.text(), /Capitals: 3 cards/);
+  await phone.go('History');
+  assert.match(await phone.text(), /Capitals/);
+  assert.equal((await phone.numbers())['reviews today'], '1');
+
+  await phone.openDeck('Czech');
+  assert.equal(await phone.position(), '1 of 6');
+  assert.equal((await phone.card()).deck, 'Czech');
+  await phone.go('History');
+  assert.equal((await phone.numbers())['reviews today'], '0');
+  assert.equal(await phone.chosenCardsADay(), '20');
+  assert.equal(await phone.practised(), 'Both directions');
+  await phone.openDeck('Capitals');
+  assert.equal(await phone.position(), '2 of 3');
+  assert(await phone.button('Undo').isDisabled(), 'Undo doesn’t go across decks');
+});
+
+test('after a round, the other decks with cards left are one tap away', async t => {
+  const phone = await device(t, { words: nouns(2) });
+  await phone.newDeck('Empty');
+  await phone.newDeck('Capitals', { file: mochi('Peru|Lima') });
+  await phone.finish();
+  assert.match(await phone.text(), /You knew 1 and forgot 0 today in Capitals[^]*Other decks have cards left:\s+Czech\s+2 cards/);
+  assert.doesNotMatch(await phone.text(), /Empty/);
+  await phone.press('Czech');
+  assert.equal((await phone.card()).deck, 'Czech');
+});
+
+test('importing into a deck goes into that one, and a Fercards file puts back its own decks', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.newDeck('Mine');
+  assert.equal(await phone.importFile(mochi('ten hrad|castle'), 'more.zip'), '1 card added, 0 updated.');
+  assert.deepEqual((await phone.decks()).map(d => [d.name, d.left]), [['Czech', 3], ['Mine', 1]]);
+  const backup = (await phone.saveFile()).text, computer = await device(t, { computer: true });
+  assert.equal(await computer.importFile(backup), '4 cards added, 0 updated, in “Czech”, “Mine”.');
+  assert.deepEqual(await names(computer), ['Czech', 'Mine']);
+  assert.deepEqual(await computer.cards(), await phone.cards());
+});
+
+test('a deleted deck can come back with Undo, or from a file', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.answer(true);
+  await phone.newDeck('Bones');
+  await phone.openDeck('Czech');
+  const { text } = await phone.saveFile(), before = await phone.answers();
+  await phone.deleteDeck();
+  assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
+  await phone.press('Undo');
+  assert.deepEqual((await phone.decks()).map(d => [d.name, d.open]), [['Czech', true], ['Bones', false]]);
+  assert.deepEqual(await phone.answers(), before);
+
+  await phone.deleteDeck();
+  await phone.deleteDeck();
+  assert.match(await phone.text(), /No decks yet/);
+  await phone.reopen();
+  assert.match(await phone.text(), /No decks yet/);
+  assert.deepEqual(JSON.parse(text).decks.length, 2);
+  await phone.importFile(text);
+  await phone.reopen();
+  assert.deepEqual(await names(phone), ['Czech', 'Bones']);
+  assert.deepEqual(await phone.answers(), before);
+});
+
+test('without decks, the menu only has New deck and Settings', async t => {
+  const computer = await device(t, { computer: true });
+  assert.deepEqual((await computer.page.locator('nav').innerText()).split('\n').filter(Boolean), ['New deck', 'Settings']);
+  await computer.press('Connect to sync');
+  assert.equal(await computer.openScreen(), 'Settings');
+  assert(await computer.sees('Connect'));
+  assert(!await computer.sees('Delete deck'));
+});
+
+// ---------- On several devices ----------
+
+test('new, renamed and deleted decks reach the other devices', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) }), computer = await device(t, { github, date, computer: true });
+  await phone.connect();
+  await phone.newDeck('Bones', { file: mochi('Femur|Thigh bone') });
+  await phone.sync();
+  await computer.connect();
+  assert.deepEqual(await names(computer), ['Czech', 'Bones']);
+  await computer.openDeck('Bones');
+  await computer.rename('Skeleton');
+  await computer.sync();
+  await phone.sync();
+  assert.deepEqual(await names(phone), ['Czech', 'Skeleton']);
+
+  // The other device answers a card of the deck that is deleted here.
+  await computer.go('Review');
+  const { name } = await computer.card();
+  await computer.answer(true);
+  await phone.deleteDeck();
+  await phone.sync();
+  await computer.sync();
+  assert.deepEqual(await names(computer), ['Czech']);
+  await phone.sync();
+  assert.deepEqual(await names(phone), ['Czech']);
+  const path = Object.keys(github.files).find(p => !p.includes('czech')), { settings, cards } = JSON.parse(github.files[path]).decks[0];
+  assert.deepEqual([settings.deleted.value, cards], [true, []]);
+  const { length } = github.writes;
+  for (const one of [phone, computer]) await one.sync();
+  assert.equal(github.writes.length, length);
+
+  // Undo on the device that deleted it brings it back everywhere, also after the sync.
+  await phone.importFile(deckFile({ id: path.match(/\/(.*)\./)[1], settings: {}, cards: [] }));
+  await phone.sync();
+  await computer.sync();
+  await phone.sync();
+  assert.deepEqual([await names(phone), await names(computer)], [['Czech', 'Skeleton'], ['Czech', 'Skeleton']]);
+  assert(name in answersIn((await phone.stored())), 'with the answer that was given meanwhile');
+});
+
+test('deleting the first deck leaves the file for older versions alone, and it doesn’t bring the deck back', async t => {
+  const github = new GitHub();
+  github.old = file(nouns(3));
+  const phone = await device(t, { github, date });
+  await phone.connect();
+  await phone.deleteDeck();
+  const { old } = github;
+  await phone.sync();
+  github.oldAnswer('w1 f', true, '2027-01-09');
+  await phone.sync();
+  await phone.reopen();
+  assert.match(await phone.text(), /No decks yet/);
+  assert.equal(JSON.parse(github.old).words.length, JSON.parse(old).words.length);
+  assert.deepEqual(github.deck().cards, []);
+});
+
+test('when the open deck is deleted elsewhere, another one shows, and a card that is being written isn’t lost', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
+  await phone.connect();
+  await phone.newDeck('Bones');
+  await phone.sync();
+  const path = Object.keys(github.files).find(p => !p.includes('czech'));
+  await phone.go('Review');
+  await phone.press('Add a card');
+  await phone.fill({ cs: 'Femur', en: 'Thigh bone' });
+  const gone = JSON.parse(github.files[path]);
+  gone.decks[0].settings.deleted = { value: true, at: Date.now() };
+  github.files[path] = JSON.stringify(gone);
+  await phone.comeBack();
+  await eventually(() => names(phone), ['Czech']);
+  await phone.press('Save');
+  await phone.press('Close');
+  assert.equal((await phone.card()).deck, 'Czech');
+  assert.equal(await phone.position(), '1 of 3');
+  assert.equal((await phone.cards()).find(c => c.front === 'Femur').deck, gone.decks[0].id, 'it stays with its own deck');
+});

@@ -35,7 +35,7 @@ test('a file with decks brings their settings and cards, and the newest choice a
   const settings = { name: { value: 'Čeština', at: 5 }, cardsADay: { value: 10, at: 5 }, later: { value: ['x'], at: 1 } };
   const french = { id: 'french', settings: { name: { value: 'French', at: 1 } }, cards: [newCard('w0', 'le château', 'castle')] };
   const text = deckFile({ id: 'czech', settings, cards: [newCard('other', 'Ten hrad', 'castle', { f: answered({ '2026-01-01': true }) }), newCard('n', 'nový', 'new')] }, french);
-  assert.equal(await phone.importFile(text), '2 cards added, 1 updated.');
+  assert.equal(await phone.importFile(text), '2 cards added, 1 updated, in “Čeština”, “French”.');
   await phone.go('Review');
   assert.equal((await phone.card()).deck, 'Čeština');
   assert.equal(await phone.chosenCardsADay(), '30');

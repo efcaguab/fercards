@@ -92,7 +92,7 @@ test('after adding a word, the form is ready for the next one', async t => {
   const phone = await device(t, { words: nouns(2) });
   await phone.go('Add a card');
   const form = await phone.form();
-  assert(form.startsWith('Add a card') && !form.includes('Delete'));
+  assert(form.startsWith('Add to Czech') && !form.includes('Delete'));
   for (const [cs, en] of [['nový', 'new'], ['starý', 'old']]) {
     await phone.page.keyboard.type(cs);  // the cursor is already in the box
     await phone.fill({ en });

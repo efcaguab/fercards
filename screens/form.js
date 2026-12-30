@@ -5,15 +5,15 @@ import { asked, setting } from '../settings.js';
 import { stop } from '../speech.js';
 import { $, click, count, lastText, plain, save, toast, until } from './shared.js';
 
-let editing = null;  // id of the card in the form, or null when adding
+let editing = null, deck;  // the card in the form, or null when adding, and the id of the deck. A sync can open another deck meanwhile
 
 const DIRECTION = { f: 'Front first', r: 'Back first' };
 
 export function openEditor(id) {
   stop();
-  editing = id;
-  const w = store.get(id);
-  $('editor-title').textContent = w ? 'Edit card' : 'Add a card';
+  const w = editing = store.get(id) ?? null;
+  deck = store.deck().id;
+  $('editor-title').textContent = w ? 'Edit card' : `Add to ${setting('name')}`;
   for (const side of ['front', 'back']) $(side).lang = setting(side);
   $('front').value = w?.front ?? '';
   $('back').value = w?.back ?? '';
@@ -37,23 +37,23 @@ function saveWord(event) {
     $('editor').close();
     return save(store.edit(editing, text));
   }
-  save(store.add(text));
+  save(store.add(deck, text));
   $('form').reset();  // stay open for the next card
   $('form-hint').textContent = `Added “${text.front}”.`;
   $('front').focus();
 }
 
 function deleteWord() {
-  const word = store.get(editing);
+  const word = editing;
   $('editor').close();
-  save(store.remove(word.id));
+  save(store.remove(word));
   toast(`Deleted “${word.front}”`, () => save(store.restore(word)));
 }
 
 // Say so while adding a card that is already there.
 function checkDouble() {
   const typed = plain($('front').value.trim());
-  const same = typed && [...store.words.values()].find(w => w.id !== editing && plain(w.front) === typed);
+  const same = typed && [...store.cardsIn(deck).values()].find(w => w.id !== editing?.id && plain(w.front) === typed);
   $('form-hint').textContent = same ? `Already in this deck: ${same.front}, ${same.back}` : '';
 }
 

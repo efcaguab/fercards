@@ -1,0 +1,123 @@
+// The decks: the list in the menu, the window to make a new one, files that come in, and deleting a deck.
+import * as store from '../store.js';
+import * as sync from '../sync.js';
+import { readFile } from '../import.js';
+import { left } from '../round.js';
+import { setting } from '../settings.js';
+import { $, click, count, esc, save, toast } from './shared.js';
+
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
+
+// The menu. The number is what is left of the day's cards.
+export function draw() {
+  const open = store.deck();
+  $('decks').innerHTML = store.list().map(d => {
+    const n = left(d);
+    return `<button type="button" data-deck="${esc(d.id)}" aria-pressed="${d === open}">${d === open ? CHECK : NONE}<span>${esc(setting('name', d))}</span>${n ? `<b>${n > 99 ? '99+' : n}</b>` : ''}</button>`;
+  }).join('');
+  for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
+}
+
+// ---------- A new deck ----------
+
+let filled = null;  // the cards from a file for the new deck: { cards, skipped }
+const HINT = 'You can add cards and change the settings later.';
+
+export function newDeck() {
+  filled = null;
+  $('new-form').reset();
+  $('new-file').textContent = 'Fill it from a file';
+  $('new-hint').textContent = HINT;
+  $('new-deck').showModal();
+  $('new-name').focus();
+}
+
+function create(event) {
+  event.preventDefault();
+  const name = $('new-name').value.trim();
+  if (!name) {
+    $('new-hint').textContent = 'Give the deck a name.';
+    return $('new-name').focus();
+  }
+  const id = store.newId(), { cards = [], skipped = 0 } = filled ?? {};
+  const stored = store.mergeIn([{ id, settings: { name: { value: name, at: Date.now() } }, cards }], 'user');
+  store.open(id);
+  $('new-deck').close();
+  keep(cards.length ? stored.then(result => toast(report(result, skipped))) : stored);
+}
+
+// ---------- Files ----------
+
+const report = ({ added, updated }, skipped = 0, where = '') =>
+  `${count(added, 'card')} added, ${updated} updated${where}${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`;
+
+function keep(stored) {
+  navigator.storage?.persist?.();
+  return save(stored);
+}
+
+// A card that is already in its deck under another id keeps the one it has.
+function withKnownIds({ id, settings, cards }) {
+  const key = w => `${w.front}\n${w.back}`.toLowerCase(), mine = store.cardsIn(id), known = new Map([...mine.values()].map(w => [key(w), w.id]));
+  return { id, settings, cards: cards.map(w => !w.deleted && !mine.has(w.id) && known.has(key(w)) ? { ...w, id: known.get(key(w)) } : w) };
+}
+
+// A Fercards file puts back its own decks, also those that were deleted since.
+async function restore(decks) {
+  const back = decks.map(d => ({ ...d, settings: { ...d.settings, deleted: { value: false, at: store.timeFor(d.id, 'deleted') } } }));
+  const result = await store.mergeIn(back.map(withKnownIds), 'user');
+  if ($('new-deck').open && decks.length) {
+    store.open(decks[0].id);
+    $('new-deck').close();
+  }
+  const others = decks.length > 1 || decks[0]?.id !== store.deck()?.id;
+  toast(report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : ''));
+}
+
+// The file goes into the new deck while that window is open, and otherwise into the deck that is open.
+async function fileChosen() {
+  const file = $('file').files[0], isNew = $('new-deck').open, id = store.deck()?.id;
+  const say = text => { if (isNew) $('new-hint').textContent = text; else toast(text); };
+  $('file').value = '';
+  if (!file) return;
+  say('Reading the file…');
+  try {
+    const { decks, cards, skipped } = await readFile(file);
+    if (isNew && !$('new-deck').open) return;  // cancelled meanwhile
+    if (decks) return await keep(restore(decks));
+    if (!isNew) return await keep(store.mergeIn([withKnownIds({ id, cards })], 'user').then(result => toast(report(result, skipped))));
+    filled = { cards, skipped };
+    $('new-name').value ||= file.name.replace(/\.\w+$/, '');
+    $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
+    say(HINT);
+  } catch (e) {
+    say(e.message || 'This file could not be read.');
+  }
+}
+
+// ---------- Deleting ----------
+
+let doomed;  // the id of the deck that the question is about
+
+export function askToDelete() {
+  doomed = store.deck().id;
+  $('ask-title').textContent = `Delete “${setting('name')}” and its ${count(store.words.size, 'card')}?`;
+  $('ask-sync').hidden = !sync.status.on;
+  $('ask').showModal();
+}
+
+function deleteDeck() {
+  const id = doomed, name = store.nameOf(id);
+  save(store.choose('deleted', true, id));
+  store.open(store.deck()?.id);
+  $('ask').close();
+  toast(`Deleted “${name}”`, () => { save(store.choose('deleted', false, id)); store.open(id); });
+}
+
+$('new-form').addEventListener('submit', create);
+click('new-file', () => $('file').click());
+click('new-cancel', () => $('new-deck').close());
+$('file').addEventListener('change', fileChosen);
+click('delete-deck', askToDelete);
+click('ask-yes', deleteDeck);
+click('ask-no', () => $('ask').close());

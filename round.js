@@ -1,4 +1,4 @@
-// Today's round: which card is on the screen, whether its answer shows, and what Undo takes back.
+// Today's round in the deck that is open: which card is on the screen, whether its answer shows, and what Undo takes back.
 // No screen code here.
 //
 // Which cards are left follows from the answers, see makeRound in schedule.js. That is worked out
@@ -13,23 +13,24 @@ import { asked, cardsADay } from './settings.js';
 //   shown   whether its answer shows
 //   read    the sides that were read aloud: { front: true, back: true }
 export let card;
-let day;      // the day that all of this is about
+let day, deck;  // the day and the id of the deck that all of this is about
 let earlier;  // the cards that were answered that day before this round. A word comes only once in a round
 let undos;    // the answers that can be taken back: [{ card, before }]
 
-function startDay() {
+function start() {
   day = today();
+  deck = store.deck()?.id;
   earlier = new Set();
   card = null;
   undos = [];
 }
-startDay();
+start();
 
 // How the round stands now, in numbers of cards: `known`, `missed` (still to be recalled), and `left`
 // (still to be asked). A card that was forgotten in a direction that is now switched off counts as
 // done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
-  if (day !== today()) startDay();
+  if (day !== today() || deck !== store.deck()?.id) start();
   const cards = makeRound(store.words, day, { size: cardsADay(), earlier, current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: {} };
@@ -54,7 +55,7 @@ export function answer(knew) {
   const { id, dir } = card, word = store.get(id);
   undos.push({ card, before: word[dir] });
   card = null;  // a forgotten card can come back at once, and is covered then
-  return store.setState(id, dir, stateAfter(word, dir, knew, today()));
+  return store.setState(word, dir, stateAfter(word, dir, knew, today()));
 }
 
 // Brings the card back as it was. An answer that didn't show stays covered.
@@ -62,12 +63,18 @@ export function undo() {
   const [{ card: last, before }] = undos.splice(undos.findLastIndex(isAsked), 1);
   card = last;
   // A new time makes the undone state win over the wrong answer if that was already synced.
-  return store.setState(card.id, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });
+  return store.setState({ deck, id: card.id }, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });
 }
 
 export function another() {
   earlier = new Set(answeredOn(store.words, today()).map(c => cardKey(c.id, c.dir)));
   undos = [];
+}
+
+// How many cards are left today in a deck, which may be another one.
+export function left(d) {
+  const mine = d.id === deck && day === today();
+  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), ...(mine && { earlier, current: card }) }).length;
 }
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.

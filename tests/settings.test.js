@@ -53,7 +53,7 @@ test('a normal voice from the usual country comes before others, and joke voices
 });
 
 test('the deck can get another name, which shows on the card', async t => {
-  const phone = await device(t, { words: nouns(3) }), name = phone.page.getByLabel('Name');
+  const phone = await device(t, { words: nouns(3) }), name = phone.page.getByRole('textbox', { name: 'Name' });
   assert.equal((await phone.card()).deck, 'Czech');
   await phone.go('Settings');
   await name.fill(' Slovíčka <1> ');
@@ -174,7 +174,7 @@ test('a setting is kept when the app closes right after it', async t => {
 test('a long name leaves room for when the card was seen last', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.go('Settings');
-  await phone.page.getByLabel('Name').fill('Vocabulary from the evening course, the second book and all of its extras');
+  await phone.page.getByRole('textbox', { name: 'Name' }).fill('Vocabulary from the evening course, the second book and all of its extras');
   await phone.go('Review');
   await eventually(async () => (await phone.card()).deck, /^Vocabulary/);
   const [name, last] = await Promise.all(['#direction', '#last'].map(id => phone.page.locator(id).boundingBox()));

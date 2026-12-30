@@ -1,6 +1,6 @@
 # Fercards
 
-Flashcards with spaced repetition, made for learning foreign words. A small web app that installs on a phone, works offline, and keeps everything on the device. It ships without any cards: add your own, or import a Mochi export.
+Flashcards with spaced repetition, made for learning foreign words. A small web app that installs on a phone, works offline, and keeps everything on the device. It ships without any cards: make a deck, and add your own or import a Mochi export. Each deck has its own settings, such as what is read aloud and in which language.
 
 ## How it is put together
 
@@ -12,15 +12,15 @@ Plain JavaScript, no framework, no build step.
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
 | `languages.js` | What the app knows about languages, such as their names, and the colours for ten, ta and to in Czech. |
-| `settings.js` | The settings of the deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
-| `store.js` | Keeps the cards in the browser's database (IndexedDB) and merges two copies of the same card. |
+| `settings.js` | The settings of a deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
+| `store.js` | Keeps the decks and cards in the browser's database (IndexedDB), knows which deck is open, and merges two copies of the same card. |
 | `format.js` | How decks are written in a file, and how files from before there were decks are read. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through a private GitHub repository, with one file for each deck. |
 | `speech.js` | Reads a side aloud with a voice built into the device. |
 | `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | Starts the app, and switches between the screens. |
-| `screens/` | One file for each screen, one for the window to edit a word, and `shared.js` with what they all use. |
+| `screens/` | One file for each screen, one for the window to edit a card, `decks.js` for the menu, new decks and files, and `shared.js` with what they all use. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 
 ## The rules
@@ -38,7 +38,8 @@ What the app decides itself, all in `schedule.js`:
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
-- A day is 20 cards, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
+- Each deck has its own rounds. The menu shows how many cards are left today in each.
+- A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
 - Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for “Next round”, and a new card can take that place.
 - Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice belongs to the deck, so it syncs too.
 - Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.

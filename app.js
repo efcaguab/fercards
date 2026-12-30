@@ -2,10 +2,9 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { stop } from './speech.js';
-import { available, today } from './schedule.js';
-import { asked } from './settings.js';
 import { openEditor } from './screens/form.js';
 import { $, click } from './screens/shared.js';
+import * as decks from './screens/decks.js';
 import * as review from './screens/review.js';
 import * as words from './screens/words.js';
 import * as history from './screens/history.js';
@@ -15,21 +14,23 @@ const screens = { review, words, history, settings: settingsScreen };
 let open = 'review';
 
 function draw() {
+  if (!store.deck() && open !== 'settings') open = 'review';  // the others are about a deck
   for (const name in screens) $(name).hidden = name !== open;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === open);
-  const due = available(store.words, today(), asked()).due.length;
-  $('due-badge').hidden = !due;
-  $('due-badge').textContent = due > 99 ? '99+' : due;
+  decks.draw();
   screens[open].draw();
 }
 
-function go(to) { stop(); open = to; draw(); $(to).scrollTop = 0; }
+function show(screen) { stop(); open = screen; $(screen).scrollTop = 0; }
+function go(to) { show(to); draw(); }
 
 // These buttons are in the menu, and some also on a screen.
 document.addEventListener('click', e => {
-  const button = e.target.closest('[data-tab], [data-add], [data-import]');
+  const button = e.target.closest('[data-tab], [data-deck], [data-new], [data-add], [data-import]');
   if (!button) return;
   if (button.dataset.tab) go(button.dataset.tab);
+  else if (button.dataset.deck) store.open(button.dataset.deck);
+  else if ('new' in button.dataset) decks.newDeck();
   else if ('add' in button.dataset) openEditor(null);
   else $('file').click();
 });
@@ -38,6 +39,7 @@ click('tabs', () => $('tabs').hidePopover());
 matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
 
 store.onChange(by => {
+  if (by === 'open') show('review');
   draw();
   if (by === 'user') sync.soon();
 });
