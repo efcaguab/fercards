@@ -54,6 +54,7 @@ export function draw() {
   $('sync-now').hidden = $('sync-off').hidden = !on;
   $('sync-now').disabled = busy;
   $('sync-form').hidden = on;
+  $('connect').disabled = busy;
 }
 
 async function connectSync(event) {

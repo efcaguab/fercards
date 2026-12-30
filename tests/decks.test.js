@@ -292,8 +292,28 @@ test('a deck that was deleted elsewhere stays deleted when a device connects aga
   await computer.press('Disconnect');
   await phone.deleteDeck();
   await phone.sync();
-  await computer.connect();
+  await computer.connect({ repository: 'Me/Words' });
   assert.deepEqual([await names(phone), await names(computer)], [[], []]);
+});
+
+test('a deck that can’t be read when a device connects is still not lost later', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
+  github.files['decks/czech.json'] = 'not yet';
+  assert.match(await phone.connect(), /^Sync failed for “Czech”/);
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { deleted: { value: true, at: Date.now() } }, cards: [] });
+  await phone.reopen();
+  assert.match(await phone.sync(), /^Connected/);
+  assert.deepEqual(await names(phone), ['Czech']);
+  assert.equal(github.deck().cards.length, 3);
+});
+
+test('a deck that comes in from another device doesn’t take the place of the one on the screen', async t => {
+  const github = new GitHub(), phone = await device(t, { github });
+  github.files['decks/bones.json'] = deckFile({ id: 'bones', settings: { name: { value: 'Bones', at: 1 } }, cards: [] });
+  await phone.connect();
+  github.old = file(nouns(3));
+  await phone.sync();
+  assert.deepEqual((await phone.decks()).map(d => [d.name, d.open]), [['Czech', false], ['Bones', true]]);
 });
 
 test('when connecting fails halfway, no deck is lost', async t => {
@@ -329,6 +349,8 @@ test('with Tab and Space, a deck in the list after a round opens', async t => {
   for (let i = 0; i < 20 && !await computer.page.evaluate(() => document.activeElement.matches('.more')); i++) await computer.key('Tab');
   await computer.key('Space');
   assert.equal((await computer.card()).deck, 'Czech');
+  await computer.key('Space');
+  assert((await computer.card()).answer, 'and Space shows the answer again');
 });
 
 test('a name that is being typed goes to its own deck, also when that one is deleted elsewhere', async t => {

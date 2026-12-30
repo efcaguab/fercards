@@ -10,9 +10,10 @@ import { FIRST, makeBackup, makeWords, readBackup, same } from './format.js';
 const OLD = 'fercards.json';
 
 const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
-let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
+// { repo, token, joining }. joining is there until everything in the repository was read once: the ids of the decks with
+// cards that this device had before.
+let settings = JSON.parse(localStorage.getItem(KEY) || 'null');
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
-let joining = null;  // during the first sync with a repository: the ids of the decks that this device had
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
@@ -60,10 +61,10 @@ async function read(path, sha) {
     seen.set(path, { sha, deck });
   }
   let { deck } = seen.get(path);
-  if (joining) {
+  if (settings?.joining) {
     // What was deleted before they were connected was not meant for the other side, so then the deck stays.
     const there = seen.get(pathOf(deck.id))?.deck.settings.deleted;
-    if (there?.value ? joining.has(deck.id) : store.wasDeleted(deck.id)) {
+    if (there?.value ? settings.joining.includes(deck.id) : store.wasDeleted(deck.id)) {
       deck = { ...deck, settings: { ...deck.settings, deleted: { value: false, at: Math.max(store.timeFor(deck.id, 'deleted'), (there?.at ?? 0) + 1) } } };
     }
   }
@@ -122,10 +123,16 @@ export function sync() {
         problems = await once();
         if (![...problems.values()].some(e => BUSY.includes(e.code))) break;
       }
+      if (!settings) throw problem('stopped');
       refused = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
-      if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
+      if (!failed) {
+        localStorage.setItem(KEY + '-last', status.last = Date.now());
+        localStorage.setItem(JOINED, nameOf(settings.repo));
+        delete settings.joining;
+        if (status.on) localStorage.setItem(KEY, JSON.stringify(settings));
+      }
     } catch (e) {
       refused = true;
       status.problem = e.code === 'stopped' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
@@ -144,6 +151,8 @@ export function soon() {
   timer = setTimeout(sync, 15000);
 }
 
+const nameOf = repo => repo.toLowerCase();  // for GitHub, capitals make no difference
+
 export async function connect(repo, token) {
   const before = settings;
   await running;
@@ -151,18 +160,17 @@ export async function connect(repo, token) {
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   // Not when it connects again, such as with a new token.
-  if (![localStorage.getItem(JOINED), before?.repo].includes(settings.repo)) joining = new Set(store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id));
+  const known = [localStorage.getItem(JOINED), status.on && nameOf(status.repo)].includes(nameOf(settings.repo));
+  if (!known) settings.joining = store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id);
   await sync();
-  joining = null;
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
-  localStorage.setItem(JOINED, settings.repo);
   Object.assign(status, { on: true, repo: settings.repo });
   return true;
 }
 
 export function disconnect() {
-  if (settings) localStorage.setItem(JOINED, settings.repo);  // it may have been connected by an older version
+  if (settings && !settings.joining) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
   clearTimeout(timer);
   settings = null;
   localStorage.removeItem(KEY);

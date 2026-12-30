@@ -134,7 +134,7 @@ swipeable($('card'), () => moving ? null : round.card, answer);
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
 let tabbed = false;
 addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
-addEventListener('pointerdown', () => { tabbed = false; }, true);
+for (const event of ['pointerdown', 'click']) addEventListener(event, () => { tabbed = false; }, true);
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { tabbed = false; });
 
 // Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.

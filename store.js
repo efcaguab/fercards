@@ -108,7 +108,9 @@ export function open(id = '') {
 }
 
 function refresh(by) {
-  words = cardsIn(deck()?.id);
+  const now = deck();
+  if (now && now.id !== openId) localStorage.setItem(OPEN, openId = now.id);  // so that a deck that comes in later doesn't take its place
+  words = cardsIn(now?.id);
   for (const fn of listeners) fn(by);
 }
 
