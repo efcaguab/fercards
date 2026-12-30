@@ -51,12 +51,9 @@ async function attempt(mode, action, tries = 2) {
   }
 }
 
-// The database from before there were decks, `fercards`. Its words belong to the first deck. Each is brought
-// in once, because an older copy with a wrong time could win over what you do later. If it changes after that, in
-// a window that still has the older version, it is brought in again. The app never changes that database, so
-// nothing is lost if the older version has to come back.
-const BROUGHT = 'fercards-brought-in';  // the states of words that were brought in, see stateOf
-const stateOf = w => [w.id, w.changed, w.f?.at, w.r?.at].join();
+// The database from before there were decks, `fercards`. Its words belong to the first deck. They are merged in
+// at every start, so what you do in a window that still has the older version comes along too. The app never
+// changes that database, so nothing is lost if the older version has to come back.
 const readOld = () => new Promise((resolve, reject) => {
   const open = indexedDB.open('fercards');
   let missing = false;
@@ -88,16 +85,15 @@ function refresh(by) {
 // Reads the cards again. Resolves with false when they can't be opened.
 let changes = 0;
 export async function load() {
-  let list, old, brought, before;
+  let list, old, before;
   try {
     do {  // a change that is made meanwhile isn't in what was read
       before = changes;
       list = await use('readonly', cards => cards.getAll());
-      brought = list.length ? localStorage.getItem(BROUGHT) : null;
       old = await readOld().catch(readOld).catch(e => {  // one more try, as above
-        if (brought === null) throw e;
+        if (!list.length) throw e;
         console.error(e);  // its words are here already
-        return null;
+        return [];
       });
     } while (changes !== before);
   } catch (e) {
@@ -105,13 +101,7 @@ export async function load() {
     return false;
   }
   all = new Map(list.map(w => [w.id, rescheduled(w)]));
-  try {
-    if (old) {
-      const known = new Set(JSON.parse(brought));
-      await mergeIn(old.filter(w => !known.has(stateOf(w))), 'load');
-      localStorage.setItem(BROUGHT, JSON.stringify(old.map(stateOf)));
-    }
-  } catch (e) { console.error(e); }  // couldn't be stored, so the next load tries again
+  await mergeIn(old, 'load').catch(console.error);  // couldn't be stored, so the next load tries again
   refresh('load');
   return true;
 }
@@ -129,10 +119,13 @@ export function add(text) {
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
   return put([{ deck: DECK, id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
 }
-export const edit = (id, text) => put([{ ...all.get(id), ...text, changed: Date.now() }], 'user');
-export const setState = (id, dir, state) => put([{ ...all.get(id), [dir]: state }], 'user');
-export const remove = id => put([{ deck: DECK, id, deleted: true, changed: Date.now() }], 'user');
-export const restore = word => put([{ ...word, changed: Date.now() }], 'user');
+// A change is always later than what it replaces, also when the clock was ahead before. Otherwise an older copy
+// could win from it.
+const after = (time = 0) => Math.max(Date.now(), time + 1);
+export const edit = (id, text) => put([{ ...all.get(id), ...text, changed: after(all.get(id).changed) }], 'user');
+export const setState = (id, dir, state) => put([{ ...all.get(id), [dir]: { ...state, at: after(all.get(id)[dir]?.at) } }], 'user');
+export const remove = id => put([{ deck: DECK, id, deleted: true, changed: after(all.get(id).changed) }], 'user');
+export const restore = word => put([{ ...word, changed: after(all.get(word.id).changed) }], 'user');
 
 // Two copies of the same card: the newest text wins, and separately for each
 // direction the newest answer wins. Answers from before the winner's first one

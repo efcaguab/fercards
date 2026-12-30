@@ -79,6 +79,8 @@ test('a word that was saved while the clock was ahead can’t undo what you do a
   await phone.go('Words');
   await phone.openWord('ten most');
   await phone.press('Delete');
+  // Also when the older version answers that word after this.
+  await changeOld(phone.page, { cs: 'ten most', f: { d: 20819, again: false, at: Date.parse(date) + 1000, log: [[20816, 2]] } });
   await phone.reopen();
   assert(!(await phone.stored()).some(w => w.cs === 'ten most'));
 });
