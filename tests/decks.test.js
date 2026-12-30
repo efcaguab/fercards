@@ -297,10 +297,10 @@ test('a deck that was deleted elsewhere stays deleted when a device connects aga
 });
 
 test('a deck that can’t be read when a device connects is still not lost later', async t => {
-  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), before = Date.now();
   github.files['decks/czech.json'] = 'not yet';
   assert.match(await phone.connect(), /^Sync failed for “Czech”/);
-  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { deleted: { value: true, at: Date.now() } }, cards: [] });
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { deleted: { value: true, at: before } }, cards: [] });
   await phone.reopen();
   assert.match(await phone.sync(), /^Connected/);
   assert.deepEqual(await names(phone), ['Czech']);

@@ -10,9 +10,7 @@ import { FIRST, makeBackup, makeWords, readBackup, same } from './format.js';
 const OLD = 'fercards.json';
 
 const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
-// { repo, token, joining }. joining is there until everything in the repository was read once: the ids of the decks with
-// cards that this device had before.
-let settings = JSON.parse(localStorage.getItem(KEY) || 'null');
+let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
@@ -60,15 +58,7 @@ async function read(path, sha) {
     if (others.length || deck?.id !== deckAt(path) || (path === OLD && deck.settings)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
     seen.set(path, { sha, deck });
   }
-  let { deck } = seen.get(path);
-  if (settings?.joining) {
-    // What was deleted before they were connected was not meant for the other side, so then the deck stays.
-    const there = seen.get(pathOf(deck.id))?.deck.settings.deleted;
-    if (there?.value ? settings.joining.includes(deck.id) : store.wasDeleted(deck.id)) {
-      deck = { ...deck, settings: { ...deck.settings, deleted: { value: false, at: Math.max(store.timeFor(deck.id, 'deleted'), (there?.at ?? 0) + 1) } } };
-    }
-  }
-  await store.mergeIn([deck], 'sync');
+  await store.mergeIn([seen.get(path).deck], 'sync');
 }
 
 async function write(path, sha, { id, settings, cards }) {
@@ -127,12 +117,7 @@ export function sync() {
       refused = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
-      if (!failed) {
-        localStorage.setItem(KEY + '-last', status.last = Date.now());
-        localStorage.setItem(JOINED, nameOf(settings.repo));
-        delete settings.joining;
-        if (status.on) localStorage.setItem(KEY, JSON.stringify(settings));
-      }
+      if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
       refused = true;
       status.problem = e.code === 'stopped' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
@@ -159,18 +144,20 @@ export async function connect(repo, token) {
   checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
-  // Not when it connects again, such as with a new token.
-  const known = [localStorage.getItem(JOINED), status.on && nameOf(status.repo)].includes(nameOf(settings.repo));
-  if (!known) settings.joining = store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id);
+  Object.assign(status, { busy: true, problem: '' });
+  onStatus();
+  // Connecting again, such as with a new token, is no first meeting.
+  if (nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '')) await store.meetOthers().catch(() => {});  // if it can't be stored, it still counts now
   await sync();
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
+  localStorage.setItem(JOINED, nameOf(settings.repo));
   Object.assign(status, { on: true, repo: settings.repo });
   return true;
 }
 
 export function disconnect() {
-  if (settings && !settings.joining) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
+  if (settings) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
   clearTimeout(timer);
   settings = null;
   localStorage.removeItem(KEY);

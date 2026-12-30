@@ -85,8 +85,9 @@ export const get = id => words.get(id);
 const cardsOf = id => cards.get(id) ?? new Map();
 const everyCard = () => [...cards.values()].flatMap(list => [...list.values()]);
 const isDeleted = d => Boolean(d.settings.deleted?.value);
+const HERE = 'here';  // the value of `deleted` for a deck that is only deleted on this device, see meetOthers()
 // Every deck with its cards, as in a file. One that is deleted has no cards there.
-export const everything = () => [...decks.values()].filter(d => d.settings)
+export const everything = () => [...decks.values()].filter(d => d.settings && d.settings.deleted?.value !== HERE)
   .map(d => ({ id: d.id, settings: d.settings, cards: isDeleted(d) ? [] : [...cardsOf(d.id).values()] }));
 
 // The decks to show. The first deck comes first, and the ids of the others begin with when they were made.
@@ -94,7 +95,7 @@ const isFirst = d => d.id === FIRST;
 export const list = () => [...decks.values()].filter(d => d.settings && !isDeleted(d)).sort((a, b) => isFirst(b) - isFirst(a) || (a.id < b.id ? -1 : 1));
 export const cardsIn = id => new Map([...cardsOf(id)].filter(([, w]) => !w.deleted));
 
-// Whether a deck was deleted here.
+// Whether a deck was deleted, here or on another device.
 export const wasDeleted = id => Boolean(decks.get(id)?.settings && isDeleted(decks.get(id)));
 
 // The deck that is open. Each device remembers its own. There is none when there are no decks.
@@ -191,6 +192,11 @@ export function choose(name, value, id = deck().id) {
   return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at: timeFor(id, name) } } }]);
 }
 
+// Before this device meets others for the first time. What was deleted before that was not meant for the other side. So the
+// decks that are here stay, also if they were deleted there, and the ones that were deleted here come back if they are there.
+export const meetOthers = () => put([], 'load', [...decks.values()].filter(d => d.settings && (isDeleted(d) || cardsIn(d.id).size))
+  .map(d => ({ ...d, settings: { ...d.settings, deleted: { value: isDeleted(d) && HERE, at: timeFor(d.id, 'deleted') } } })));
+
 // Two copies of the same deck: for each setting, the newest choice wins.
 export function mergeDeck(a, b) {
   const settings = { ...a.settings };
@@ -231,7 +237,8 @@ export function mergeWord(a, b) {
 export async function mergeIn(incoming, by) {
   const list = [], newDecks = [];
   let added = 0, updated = 0;
-  for (const { id, settings, cards } of incoming) {
+  for (let { id, settings, cards } of incoming) {
+    if (decks.get(id)?.settings?.deleted?.value === HERE && !settings?.deleted?.value) settings = { ...settings, deleted: { value: false, at: timeFor(id, 'deleted') } };
     const mine = decks.get(id)?.settings || id === FIRST ? deckOf(id) : null, merged = settings && (mine ? mergeDeck(mine, { settings }) : { id, settings });
     if (merged && !(kept.has(id) && same(merged, mine))) newDecks.push(merged);
     for (const card of cards) {
