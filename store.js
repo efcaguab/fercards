@@ -116,7 +116,7 @@ export async function load() {
         const both = [cards.getAll(), decks.getAll()];
         return () => both.map(request => request.result);
       });
-      old = deckList.length ? [] : await readOld().catch(readOld);  // one more try, as above
+      old = deckList.some(d => d.id === FIRST) ? [] : await readOld().catch(readOld);  // one more try, as above
     } while (changes !== before);
   } catch (e) {
     console.error(e);

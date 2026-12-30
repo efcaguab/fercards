@@ -11,7 +11,7 @@ const OLD = 'fercards.json';
 
 const KEY = 'fercards-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
-let running = null, timer;
+let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
 export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '' };
@@ -32,18 +32,18 @@ async function call(path, options = {}) {
   throw problem(reply.status);
 }
 
-// The files in the repository: path → sha, which changes when the file does.
+const pathOf = id => `decks/${id}.json`;
+const deckAt = path => path === OLD ? FIRST : path.match(/^decks\/([\w-]+)\.json$/)?.[1];
+
+// The files with decks in the repository: path → sha, which changes when the file does.
 async function list() {
   const read = path => call(path).catch(e => { if (e.code === 404) return []; throw e; });  // GitHub also says 404 for an empty repository
   const root = await read('contents'), folder = root.some(f => f.name === 'decks') ? await read('contents/decks') : [];
-  const files = new Map([...folder, ...root.filter(f => f.name === OLD)].map(f => [f.path, f.sha]));
+  const files = new Map([...folder, ...root].filter(f => deckAt(f.path)).map(f => [f.path, f.sha]));
   // Nothing yet. Check that it is the files that are missing and not the repository, and that nobody else can read them.
   if (!files.size && !(await call('')).private) throw problem('public');
   return files;
 }
-
-const pathOf = id => `decks/${id}.json`;
-const deckAt = path => path === OLD ? FIRST : path.match(/^decks\/([\w-]+)\.json$/)?.[1];
 
 async function read(path, sha) {
   if (seen.get(path)?.sha !== sha) {
@@ -74,7 +74,7 @@ async function once() {
       problems.set(id, e);
     }
   };
-  for (const [path, sha] of files) if (deckAt(path)) await attempt(deckAt(path), () => read(path, sha));
+  for (const [path, sha] of files) await attempt(deckAt(path), () => read(path, sha));
   // One after the other, because GitHub refuses changes that come at the same time.
   for (const { id } of store.everything()) {
     for (const path of [pathOf(id), ...(id === FIRST && files.has(OLD) ? [OLD] : [])]) {
@@ -106,10 +106,12 @@ export function sync() {
         problems = await once();
         if (![...problems.values()].some(e => BUSY.includes(e.code))) break;
       }
+      refused = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
       if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
+      refused = true;
       status.problem = REASONS[e.code] ?? (e.code || !(e instanceof TypeError) ? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}` : 'No connection. Your changes are safe on this device and will sync later.');
     }
     status.busy = false;
@@ -132,7 +134,7 @@ export async function connect(repo, token) {
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   await sync();
-  if (status.problem) { settings = before; return false; }
+  if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
   Object.assign(status, { on: true, repo: settings.repo });
   return true;

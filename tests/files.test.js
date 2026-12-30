@@ -142,6 +142,8 @@ test('a file that can’t be used is refused with a reason, and nothing changes'
     [file([{ id: 'a' }]), /damaged/],
     [file([word('a', 'ahoj', 'hi'), word('b', 'ano', 'yes', { f: { at: 1, log: [['Monday', true]] } })]), /damaged/],
     [deckFile({ id: 'czech', settings: {}, cards: [{ id: 'a', changed: 1, front: 'x' }] }), /damaged/],
+    [deckFile({ settings: {}, cards: [] }), /damaged/],
+    [deckFile(null), /damaged/],
     [deckFile({ id: '../x', settings: {}, cards: [] }), /damaged/],
     [deckFile({ id: 'x', settings: { name: { value: 5, at: 1 } }, cards: [] }), /damaged/],
     ['{ "app": "fercards", "version": 3, "decks": [] }', /newer version/],

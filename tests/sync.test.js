@@ -163,6 +163,9 @@ test('connecting says what is wrong, and then nothing is sent or remembered', as
   github.private = false;
   assert.match(await phone.connect(), /public, so anyone could read your words/);
   assert.deepEqual(github.files, {});
+  github.files['decks/notes.txt'] = 'hello';
+  assert.match(await phone.connect(), /public, so anyone could read your words/);
+  assert.equal(github.writes.length, 0);
   await phone.reopen();
   await phone.go('Settings');
   assert(await phone.sees('Connect') && !await phone.sees('Sync now'));
@@ -241,6 +244,11 @@ test('a deck that is damaged doesn’t stop the others', async t => {
   assert.match(await phone.sync(), /^Sync failed for “french”/);
   assert(name in answersIn(github.words) && 'w1 f' in await phone.answers());
   assert.equal(github.files['decks/french.json'], '{ "app": "ferc');
+  // Another device can still connect.
+  const computer = await device(t, { github, date, computer: true });
+  assert.match(await computer.connect(), /^Sync failed for “french”/);
+  assert(await computer.sees('Sync now'));
+  assert.deepEqual(await computer.stored(), await phone.stored());
 });
 
 test('only the deck that changed is read, and decks with the same card stay apart', async t => {

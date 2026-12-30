@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { asWords } from './helpers/words.js';
+import { asWords, card, deckFile } from './helpers/words.js';
 
 const { database, file } = JSON.parse(readFileSync(new URL('saved-2026-12.json', import.meta.url), 'utf8'));
 const date = '2026-12-29T12:00+01:00';
@@ -127,6 +127,23 @@ test('when the words from before the update can’t be stored yet, they show, an
   await phone.wait(7);  // the message is gone
   await phone.go('Review');
   assert.equal(await phone.position(), '5 of 13');
+});
+
+test('when they can’t be stored yet, and another deck comes in, they are still stored later', async t => {
+  const phone = await device(t, { date, before: async page => {
+    await leftBehind(page);
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      window.full = !sessionStorage.space;
+      IDBObjectStore.prototype.put = function (w) { const request = put.call(this, w); return window.full ? this.add(w) : request; };
+    });
+  } });
+  assert.equal(await phone.position(), '5 of 13');
+  await phone.page.evaluate(() => { window.full = false; sessionStorage.space = 1; });
+  await phone.importFile(deckFile({ id: 'french', settings: {}, cards: [card('a', 'oui', 'yes')] }));
+  await phone.reopen();
+  assert.equal(await phone.position(), '5 of 13');
+  await eventually(async () => (await phone.stored()).length, database.length + 1);
 });
 
 test('a new device doesn’t need the older database either', async t => {

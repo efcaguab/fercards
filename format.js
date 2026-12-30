@@ -31,7 +31,7 @@ const okCard = c => typeof c?.id === 'string' && Number.isFinite(c.changed) &&
 const KINDS = { name: 'string', front: 'string', back: 'string', directions: 'string', cardsADay: 'number' };
 const okSettings = s => s && typeof s === 'object' && !Array.isArray(s) &&
   Object.entries(s).every(([name, choice]) => Number.isFinite(choice?.at) && typeof choice.value === (KINDS[name] ?? typeof choice.value));
-const okDeck = d => /^[\w-]+$/.test(d?.id) && okSettings(d.settings) && Array.isArray(d.cards) && d.cards.every(okCard);
+const okDeck = d => typeof d?.id === 'string' && /^[\w-]+$/.test(d.id) && okSettings(d.settings) && Array.isArray(d.cards) && d.cards.every(okCard);
 
 // Checks that a file really holds decks or words, and returns the decks. One that is made of words has no settings.
 export function readBackup(data) {
