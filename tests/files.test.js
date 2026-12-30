@@ -35,7 +35,7 @@ test('a file with decks brings their settings and cards, and the newest choice a
   const settings = { name: { value: 'Čeština', at: 5 }, cardsADay: { value: 10, at: 5 }, later: { value: ['x'], at: 1 } };
   const french = { id: 'french', settings: { name: { value: 'French', at: 1 } }, cards: [newCard('w0', 'le château', 'castle')] };
   const text = deckFile({ id: 'czech', settings, cards: [newCard('other', 'Ten hrad', 'castle', { f: answered({ '2026-01-01': true }) }), newCard('n', 'nový', 'new')] }, french);
-  assert.equal(await phone.importFile(text), '2 cards added, 1 updated.');
+  assert.equal(await phone.importFile(text), '2 cards added, 1 updated, in “Čeština”, “French”.');
   await phone.go('Review');
   assert.equal((await phone.card()).deck, 'Čeština');
   assert.equal(await phone.chosenCardsADay(), '30');
@@ -147,6 +147,7 @@ test('a file that can’t be used is refused with a reason, and nothing changes'
     [deckFile({ id: '../x', settings: {}, cards: [] }), /damaged/],
     [deckFile({ id: 'x', settings: { name: { value: 5, at: 1 } }, cards: [] }), /damaged/],
     ['{ "app": "fercards", "version": 3, "decks": [] }', /newer version/],
+    [deckFile(), /no decks/],
     [zip({ 'letter.txt': 'hello' }), /No cards found/],
     [zip({ 'data.edn': '{}' }), /choose JSON/],
     [zip({ 'data.json': '["^ ","~:decks",[]]' }), /No cards with two sides/],

@@ -42,16 +42,19 @@
     <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <h1 id="between-title"></h1>
     <p id="between-text"></p>
+    <div id="more"></div>
     <button id="next-round" type="button" class="main">Next round<kbd>Space</kbd></button>
     <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
+    <button id="between-add" type="button" class="main" data-add>Add a card</button>
+    <button id="between-import" type="button" data-import>Import a file</button>
   </div>
   <div id="empty" hidden>
     <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
-    <h1>No cards yet</h1>
-    <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Cards you add here in Safari don’t move along.</p>
-    <p>Bring in a Mochi export or a Fercards file, or add a card yourself.</p>
-    <button type="button" class="main" data-import>Import a file</button>
-    <button type="button" data-add>Add a card</button>
+    <h1>No decks yet</h1>
+    <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Decks you make here in Safari don’t move along.</p>
+    <p>A deck holds the cards you want to learn. It only needs a name. You can fill it from a Mochi export.</p>
+    <button type="button" class="main" data-new>New deck</button>
+    <button type="button" data-tab="settings">Connect to sync</button>
   </div>
 </main>
 
@@ -72,6 +75,7 @@
 
 <main id="history" hidden>
   <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>History</h1></header>
+  <h2 id="history-deck"></h2>
   <dl id="numbers"></dl>
   <h2>Reviews per day</h2>
   <div id="calendar" role="img"></div>
@@ -83,22 +87,24 @@
 
 <main id="settings" hidden>
   <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Settings</h1></header>
-  <h2 id="deck-title"></h2>
-  <label>Name <input id="deck-name" autocomplete="off"></label>
-  <div class="pair">
-    <label>Read the front aloud <select id="read-front"></select></label>
-    <label>Read the back aloud <select id="read-back"></select></label>
+  <div id="deck-settings">
+    <h2 id="deck-title"></h2>
+    <label>Name <input id="deck-name" autocomplete="off"></label>
+    <div class="pair">
+      <label>Read the front aloud <select id="read-front"></select></label>
+      <label>Read the back aloud <select id="read-back"></select></label>
+    </div>
+    <p>A side is read when it appears. The list has the languages that your device has a voice for.</p>
+    <div class="pair">
+      <label>Practise <select id="directions"><option value="both">Both directions</option><option value="f">Front first</option><option value="r">Back first</option></select></label>
+      <label>Cards a day <select id="day-size"></select></label>
+    </div>
+    <p>A direction that you switch off keeps its answers. Reviews come first, and new cards fill the places that are left.</p>
+    <div class="buttons"><button type="button" data-import>Import into this deck</button><button id="delete-deck" type="button" class="danger">Delete deck</button></div>
+    <p>Takes a Mochi export. It adds to what is here and keeps the newest answer for each card, so importing twice does no harm. A Fercards file puts back its own decks instead.</p>
   </div>
-  <p>A side is read when it appears. The list has the languages that your device has a voice for.</p>
-  <div class="pair">
-    <label>Practise <select id="directions"><option value="both">Both directions</option><option value="f">Front first</option><option value="r">Back first</option></select></label>
-    <label>Cards a day <select id="day-size"></select></label>
-  </div>
-  <p>A direction that you switch off keeps its answers. Reviews come first, and new cards fill the places that are left.</p>
-  <div class="buttons"><button type="button" data-import>Import into this deck</button></div>
-  <p>Takes a Mochi export or a Fercards file. It adds to what is here and keeps the newest answer for each card, so importing twice does no harm.</p>
-  <h2>Your data</h2>
-  <p>Your cards, answers and settings are stored on this device only. Save a file now and then as a backup, or to move them to another device.</p>
+  <h2>All decks</h2>
+  <p>Your cards, answers and settings are stored on this device only. Save a file now and then as a backup, or to move everything to another device. It has all your decks, with their settings.</p>
   <div class="buttons"><button id="export" type="button">Save a file</button></div>
   <h2>Sync with GitHub, optional</h2>
   <p id="sync-status"></p>
@@ -114,15 +120,18 @@
     </ol>
     <label>Repository <input id="sync-repo" placeholder="your-name/fercards-data" required autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <label>Token <input id="sync-token" type="password" placeholder="github_pat_…" required autocomplete="off"></label>
-    <button type="submit">Connect</button>
+    <button id="connect" type="submit">Connect</button>
   </form>
 </main>
 
 <nav id="tabs" popover><div>
-  <button type="button" data-tab="review"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.500A2.500 2.500 0 0 1 21 5.500V17"/></svg>Review<b id="due-badge" hidden></b></button>
-  <button type="button" data-tab="words"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Cards</button>
-  <button type="button" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a card</button>
-  <button type="button" data-tab="history"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>History</button>
+  <div id="decks"></div>
+  <button type="button" data-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New deck</button>
+  <hr>
+  <button type="button" data-tab="review" data-needs-deck><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.500A2.500 2.500 0 0 1 21 5.500V17"/></svg>Review</button>
+  <button type="button" data-tab="words" data-needs-deck><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Cards</button>
+  <button type="button" data-add data-needs-deck><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a card</button>
+  <button type="button" data-tab="history" data-needs-deck><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>History</button>
   <button type="button" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5"/></svg>Settings</button>
 </div></nav>
 
@@ -135,9 +144,33 @@
     <p id="form-hint" role="status"></p>
     <div id="card-history"></div>
     <div class="buttons">
-      <button id="delete" type="button">Delete</button>
-      <button id="cancel" type="button">Close</button>
+      <button id="delete" type="button" class="plain danger">Delete</button>
+      <button id="cancel" type="button" class="plain">Close</button>
       <button type="submit" class="main">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="new-deck" aria-labelledby="new-title">
+  <form id="new-form">
+    <h2 id="new-title">New deck</h2>
+    <label>Name <input id="new-name" autocomplete="off"></label>
+    <button id="new-file" type="button">Fill it from a file</button>
+    <p id="new-hint" role="status"></p>
+    <div class="buttons">
+      <button id="new-cancel" type="button" class="plain">Cancel</button>
+      <button id="new-create" type="submit" class="main">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <form>
+    <h2 id="ask-title"></h2>
+    <p id="ask-sync">It also disappears from your other devices when they sync.</p>
+    <div class="buttons">
+      <button id="ask-no" type="button" class="plain">Cancel</button>
+      <button id="ask-yes" type="button" class="main">Delete</button>
     </div>
   </form>
 </dialog>

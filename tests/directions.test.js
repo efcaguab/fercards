@@ -35,15 +35,15 @@ test('a direction that is switched off keeps its answers, and goes on from there
   assert.deepEqual([name, last], ['a r', 'Knew it 9 days ago']);
 });
 
-test('the number of due cards, the list, the form and History are about the direction that is asked', async t => {
+test('the number of cards left, the list, the form and History are about the direction that is asked', async t => {
   const long = answered({ '2026-10-01': true, '2026-10-04': true, '2026-10-18': true });
   const computer = await device(t, { computer: true, date: DATE, words: [
     word('a', 'ahoj', 'hi', { f: answered({ '2027-01-01': true }), r: long }),
     word('b', 'ano', 'yes', { f: answered({ '2027-01-01': true }) }),
   ] });
-  assert.equal(await computer.dueBadge(), '3');
+  assert.equal(await computer.left(), 2);
   await computer.practise('Back first');
-  assert.equal(await computer.dueBadge(), '1', 'at once');
+  assert.equal(await computer.left(), 2);
   await computer.go('Cards');
   assert.deepEqual((await computer.rows()).map(row => row.when), ['Last reviewed 3 months ago, due now', 'Not reviewed yet']);
   await computer.openWord('ano');

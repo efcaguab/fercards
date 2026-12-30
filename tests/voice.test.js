@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { answered, file, nouns, word } from './helpers/words.js';
+import { answered, card, deckFile, nouns, word } from './helpers/words.js';
 
 const isCzech = card => card.direction.startsWith('Czech');  // the question is in Czech, and the answer in English
 const czech = card => isCzech(card) ? card.question : card.answer;
@@ -109,10 +109,12 @@ test('a voice that fails says so', async t => {
 
 test('a card that comes up behind the form is read when the form closes', async t => {
   const github = new GitHub(), phone = await device(t, { github, date: '2027-01-10T12:00+01:00' });
+  const settings = { front: { value: 'cs', at: 1 } }, cards = nouns => deckFile({ id: 'czech', settings, cards: nouns });
+  github.files['decks/czech.json'] = cards([]);
   await phone.connect();
   await phone.go('Review');
   await phone.press('Add a card');
-  github.old = file([word('a', 'ahoj', 'hi', { r: answered({ '2027-01-09': true }) })]);  // only the Czech question is due
+  github.files['decks/czech.json'] = cards([card('a', 'ahoj', 'hi', { r: answered({ '2027-01-09': true }) })]);  // only the Czech question is due
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, 1);
   assert.deepEqual(await phone.heard(), []);

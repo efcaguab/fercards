@@ -37,7 +37,7 @@ export class GitHub {
 
   async handle(route) {
     if (!this.online) return route.abort();
-    const request = route.request(), path = request.url().split('/repos/')[1];
+    const request = route.request(), path = request.url().split('/repos/')[1].replace(/^me\/words/i, 'me/words');
     const reply = (status, body = {}) => route.fulfill({ status, body: JSON.stringify(body), contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
 

@@ -6,6 +6,7 @@ import { canSpeak, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { cardsADay, setting } from '../settings.js';
+import { draw as drawMenu } from './decks.js';
 import { openEditor } from './form.js';
 import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
 import { swipeable } from './swipe.js';
@@ -16,8 +17,8 @@ export function draw() {
   if (moving || $('review').hidden) return;
   const numbers = round.now(), playing = Boolean(round.card);
   $('round').hidden = !playing;
-  $('between').hidden = playing || !store.words.size;
-  $('empty').hidden = store.words.size > 0;
+  $('between').hidden = playing || !store.deck();
+  $('empty').hidden = Boolean(store.deck());
   $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
@@ -53,23 +54,29 @@ function drawCard(card, { known, missed, left, canUndo }) {
   }
   // Read each side aloud once, as soon as it shows. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
-  if (!unread.every(waits) && !$('editor').open) speakAfter(soundLeft(), unread);
+  if (!unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread);
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
 }
 
-// Shown after a round, and when nothing is left to review.
+// Shown after a round, when nothing is left to review, and in a deck without cards.
 function drawBetween({ canUndo }) {
-  const { answered, knew, due, fresh, next } = round.summary(), parts = [];
-  $('between-title').textContent = answered >= cardsADay() ? 'Done for today' : answered ? 'Round done' : 'Nothing due';
-  if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today.`);
+  const { answered, knew, due, fresh, next } = round.summary(), none = !store.words.size, parts = [];
+  const others = none ? [] : store.list().filter(d => d !== store.deck()).map(d => [d, round.left(d)]).filter(([, n]) => n);
+  $('between-title').textContent = none ? setting('name') : answered >= cardsADay() ? 'Done for today' : answered ? 'Round done' : 'Nothing due';
+  if (none) parts.push('This deck has no cards yet.');
+  if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
   if (due) parts.push(`${count(due, 'card is', 'cards are')} still due.`);
   if (fresh) parts.push(`${count(fresh, 'new card is', 'new cards are')} waiting.`);
-  if (!due && !fresh) parts.push(`The next cards are ${until(next)}.`);
+  if (!due && !fresh && !none) parts.push(`The next cards are ${until(next)}.`);
+  if (others.length) parts.push('Other decks have cards left:');
   $('between-text').textContent = parts.join(' ');
+  $('more').innerHTML = others.map(([d, n], i) => `<button type="button" class="more${i ? '' : ' main'}" data-deck="${esc(d.id)}"><span>${esc(setting('name', d))}</span><b>${count(n, 'card')}</b></button>`).join('');
   $('next-round').hidden = !due && !fresh;
+  $('next-round').classList.toggle('main', !others.length);
   $('undo-last').hidden = !canUndo;
+  $('between-add').hidden = $('between-import').hidden = !none;
 }
 
 // ---------- What you can do ----------
@@ -101,6 +108,7 @@ function undo() {
 
 function another() {
   round.another();
+  drawMenu();  // the number of cards left
   draw();
 }
 
@@ -119,19 +127,26 @@ click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
 click('edit-card', () => { if (round.card) openEditor(round.card.id); });
-$('editor').addEventListener('close', draw);  // a card that came up behind it is read now
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, answer);
 
+// Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
+let tabbed = false;
+addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
+for (const event of ['pointerdown', 'click']) addEventListener(event, () => { tabbed = false; }, true);
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { tabbed = false; });
+
 // Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
-  if ($('review').hidden || $('editor').open || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = {
     ' ': $('round').hidden ? () => { if (!$('next-round').hidden) another(); } : show,
     ArrowLeft: () => { if (round.card?.shown) answer(false); }, ArrowRight: () => { if (round.card?.shown) answer(true); },
     z: undo, Z: undo,
   }[e.key];
   if (!act || !store.words.size) return;
+  if (e.key === ' ' && tabbed && e.target.matches('nav button, .more')) return;  // someone who goes there with Tab wants to press it
   e.preventDefault();
   if (!e.repeat) act();
 });

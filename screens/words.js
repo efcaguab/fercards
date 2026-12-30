@@ -24,7 +24,7 @@ export function draw() {
   const found = [...store.words.values()]
     .filter(w => !q || plain(`${w.front}\n${w.back}\n${w.note ?? ''}`).includes(q))
     .sort(ORDERS[$('sort').value]);
-  $('words-count').textContent = q && !found.length ? 'No card matches.' : `${count(found.length, 'card')}. Tap one to edit it.`;
+  $('words-count').textContent = q && !found.length ? 'No card matches.' : `${setting('name')}: ${count(found.length, 'card')}.${found.length ? ' Tap one to edit it.' : ''}`;
   $('rows').innerHTML = found.map(w => {
     const when = lastDay(w) < 0 ? 'Not reviewed yet' : `Last reviewed ${ago(lastDay(w))}, ${until(nextDay(w))}`;
     return `<li><button type="button" data-id="${esc(w.id)}"><strong lang="${esc(language)}">${esc(w.front)}</strong><em>Edit</em>

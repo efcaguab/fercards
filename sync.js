@@ -9,9 +9,10 @@ import { FIRST, makeBackup, makeWords, readBackup, same } from './format.js';
 // so while it is there, that deck goes into both. They would drop the settings and other decks, so those never go in it.
 const OLD = 'fercards.json';
 
-const KEY = 'fercards-sync';
+const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
+let meeting = false;  // whether this device still has to meet the others
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
@@ -73,6 +74,8 @@ async function write(path, sha, { id, settings, cards }) {
 // Returns what went wrong: the id of a deck → the error. A deck with a problem doesn't stop the others.
 async function once() {
   const files = await list(), problems = new Map();
+  if (meeting) await store.meetOthers();  // only now that the repository can be reached
+  meeting = false;
   const attempt = async (id, action) => {
     if (problems.has(id)) return;
     try { await action(); } catch (e) {
@@ -113,6 +116,7 @@ export function sync() {
         problems = await once();
         if (![...problems.values()].some(e => BUSY.includes(e.code))) break;
       }
+      if (!settings) throw problem('stopped');
       refused = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
@@ -135,20 +139,26 @@ export function soon() {
   timer = setTimeout(sync, 15000);
 }
 
+const nameOf = repo => repo.toLowerCase();  // for GitHub, capitals make no difference
+
 export async function connect(repo, token) {
   const before = settings;
   await running;
   checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
+  // Connecting again, such as with a new token, is no first meeting.
+  meeting = nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '');
   await sync();
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
+  localStorage.setItem(JOINED, nameOf(settings.repo));
   Object.assign(status, { on: true, repo: settings.repo });
   return true;
 }
 
 export function disconnect() {
+  if (settings) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
   clearTimeout(timer);
   settings = null;
   localStorage.removeItem(KEY);

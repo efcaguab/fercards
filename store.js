@@ -6,12 +6,13 @@
 //   f, r     what is known about each direction, see schedule.js
 // A deck: { id, settings: { name: { value, at }, ... } }
 //   at       when that setting was chosen, in milliseconds. See settings.js for what there is to choose
+// A deleted deck has the setting `deleted`, so that Undo and the other devices know when. Its cards stay on the device,
+// but no longer go to GitHub.
 // A deleted card stays as { deck, id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
 import { FIRST, same, toCard } from './format.js';
 import { DAY_SIZES, DIRECTIONS, rescheduled } from './schedule.js';
 
-const OPEN = FIRST;  // the deck to show
 
 // An iPhone can drop the connection to the database while the app is in the background, and then
 // every use of it fails. So something that fails gets one more try, with a new connection.
@@ -76,18 +77,41 @@ const readOld = () => new Promise((resolve, reject) => {
 let decks = new Map();           // id → deck
 let cards = new Map();           // id of a deck → its cards: id → card, deleted ones included
 let kept = new Set();            // the ids of the decks that are stored
-export let words = new Map();    // id → card, the ones to show
+export let words = new Map();    // id → card, the ones to show: those of the deck that is open
 const listeners = [];
 
-export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load'
+export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load', or 'open' for another deck
 export const get = id => words.get(id);
 const cardsOf = id => cards.get(id) ?? new Map();
 const everyCard = () => [...cards.values()].flatMap(list => [...list.values()]);
-// Every deck with its cards, as in a file.
-export const everything = () => [...decks.values()].filter(d => d.settings).map(({ id, settings }) => ({ id, settings, cards: [...cardsOf(id).values()] }));
+const isDeleted = d => Boolean(d.settings.deleted?.value);
+const HERE = 'here';  // the value of `deleted` for a deck that is only deleted on this device, see meetOthers()
+// Every deck with its cards, as in a file. One that is deleted has no cards there.
+export const everything = () => [...decks.values()].filter(d => d.settings && d.settings.deleted?.value !== HERE)
+  .map(d => ({ id: d.id, settings: d.settings, cards: isDeleted(d) ? [] : [...cardsOf(d.id).values()] }));
+
+// The decks to show. The first deck comes first, and the ids of the others begin with when they were made.
+const isFirst = d => d.id === FIRST;
+export const list = () => [...decks.values()].filter(d => d.settings && !isDeleted(d)).sort((a, b) => isFirst(b) - isFirst(a) || (a.id < b.id ? -1 : 1));
+export const cardsIn = id => new Map([...cardsOf(id)].filter(([, w]) => !w.deleted));
+
+// Whether a deck was deleted, here or on another device.
+export const wasDeleted = id => Boolean(decks.get(id)?.settings && isDeleted(decks.get(id)));
+
+// The deck that is open. Each device remembers its own. There is none when there are no decks.
+const OPEN = 'fercards-deck';
+let openId = localStorage.getItem(OPEN);
+export const deck = () => { const decks = list(); return decks.find(d => d.id === openId) ?? decks[0]; };
+export function open(id = '') {
+  openId = id;
+  localStorage.setItem(OPEN, id);
+  refresh('open');
+}
 
 function refresh(by) {
-  words = new Map([...cardsOf(OPEN)].filter(([, w]) => !w.deleted));
+  const now = deck();
+  if (now && now.id !== openId) localStorage.setItem(OPEN, openId = now.id);  // so that a deck that comes in later doesn't take its place
+  words = cardsIn(now?.id);
   for (const fn of listeners) fn(by);
 }
 
@@ -102,7 +126,6 @@ function firstDeck() {
 }
 let first;  // until it is stored
 const deckOf = id => decks.get(id)?.settings ? decks.get(id) : first ??= firstDeck();  // every other deck comes with its settings
-export const deck = () => deckOf(OPEN);
 export const nameOf = id => decks.get(id)?.settings?.name?.value ?? id;
 
 // Reads the cards again. Resolves with false when they can't be opened.
@@ -160,11 +183,19 @@ function put(list, by, newDecks = []) {
   });
 }
 
-// Changes a setting of the deck.
-export function choose(name, value) {
-  const now = deck(), at = Math.max(Date.now(), (now.settings[name]?.at ?? 0) + 1);  // the newest, also when the clock went back
-  return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at } } }]);
+// The time for a new choice: later than the one it replaces, also when the clock went back.
+export const timeFor = (id, name) => Math.max(Date.now(), (decks.get(id)?.settings?.[name]?.at ?? 0) + 1);
+
+// Changes a setting of a deck.
+export function choose(name, value, id = deck().id) {
+  const now = decks.get(id);
+  return put([], 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at: timeFor(id, name) } } }]);
 }
+
+// Before this device meets others for the first time. What was deleted before that was not meant for the other side. So the
+// decks that are here stay, also if they were deleted there, and the ones that were deleted here come back if they are there.
+export const meetOthers = () => put([], 'load', [...decks.values()].filter(d => d.settings && (isDeleted(d) || cardsIn(d.id).size))
+  .map(d => ({ ...d, settings: { ...d.settings, deleted: { value: isDeleted(d) && HERE, at: timeFor(d.id, 'deleted') } } })));
 
 // Two copies of the same deck: for each setting, the newest choice wins.
 export function mergeDeck(a, b) {
@@ -173,15 +204,17 @@ export function mergeDeck(a, b) {
   return { ...a, settings };
 }
 
-export function add(text) {
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function add(deck, text) {
   const now = Date.now();
-  const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-  return put([{ deck: OPEN, id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
+  return put([{ deck, id: newId(), ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
 }
-export const edit = (id, text) => put([{ ...cardsOf(OPEN).get(id), ...text, changed: Date.now() }], 'user');
-export const setState = (id, dir, state) => put([{ ...cardsOf(OPEN).get(id), [dir]: state }], 'user');
-export const remove = id => put([{ deck: OPEN, id, deleted: true, changed: Date.now() }], 'user');
-export const restore = word => put([{ ...word, changed: Date.now() }], 'user');
+// These take a card, which may have changed meanwhile, or at least its `deck` and `id`.
+const current = w => cardsOf(w.deck).get(w.id);
+export const edit = (w, text) => put([{ ...current(w), ...text, changed: Date.now() }], 'user');
+export const setState = (w, dir, state) => put([{ ...current(w), [dir]: state }], 'user');
+export const remove = ({ deck, id }) => put([{ deck, id, deleted: true, changed: Date.now() }], 'user');
+export const restore = w => put([{ ...w, changed: Date.now() }], 'user');
 
 // Two copies of the same card: the newest text wins, and separately for each
 // direction the newest answer wins. Answers from before the winner's first one
@@ -204,7 +237,8 @@ export function mergeWord(a, b) {
 export async function mergeIn(incoming, by) {
   const list = [], newDecks = [];
   let added = 0, updated = 0;
-  for (const { id, settings, cards } of incoming) {
+  for (let { id, settings, cards } of incoming) {
+    if (decks.get(id)?.settings?.deleted?.value === HERE) settings = { ...settings, deleted: { value: Boolean(settings?.deleted?.value), at: timeFor(id, 'deleted') } };  // from now on, as it is there
     const mine = decks.get(id)?.settings || id === FIRST ? deckOf(id) : null, merged = settings && (mine ? mergeDeck(mine, { settings }) : { id, settings });
     if (merged && !(kept.has(id) && same(merged, mine))) newDecks.push(merged);
     for (const card of cards) {

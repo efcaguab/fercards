@@ -1,7 +1,7 @@
 // The History screen.
 import * as store from '../store.js';
 import { DIRECTIONS, level, today } from '../schedule.js';
-import { asked } from '../settings.js';
+import { asked, setting } from '../settings.js';
 import { $, count } from './shared.js';
 
 const WEEKS = 26;
@@ -17,6 +17,7 @@ export function draw() {
       if (d > day - 30) { recent++; recentKnown += ok > 0; }
     }
   }
+  $('history-deck').textContent = setting('name');
   $('numbers').innerHTML = [
     [perDay.get(day) ?? 0, 'reviews today'],
     [recent, 'reviews in 30 days'],
