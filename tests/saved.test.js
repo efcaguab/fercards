@@ -129,7 +129,7 @@ test('a new device doesn’t need the older database either', async t => {
     indexedDB.open = (name, ...more) => { if (name === 'fercards') throw new Error('the older database was opened'); return open(name, ...more); };
   });
   await phone.reopen();
-  assert.equal((await phone.stored()).length, 13);
+  assert.equal((await phone.stored()).length, file.words.length);
   assert(await phone.card());
 });
 
