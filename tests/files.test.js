@@ -147,6 +147,7 @@ test('a file that can’t be used is refused with a reason, and nothing changes'
     [deckFile({ id: '../x', settings: {}, cards: [] }), /damaged/],
     [deckFile({ id: 'x', settings: { name: { value: 5, at: 1 } }, cards: [] }), /damaged/],
     ['{ "app": "fercards", "version": 3, "decks": [] }', /newer version/],
+    [deckFile(), /no decks/],
     [zip({ 'letter.txt': 'hello' }), /No cards found/],
     [zip({ 'data.edn': '{}' }), /choose JSON/],
     [zip({ 'data.json': '["^ ","~:decks",[]]' }), /No cards with two sides/],

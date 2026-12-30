@@ -25,6 +25,7 @@ test('a new deck only needs a name, and reads nothing aloud', async t => {
   await phone.press('Close');
   assert.equal((await phone.card()).deck, 'Bones');
   assert.match((await phone.card()).question, /femur|thigh/);
+  await phone.tapCard();
   assert.equal(await phone.colour('czech'), 'black', 'no colours for a gender either');
   assert.deepEqual(await phone.heard(), []);
   await phone.reopen();
@@ -269,6 +270,45 @@ test('a deck that was deleted before connecting is not deleted on the other devi
   await phone.sync();
   assert.deepEqual([await names(phone), await names(computer)], [['Czech'], ['Czech']]);
   assert.equal((await computer.decks())[0].left, 3);
+});
+
+test('a deck that was deleted elsewhere before connecting stays, if this device has cards in it', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), computer = await device(t, { github, computer: true, words: nouns(2) });
+  await phone.connect();
+  await phone.deleteDeck();
+  await phone.sync();
+  const empty = await device(t, { github });
+  github.old = file(nouns(3));
+  await empty.connect();
+  assert.deepEqual(await names(empty), [], 'and the file for older versions doesn’t bring it back');
+  await computer.connect();
+  assert.deepEqual(await names(computer), ['Czech']);
+});
+
+test('cards from a file don’t disappear in a deck that is deleted elsewhere meanwhile', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
+  await phone.connect();
+  await phone.newDeck('Bones');
+  await phone.sync();
+  const path = Object.keys(github.files).find(p => !p.includes('czech')), gone = JSON.parse(github.files[path]);
+  gone.decks[0].settings.deleted = { value: true, at: Date.now() };
+  github.files[path] = JSON.stringify(gone);
+  await phone.page.evaluate(() => { const read = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(go => { window.goOn = go; }); Blob.prototype.arrayBuffer = read; return read.call(this); }; });
+  await phone.choose(mochi('Femur|Thigh bone'), 'more.zip', () => phone.press('Import'));
+  await phone.comeBack();
+  await eventually(() => names(phone), ['Czech']);
+  await phone.page.evaluate(() => window.goOn());
+  await eventually(() => phone.message(), /deleted on another device. Nothing was imported/);
+  assert.equal((await phone.cards()).length, 3);
+});
+
+test('with Tab and Space, a deck in the list after a round opens', async t => {
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  await computer.newDeck('Capitals', { file: mochi('Peru|Lima', 'Norway|Oslo') });
+  await computer.finish();
+  for (let i = 0; i < 20 && !await computer.page.evaluate(() => document.activeElement.matches('.more')); i++) await computer.key('Tab');
+  await computer.key('Space');
+  assert.equal((await computer.card()).deck, 'Czech');
 });
 
 test('a name that is being typed goes to its own deck, also when that one is deleted elsewhere', async t => {

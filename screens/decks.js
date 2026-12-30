@@ -4,7 +4,7 @@ import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { left } from '../round.js';
 import { setting } from '../settings.js';
-import { $, click, count, esc, save, toast } from './shared.js';
+import { $, click, count, esc, NOT_STORED, save, toast } from './shared.js';
 
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
 
@@ -39,6 +39,12 @@ export function newDeck() {
   $('new-name').focus();
 }
 
+function openNew(id) {
+  store.open(id);
+  $('new-deck').close();
+  document.activeElement.blur();  // the focus goes back to the button New deck, and Space is for the card now
+}
+
 function create(event) {
   event.preventDefault();
   const name = $('new-name').value.trim();
@@ -47,10 +53,9 @@ function create(event) {
     return $('new-name').focus();
   }
   const id = store.newId(), { cards = [], skipped = 0 } = filled ?? {};
-  const stored = store.mergeIn([{ id, settings: { name: { value: name, at: Date.now() } }, cards }], 'user');
-  store.open(id);
-  $('new-deck').close();
-  keep(cards.length ? stored.then(result => toast(report(result, skipped))) : stored);
+  const stored = bringIn([{ id, settings: { name: { value: name, at: Date.now() } }, cards }]);
+  openNew(id);
+  stored.then(result => { if (cards.length) toast(report(result, skipped)); }, e => toast(e.message));
 }
 
 // ---------- Files ----------
@@ -58,9 +63,10 @@ function create(event) {
 const report = ({ added, updated }, skipped = 0, where = '') =>
   `${count(added, 'card')} added, ${updated} updated${where}${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`;
 
-function keep(stored) {
+// Brings in decks. Asks the browser to keep them, which it may otherwise not do when the device is full.
+function bringIn(decks) {
   navigator.storage?.persist?.();
-  return save(stored);
+  return store.mergeIn(decks, 'user').catch(() => { throw new Error(NOT_STORED); });
 }
 
 // A card that is already in its deck under another id keeps the one it has.
@@ -69,38 +75,40 @@ function withKnownIds({ id, settings, cards }) {
   return { id, settings, cards: cards.map(w => !w.deleted && !mine.has(w.id) && known.has(key(w)) ? { ...w, id: known.get(key(w)) } : w) };
 }
 
-// A Fercards file puts back its own decks, also those that were deleted since.
+// A Fercards file puts back its own decks, also those that were deleted since. Returns what to say about it.
 async function restore(decks) {
+  if (!decks.length) throw new Error('This file has no decks.');
   const back = decks.map(d => ({ ...d, settings: { ...d.settings, deleted: { value: false, at: store.timeFor(d.id, 'deleted') } } }));
-  const result = await store.mergeIn(back.map(withKnownIds), 'user');
-  if ($('new-deck').open && decks.length) {
-    store.open(decks[0].id);
-    $('new-deck').close();
-  }
-  const others = decks.length > 1 || decks[0]?.id !== store.deck()?.id;
-  toast(report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : ''));
+  const result = await bringIn(back.map(withKnownIds)), others = decks.length > 1 || store.list().length > 1;
+  return report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : '');
 }
 
-// The file goes into the new deck while that window is open, and otherwise into the deck that is open.
+// The file goes into the new deck if it was chosen in that window, and otherwise into the deck that is open.
 async function fileChosen() {
   const file = $('file').files[0], isNew = $('new-deck').open, id = store.deck()?.id;
-  const say = text => { if (isNew) $('new-hint').textContent = text; else toast(text); };
+  const say = text => { if (!isNew) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
   if (!file) return;
-  if (isNew) reading = file;
-  $('new-create').disabled = isNew;
+  if (isNew) { reading = file; $('new-create').disabled = true; }
   say('Reading the file…');
   try {
     const { decks, cards, skipped } = await readFile(file);
     if (isNew && reading !== file) return;  // cancelled meanwhile
-    if (decks) return await keep(restore(decks));
-    if (!isNew) return await keep(store.mergeIn([withKnownIds({ id, cards })], 'user').then(result => toast(report(result, skipped))));
-    filled = { cards, skipped };
-    $('new-name').value ||= file.name.replace(/\.\w+$/, '');
-    $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
-    say(HINT);
+    if (decks) {
+      const text = await restore(decks);
+      if (isNew && reading === file) openNew(decks[0].id);
+      toast(text);
+    } else if (isNew) {
+      filled = { cards, skipped };
+      $('new-name').value ||= file.name.replace(/\.\w+$/, '');
+      $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
+      say(HINT);
+    } else {
+      if (store.wasDeleted(id)) throw new Error('This deck was deleted on another device. Nothing was imported.');
+      toast(report(await bringIn([withKnownIds({ id, cards })]), skipped));
+    }
   } catch (e) {
-    if (!isNew || reading === file) say(e.message || 'This file could not be read.');
+    say(e.message || 'This file could not be read.');
   }
   if (reading === file) $('new-create').disabled = false;
 }

@@ -33,4 +33,5 @@ export function toast(text, undoIt) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
 
-export const save = promise => promise.catch(() => toast('This change could not be stored on the device. Is it full?'));
+export const NOT_STORED = 'This change could not be stored on the device. Is it full?';
+export const save = promise => promise.catch(() => toast(NOT_STORED));

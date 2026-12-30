@@ -39,6 +39,8 @@ function drawLanguages(face) {
 }
 
 export function draw() {
+  if (shown !== store.deck()?.id && document.activeElement.matches('#deck-settings select')) document.activeElement.blur();
+  shown = store.deck()?.id;
   $('deck-settings').hidden = !store.deck();
   $('export').disabled = !store.deck();
   $('deck-title').textContent = setting('name');
@@ -60,12 +62,14 @@ async function connectSync(event) {
   draw();
 }
 
-const choose = (name, value) => save(store.choose(name, value));
-let naming;  // the id of the deck whose name is being typed. A sync can open another deck meanwhile
-$('deck-name').addEventListener('focus', () => { naming = store.deck().id; });
+// A sync can open another deck while a list is open or a name is being typed. The choice is still for the first one.
+let target = null, shown;
+$('deck-settings').addEventListener('focusin', () => { target = store.deck().id; });
+$('deck-settings').addEventListener('focusout', () => { target = null; });
+const choose = (name, value) => save(store.choose(name, value, target ?? store.deck().id));
 $('deck-name').addEventListener('change', () => {
   const name = $('deck-name').value.trim();
-  if (name) save(store.choose('name', name, naming)); else $('deck-name').value = setting('name');
+  if (name) choose('name', name); else $('deck-name').value = setting('name');
 });
 $('deck-name').addEventListener('blur', draw);
 for (const face of ['front', 'back']) $(`read-${face}`).addEventListener('change', e => {

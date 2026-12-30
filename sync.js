@@ -12,7 +12,7 @@ const OLD = 'fercards.json';
 const KEY = 'fercards-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
-let joining = false;  // the first sync with a repository
+let joining = null;  // during the first sync with a repository: the ids of the decks that this device had
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
@@ -59,10 +59,7 @@ async function read(path, sha) {
     if (others.length || deck?.id !== deckAt(path) || (path === OLD && deck.settings)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
     seen.set(path, { sha, deck });
   }
-  const { deck } = seen.get(path);
-  await store.mergeIn([deck], 'sync');
-  // Deleting a deck before this device was connected was not meant for the others.
-  if (joining && store.wasDeleted(deck.id) && !deck.settings?.deleted?.value) await store.choose('deleted', false, deck.id);
+  await store.mergeIn([seen.get(path).deck], 'sync');
 }
 
 async function write(path, sha, { id, settings, cards }) {
@@ -85,6 +82,11 @@ async function once() {
     }
   };
   for (const [path, sha] of files) await attempt(deckAt(path), () => read(path, sha));
+  // What was deleted before they were connected was not meant for the other side, so then a deck stays.
+  if (joining) for (const id of new Set([...files.keys()].map(deckAt))) {
+    const deletedThere = seen.get(pathOf(id))?.deck.settings.deleted?.value;
+    if (store.wasDeleted(id) && (!deletedThere || joining.has(id))) await attempt(id, () => store.choose('deleted', false, id));
+  }
   // One after the other, because GitHub refuses changes that come at the same time.
   for (const { id } of store.everything()) {
     for (const path of [pathOf(id), ...(id === FIRST && files.has(OLD) ? [OLD] : [])]) {
@@ -142,12 +144,12 @@ export function soon() {
 export async function connect(repo, token) {
   const before = settings;
   await running;
-  joining = true;
+  joining = new Set(store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id));
   checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   await sync();
-  joining = false;
+  joining = null;
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
   Object.assign(status, { on: true, repo: settings.repo });
