@@ -61,22 +61,34 @@ test('what you do after the update counts, and the database from before it stays
   assert.deepEqual(await inOldDatabase(phone), database);
 });
 
-test('a word from before the update can’t undo what you do later, also when the clock was ahead then', async t => {
-  const phone = await device(t, { date: '2027-01-20T12:00+01:00', before: leftBehind });
+// Changes words in the older database, as that app does.
+const changeOld = (page, change) => page.evaluate(change => new Promise(done => {
+  const open = indexedDB.open('fercards');
+  open.onsuccess = () => {
+    const save = open.result.transaction('words', 'readwrite'), words = save.objectStore('words');
+    words.getAll().onsuccess = e => { for (const w of e.target.result) if (w.cs === change.cs) words.put({ ...w, ...change }); };
+    save.oncomplete = () => { open.result.close(); done(); };
+  };
+}), change);
+
+test('a word that was saved while the clock was ahead can’t undo what you do after the update', async t => {
+  const phone = await device(t, { date, before: async page => {
+    await leftBehind(page);
+    await changeOld(page, { cs: 'ten most', changed: Date.parse('2028-01-01') });
+  } });
   await phone.go('Words');
   await phone.openWord('ten most');
   await phone.press('Delete');
-  // The same as if the older version had saved that word a year too late.
-  await phone.page.evaluate(() => new Promise(done => {
-    const open = indexedDB.open('fercards');
-    open.onsuccess = () => {
-      const save = open.result.transaction('words', 'readwrite'), words = save.objectStore('words');
-      words.getAll().onsuccess = e => { for (const w of e.target.result) words.put({ ...w, changed: Date.now() + 365 * 864e5 }); };
-      save.oncomplete = () => { open.result.close(); done(); };
-    };
-  }));
   await phone.reopen();
   assert(!(await phone.stored()).some(w => w.cs === 'ten most'));
+});
+
+test('what you do in a window that still has the older version is brought in too', async t => {
+  const phone = await device(t, { date, before: leftBehind });
+  const id = (await phone.stored()).find(w => w.cs === 'ten strom').id;
+  await changeOld(phone.page, { cs: 'ten strom', f: { d: 20819, again: false, at: Date.parse(date) + 1000, log: [[20816, 2]] } });
+  await phone.reopen();
+  assert.deepEqual((await phone.answers())[`${id} f`], [true]);
 });
 
 // The first `times` readings of the older database fail, as when an iPhone drops the connection.

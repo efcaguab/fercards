@@ -51,10 +51,12 @@ async function attempt(mode, action, tries = 2) {
   }
 }
 
-// The database from before there were decks, `fercards`. Its words belong to the first deck. They are brought
-// in once, because an older copy with a wrong time could win over what you do later. The app never changes
-// that database, so nothing is lost if the older version has to come back.
-const BROUGHT = 'fercards-brought-in';
+// The database from before there were decks, `fercards`. Its words belong to the first deck. Each is brought
+// in once, because an older copy with a wrong time could win over what you do later. If it changes after that, in
+// a window that still has the older version, it is brought in again. The app never changes that database, so
+// nothing is lost if the older version has to come back.
+const BROUGHT = 'fercards-brought-in';  // the states of words that were brought in, see stateOf
+const stateOf = w => [w.id, w.changed, w.f?.at, w.r?.at].join();
 const readOld = () => new Promise((resolve, reject) => {
   const open = indexedDB.open('fercards');
   let missing = false;
@@ -86,12 +88,17 @@ function refresh(by) {
 // Reads the cards again. Resolves with false when they can't be opened.
 let changes = 0;
 export async function load() {
-  let list, old, before;
+  let list, old, brought, before;
   try {
     do {  // a change that is made meanwhile isn't in what was read
       before = changes;
       list = await use('readonly', cards => cards.getAll());
-      old = list.length && localStorage.getItem(BROUGHT) ? [] : await readOld().catch(readOld);  // one more try, as above
+      brought = list.length ? localStorage.getItem(BROUGHT) : null;
+      old = await readOld().catch(readOld).catch(e => {  // one more try, as above
+        if (brought === null) throw e;
+        console.error(e);  // its words are here already
+        return null;
+      });
     } while (changes !== before);
   } catch (e) {
     console.error(e);
@@ -99,8 +106,11 @@ export async function load() {
   }
   all = new Map(list.map(w => [w.id, rescheduled(w)]));
   try {
-    await mergeIn(old, 'load');
-    localStorage.setItem(BROUGHT, 'yes');
+    if (old) {
+      const known = new Set(JSON.parse(brought));
+      await mergeIn(old.filter(w => !known.has(stateOf(w))), 'load');
+      localStorage.setItem(BROUGHT, JSON.stringify(old.map(stateOf)));
+    }
   } catch (e) { console.error(e); }  // couldn't be stored, so the next load tries again
   refresh('load');
   return true;
