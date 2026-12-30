@@ -33,39 +33,45 @@ const voices = () => synth?.getVoices().filter(v => v.localService) ?? [];
 export const languages = () => [...new Set(voices().map(codeOf))];
 
 // The best voice first: Apple's better ones, which have this in their address, and then its normal ones. The robot and
-// joke voices, which only come in some languages, are last. Among equals, the one from the usual country.
+// joke voices, which only come in some languages, are last. Some browsers give the address, others only the name.
+// Among equals, the one from the usual country.
+const JOKES = /eloquence|speech\.synthesis\.voice|^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
 function byQuality(language) {
-  const quality = ({ voiceURI: uri }) => /enhanced|premium/i.test(uri) ? 0 : /eloquence|speech\.synthesis\.voice/i.test(uri) ? 2 : 1;
+  const quality = ({ voiceURI: uri }) => /enhanced|premium/i.test(uri) ? 0 : JOKES.test(uri) ? 2 : 1;
   const abroad = v => v.lang.replace('_', '-') !== withCountry(language);
   return (a, b) => quality(a) - quality(b) || abroad(a) - abroad(b);
 }
 
-// Reads a text in a language. Calls failed() when the device has no voice for the language, or can't use it. It then stays
-// silent, because the voice of another language would teach the wrong sounds.
-export function speak(text, language, failed = () => {}) {
+// Reads texts one after the other: [{ text, language, started }]. started() is called when that one is really read.
+// Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
+// of another language would teach the wrong sounds.
+export function speak(texts, failed = () => {}) {
   if (!synth) return failed();
   stop();
-  const none = !synth.getVoices().length, [voice] = voices().filter(v => codeOf(v) === language).sort(byQuality(language));
+  const none = !synth.getVoices().length;
   if (!tapped) {
-    early = () => speak(text, language, failed);
+    early = () => speak(texts, failed);
     if (none) return;
   }
-  // If the list is still empty after the first tap, the language alone picks the voice.
-  if (!voice && !none) return failed();
-  const words = new SpeechSynthesisUtterance(spoken(text));
-  words.lang = withCountry(language);
-  if (voice) words.voice = voice;
-  words.onstart = () => { early = null; };
-  words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()
-  synth.speak(words);
+  for (const { text, language, started } of texts) {
+    const [voice] = voices().filter(v => codeOf(v) === language).sort(byQuality(language));
+    // If the list is still empty after the first tap, the language alone picks the voice.
+    if (!voice && !none) { failed(); continue; }
+    const words = new SpeechSynthesisUtterance(spoken(text));
+    words.lang = withCountry(language);
+    if (voice) words.voice = voice;
+    words.onstart = () => { early = null; started?.(); };
+    words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) failed(); };  // those two come from stop()
+    synth.speak(words);
+  }
 }
 
 // The same, after a pause in milliseconds. stop() also ends the pause.
 let pause;
-export function speakAfter(ms, text, language) {
-  if (!ms) return speak(text, language);
+export function speakAfter(ms, texts) {
+  if (!ms) return speak(texts);
   stop();
-  pause = setTimeout(() => speak(text, language), ms);
+  pause = setTimeout(() => speak(texts), ms);
 }
 
 export function stop() {

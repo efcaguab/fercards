@@ -97,3 +97,37 @@ test('a deck that was stored before it had settings gets them', async t => {
   await phone.tapCard();
   assert(await phone.sees('Hear the Czech'));
 });
+
+test('on an iPhone, the first tap reads the question, and also the answer if it shows that', async t => {
+  const phone = await device(t, { date: DATE, words: frontFirst, iphone: true, voices: [voice('cs-CZ'), voice('en-US')] });
+  await phone.readAloud('back', 'English');
+  await phone.reopen();
+  assert.deepEqual(await said(phone), []);
+  await phone.press('Show answer');
+  assert.deepEqual(await said(phone), [['ahoj', 'cs-CZ'], ['hi', 'en-US']]);
+});
+
+test('settings that are changed in two windows both stay', async t => {
+  const one = await device(t, { computer: true, words: nouns(45) });
+  await one.reopen();
+  await one.go('Settings');
+  const two = await one.context.newPage();
+  await two.goto(one.page.url());
+  await two.evaluate(() => document.querySelector('nav [data-tab="settings"]').click());
+  await two.getByLabel('Practise').selectOption('Back first');
+  await one.page.getByLabel('Cards a day').selectOption('10');
+  await two.close();
+  await one.reopen();
+  const cards = await one.finish();
+  assert.deepEqual([cards.length, cards.filter(card => card.name.endsWith('f')).length], [10, 0]);
+});
+
+test('a long name leaves room for when the card was seen last', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.go('Settings');
+  await phone.page.getByLabel('Name').fill('Vocabulary from the evening course, the second book and all of its extras');
+  await phone.go('Review');
+  await eventually(async () => (await phone.card()).deck, /^Vocabulary/);
+  const [name, last] = await Promise.all(['#direction', '#last'].map(id => phone.page.locator(id).boundingBox()));
+  assert(name.x + name.width <= last.x && last.x + last.width <= 390);
+});

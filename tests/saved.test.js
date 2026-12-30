@@ -114,8 +114,10 @@ test('when the words from before the update can’t be stored yet, they show, an
   } });
   assert.equal(await phone.position(), '5 of 13');
   assert.equal((await phone.stored()).length, 0);
+  await phone.cardsADay(15);  // can't be stored either
+  await eventually(() => phone.message(), /could not be stored/);
   await phone.page.evaluate(() => { window.full = false; });
-  await phone.cardsADay(30);  // now the deck is stored, and that may not leave the words behind
+  await phone.page.getByLabel('Cards a day').selectOption('30');  // now the deck is stored, and that may not leave the words behind
   await phone.leave();
   await phone.comeBack();
   await eventually(async () => (await phone.stored()).length, database.length);

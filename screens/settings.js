@@ -81,7 +81,7 @@ for (const face of ['front', 'back']) $(`read-${face}`).addEventListener('change
   const language = e.target.value, [card] = store.words.values();
   choose(face, language);
   // So you hear at once how it sounds.
-  if (language && card) speak(card[face], language, () => toast(`No working ${nameOf(language)} voice on this device.`)); else stop();
+  if (language && card) speak([{ text: card[face], language }], () => toast(`No working ${nameOf(language)} voice on this device.`)); else stop();
 });
 onVoices(() => { if (!$('settings').hidden) draw(); });
 $('directions').addEventListener('change', () => choose('directions', $('directions').value));

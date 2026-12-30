@@ -49,11 +49,10 @@ function drawCard(card, { known, missed, left, canUndo }) {
     $('reply').lang = 'en';
     $('reply').textContent = 'What’s on the other side?';
   }
-  // Read each side aloud once, as soon as it shows.
-  if (!$('editor').open) for (const face of card.shown ? [question, reply] : [question]) {
-    if (card.read[face] || !setting(face)) continue;
-    card.read[face] = true;
-    speakAfter(soundLeft(), w[face], setting(face));
+  // Read each side aloud once, as soon as it shows. On an iPhone the question may still wait for the first tap.
+  const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]);
+  if (unread.length && !$('editor').open) {
+    speakAfter(soundLeft(), unread.map(face => ({ text: w[face], language: setting(face), started: () => { card.read[face] = true; } })));
   }
   $('undo').disabled = !canUndo;
   $('show').hidden = card.shown;
@@ -107,7 +106,7 @@ function another() {
 
 // The speaker button. It is on the side that it reads, so it can't give away an answer.
 function hear(face) {
-  if (round.card) speak(store.get(round.card.id)[face], setting(face), () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
+  if (round.card) speak([{ text: store.get(round.card.id)[face], language: setting(face) }], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });

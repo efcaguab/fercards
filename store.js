@@ -137,10 +137,19 @@ function put(list, by, newDecks = []) {
   });
 }
 
-// Changes a setting of the deck. If the deck itself isn't stored yet, its cards may not be either.
-export function choose(name, value) {
-  const cards = decks.has(DECK) ? [] : everything();
-  return put(cards, 'user', [{ ...deck(), settings: { ...deck().settings, [name]: { value, at: Date.now() } } }]);
+// Changes a setting of the deck. Another window may have changed others meanwhile, so those are read first.
+export async function choose(name, value) {
+  const at = Date.now(), stored = await use('readonly', (cards, decks) => { const request = decks.get(DECK); return () => request.result; });
+  const now = stored?.settings ? mergeDeck(deck(), stored) : deck();
+  // If the deck isn't stored yet, its cards may not be either.
+  return put(stored ? [] : everything(), 'user', [{ ...now, settings: { ...now.settings, [name]: { value, at } } }]);
+}
+
+// Two copies of the same deck: for each setting, the newest choice wins.
+export function mergeDeck(a, b) {
+  const settings = { ...a.settings };
+  for (const [name, choice] of Object.entries(b.settings)) if (!settings[name] || choice.at >= settings[name].at) settings[name] = choice;
+  return { ...a, settings };
 }
 
 export function add(text) {
