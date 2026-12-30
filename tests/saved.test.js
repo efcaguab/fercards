@@ -61,19 +61,44 @@ test('what you do after the update counts, and the database from before it stays
   assert.deepEqual(await inOldDatabase(phone), database);
 });
 
-test('an answer from a window that still had the older version is brought in at the next start', async t => {
-  const phone = await device(t, { date, before: leftBehind });
-  const id = (await phone.stored()).find(w => w.cs === 'ten strom').id;
-  await phone.page.evaluate(id => new Promise(done => {
+test('a word from before the update can’t undo what you do later, also when the clock was ahead then', async t => {
+  const phone = await device(t, { date: '2027-01-20T12:00+01:00', before: leftBehind });
+  await phone.go('Words');
+  await phone.openWord('ten most');
+  await phone.press('Delete');
+  // The same as if the older version had saved that word a year too late.
+  await phone.page.evaluate(() => new Promise(done => {
     const open = indexedDB.open('fercards');
     open.onsuccess = () => {
       const save = open.result.transaction('words', 'readwrite'), words = save.objectStore('words');
-      words.get(id).onsuccess = e => words.put({ ...e.target.result, f: { d: 20819, again: false, at: Date.now(), log: [[20816, 2]] } });
+      words.getAll().onsuccess = e => { for (const w of e.target.result) words.put({ ...w, changed: Date.now() + 365 * 864e5 }); };
       save.oncomplete = () => { open.result.close(); done(); };
     };
-  }), id);
+  }));
   await phone.reopen();
-  assert.deepEqual((await phone.answers())[`${id} f`], [true]);
+  assert(!(await phone.stored()).some(w => w.cs === 'ten most'));
+});
+
+// The first `times` readings of the older database fail, as when an iPhone drops the connection.
+const dropped = (page, times) => page.addInitScript(times => {
+  const start = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (...args) {
+    if (this.name === 'fercards' && times-- > 0) throw new DOMException('dropped', 'InvalidStateError');
+    return start.apply(this, args);
+  };
+}, times);
+
+test('when the phone drops the older database while it is read, the app tries again', async t => {
+  const phone = await device(t, { date, before: async page => { await leftBehind(page); await dropped(page, 1); } });
+  assert.equal(await phone.position(), '5 of 13');
+});
+
+test('once the words are brought in, the app opens without the older database', async t => {
+  const phone = await device(t, { date, before: leftBehind }), words = await phone.stored();
+  await dropped(phone.page, 99);
+  await phone.reopen();
+  assert.equal(await phone.position(), '5 of 13');
+  assert.deepEqual(await phone.stored(), words);
 });
 
 test('when the words from before the update can’t be stored yet, they show, and are stored later', async t => {
