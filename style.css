@@ -76,8 +76,11 @@ progress::-moz-progress-bar { background: var(--ink) }
 #card svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 #card .covered { background: none; color: var(--soft) }
 #round footer { display: flex; gap: 10px }
-#round footer button { min-height: 60px; border-radius: 14px; font-size: 19px; font-weight: 500; white-space: nowrap }
-#undo { border-color: var(--line); font-size: 16px !important; padding: 0 12px }
+#round footer button { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 8px; border-radius: 14px; font-size: 19px; font-weight: 500; white-space: nowrap }
+#round footer svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#forgot svg, #knew svg { margin-right: 8px }
+#undo { flex: none; min-width: 60px; border-color: var(--line) }
+@media (max-width: 359px) { #round footer button { padding: 0 4px } #undo { min-width: 48px } }
 #show, #forgot, #knew { flex: 1 }
 #show, #knew { background: var(--ink); color: var(--bg) }
 @media (prefers-reduced-motion: no-preference) {
