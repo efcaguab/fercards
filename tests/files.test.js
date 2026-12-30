@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { device, eventually } from './helpers/device.js';
-import { answered, day, file, nouns, word } from './helpers/words.js';
+import { answered, asWords, card as newCard, day, deckFile, file, nouns, word } from './helpers/words.js';
 import { zip } from './helpers/zip.js';
 
 const texts = async device => (await device.stored()).filter(w => !w.deleted).map(({ cs, en, note }) => [cs, en, note]);
@@ -29,6 +29,23 @@ test('a saved file brings everything to another device, and importing it twice d
   assert.deepEqual(await computer.stored(), await phone.stored());
 });
 
+test('a file with decks brings their settings and cards, and the newest choice and answer win', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.cardsADay(30);
+  const settings = { name: { value: 'Čeština', at: 5 }, cardsADay: { value: 10, at: 5 }, later: { value: ['x'], at: 1 } };
+  const french = { id: 'french', settings: { name: { value: 'French', at: 1 } }, cards: [newCard('w0', 'le château', 'castle')] };
+  const text = deckFile({ id: 'czech', settings, cards: [newCard('other', 'Ten hrad', 'castle', { f: answered({ '2026-01-01': true }) }), newCard('n', 'nový', 'new')] }, french);
+  assert.equal(await phone.importFile(text), '2 cards added, 1 updated.');
+  await phone.go('Review');
+  assert.equal((await phone.card()).deck, 'Čeština');
+  assert.equal(await phone.chosenCardsADay(), '30');
+  assert.equal((await phone.answers())['w0 f'].length, 1);
+  await phone.reopen();
+  const saved = JSON.parse((await phone.saveFile()).text).decks;
+  assert.deepEqual(saved.find(d => d.id === 'french'), french);
+  assert.deepEqual(saved.find(d => d.id === 'czech').settings.later, settings.later, 'a setting from a later version is kept');
+});
+
 test('on a phone, saving opens the share sheet', async t => {
   const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => {
     navigator.canShare = () => true;
@@ -39,7 +56,7 @@ test('on a phone, saving opens the share sheet', async t => {
   await eventually(() => phone.page.evaluate(() => Boolean(window.shared)), true);
   const [name, text] = await phone.page.evaluate(() => window.shared);
   assert.match(name, /^fercards-.*\.json$/);
-  assert.equal(JSON.parse(text).words.length, 3);
+  assert.equal(asWords(text).length, 3);
 });
 
 test('an older file doesn’t bring back a deleted word or an earlier text', async t => {
@@ -124,6 +141,12 @@ test('a file that can’t be used is refused with a reason, and nothing changes'
     ['{ "x": 1 }', /not a Fercards file/],
     [file([{ id: 'a' }]), /damaged/],
     [file([word('a', 'ahoj', 'hi'), word('b', 'ano', 'yes', { f: { at: 1, log: [['Monday', true]] } })]), /damaged/],
+    [deckFile({ id: 'czech', settings: {}, cards: [{ id: 'a', changed: 1, front: 'x' }] }), /damaged/],
+    [deckFile({ settings: {}, cards: [] }), /damaged/],
+    [deckFile(null), /damaged/],
+    [deckFile({ id: '../x', settings: {}, cards: [] }), /damaged/],
+    [deckFile({ id: 'x', settings: { name: { value: 5, at: 1 } }, cards: [] }), /damaged/],
+    ['{ "app": "fercards", "version": 3, "decks": [] }', /newer version/],
     [zip({ 'letter.txt': 'hello' }), /No cards found/],
     [zip({ 'data.edn': '{}' }), /choose JSON/],
     [zip({ 'data.json': '["^ ","~:decks",[]]' }), /No cards with two sides/],

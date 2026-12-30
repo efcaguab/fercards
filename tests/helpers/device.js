@@ -199,6 +199,7 @@ class Device {
   }
 
   practise = async directions => { await this.go('Settings'); await this.page.getByLabel('Practise').selectOption(directions); };
+  practised = async () => { await this.go('Settings'); return this.page.locator('#directions option:checked').innerText(); };
   // A side is 'front' or 'back'. Without a language it isn't read.
   readAloud = async (side, language = 'Don’t read') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
   cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };

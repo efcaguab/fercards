@@ -1,4 +1,4 @@
-// Made-up words to test with, in the form in which the app saves them.
+// Made-up words to test with, in the form in which the app saved them before there were decks. It still opens those.
 //
 // A word is { id, cs, en, note, from, added, changed, f, r }, where f is what is known about
 // Czech → English and r about English → Czech. The tests name a card by its word and direction: "w3 f".
@@ -13,8 +13,16 @@ export const nouns = (n, more) => Array.from({ length: n }, (_, i) => {
   return word(`w${i}`, cs + number, en + number, more);
 });
 
-// What "Save a file" makes, and also what is on GitHub.
+// What "Save a file" made then, and what older versions of the app still have on GitHub.
 export const file = words => JSON.stringify({ app: 'fercards', version: 1, words });
+
+// A file of today, with decks. A deck: { id, settings, cards }, and a card has `front` and `back` in place of `cs` and `en`.
+export const card = (id, front, back, more = {}) => ({ id, front, back, note: '', from: 'me', added: 0, changed: 0, f: null, r: null, ...more });
+export const deckFile = (...decks) => JSON.stringify({ app: 'fercards', version: 2, decks });
+
+// The cards of a deck in such a file, in the older form.
+export const asWords = (text, id = 'czech') => (JSON.parse(text).decks.find(d => d.id === id)?.cards ?? []).map(toWord);
+export const toWord = ({ id, front, back, ...rest }) => rest.deleted ? { id, ...rest } : { id, cs: front, en: back, ...rest };
 
 // Days are counted from 1 January 1970.
 export const day = date => Date.parse(date.slice(0, 10)) / 864e5;

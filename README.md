@@ -14,9 +14,9 @@ Plain JavaScript, no framework, no build step.
 | `languages.js` | What the app knows about languages, such as their names, and the colours for ten, ta and to in Czech. |
 | `settings.js` | The settings of the deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
 | `store.js` | Keeps the cards in the browser's database (IndexedDB) and merges two copies of the same card. |
-| `format.js` | How cards are written in a file, which is the same form as before there were decks. |
+| `format.js` | How decks are written in a file, and how files from before there were decks are read. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
-| `sync.js` | Optional sync through one file in a private GitHub repository. |
+| `sync.js` | Optional sync through a private GitHub repository, with one file for each deck. |
 | `speech.js` | Reads a side aloud with a voice built into the device. |
 | `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | Starts the app, and switches between the screens. |
@@ -40,8 +40,8 @@ What the app decides itself, all in `schedule.js`:
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - A day is 20 cards, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
 - Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for “Next round”, and a new card can take that place.
-- Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice is for one device and doesn't sync, but the answers do. So with 20 on one device and 30 on another, the second one goes on when the first one is done.
-- Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again. The choice is for one device and doesn't sync.
+- Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice belongs to the deck, so it syncs too.
+- Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 

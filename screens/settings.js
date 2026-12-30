@@ -28,12 +28,15 @@ async function importFile() {
   if (!file) return;
   toast('Reading the file…');
   try {
-    const { words, skipped } = await readFile(file);
+    const { cards, skipped, decks = [{ id: store.deck().id, cards }] } = await readFile(file);
     // A card that is already here under another id keeps the one it has.
     const key = w => `${w.front}\n${w.back}`.toLowerCase();
-    const known = new Map([...store.words.values()].map(w => [key(w), w.id]));
-    for (const w of words) if (!w.deleted && !store.get(w.id) && known.has(key(w))) w.id = known.get(key(w));
-    const { added, updated } = await store.mergeIn(words, 'user');
+    for (const { id, cards } of decks) {
+      const mine = (store.everything().find(d => d.id === id)?.cards ?? []).filter(w => !w.deleted);
+      const ids = new Set(mine.map(w => w.id)), known = new Map(mine.map(w => [key(w), w.id]));
+      for (const w of cards) if (!w.deleted && !ids.has(w.id) && known.has(key(w))) w.id = known.get(key(w));
+    }
+    const { added, updated } = await store.mergeIn(decks, 'user');
     navigator.storage?.persist?.();
     toast(`${count(added, 'card')} added, ${updated} updated${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`);
   } catch (e) {

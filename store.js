@@ -8,10 +8,10 @@
 //   at       when that setting was chosen, in milliseconds. See settings.js for what there is to choose
 // A deleted card stays as { deck, id, deleted: true, changed }, so that a sync or an
 // imported file doesn't bring it back.
-import { toCard } from './format.js';
+import { FIRST, same, toCard } from './format.js';
 import { DAY_SIZES, DIRECTIONS, rescheduled } from './schedule.js';
 
-const DECK = 'czech';  // the only deck so far. Every device has to use the same id for it
+const OPEN = FIRST;  // the deck to show
 
 // An iPhone can drop the connection to the database while the app is in the background, and then
 // every use of it fails. So something that fails gets one more try, with a new connection.
@@ -22,7 +22,7 @@ const connect = () => new Promise((resolve, reject) => {
   open.onupgradeneeded = () => {
     const stored = open.result.createObjectStore('cards', { keyPath: ['deck', 'id'] }), kept = open.result.createObjectStore('decks', { keyPath: 'id' });
     for (const d of decks.values()) kept.put(d);
-    for (const w of all.values()) stored.put(w);  // if the phone cleared the database while the app was open
+    for (const w of everyCard()) stored.put(w);  // if the phone cleared the database while the app was open
   };
   open.onsuccess = () => resolve(open.result);
   open.onerror = () => reject(open.error);
@@ -74,16 +74,20 @@ const readOld = () => new Promise((resolve, reject) => {
 });
 
 let decks = new Map();           // id → deck
-let all = new Map();             // id → card, deleted ones included
+let cards = new Map();           // id of a deck → its cards: id → card, deleted ones included
+let kept = new Set();            // the ids of the decks that are stored
 export let words = new Map();    // id → card, the ones to show
 const listeners = [];
 
 export const onChange = fn => listeners.push(fn);  // fn gets who changed something: 'user', 'sync' or 'load'
 export const get = id => words.get(id);
-export const everything = () => [...all.values()];
+const cardsOf = id => cards.get(id) ?? new Map();
+const everyCard = () => [...cards.values()].flatMap(list => [...list.values()]);
+// Every deck with its cards, as in a file.
+export const everything = () => [...decks.values()].filter(d => d.settings).map(({ id, settings }) => ({ id, settings, cards: [...cardsOf(id).values()] }));
 
 function refresh(by) {
-  words = new Map([...all].filter(([, w]) => !w.deleted));
+  words = new Map([...cardsOf(OPEN)].filter(([, w]) => !w.deleted));
   for (const fn of listeners) fn(by);
 }
 
@@ -94,10 +98,12 @@ function firstDeck() {
   const direction = localStorage.getItem('fercards-direction'), size = Number(localStorage.getItem('fercards-cards-a-day'));
   if (DIRECTIONS.includes(direction)) settings.directions = direction;
   if (DAY_SIZES.includes(size)) settings.cardsADay = size;
-  return { id: DECK, settings: Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, { value, at: 1 }])) };
+  return { id: FIRST, settings: Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, { value, at: 1 }])) };
 }
-let first, kept = false;  // the first deck, and whether it is stored
-export const deck = () => decks.get(DECK)?.settings ? decks.get(DECK) : first ??= firstDeck();
+let first;  // until it is stored
+const deckOf = id => decks.get(id)?.settings ? decks.get(id) : first ??= firstDeck();  // every other deck comes with its settings
+export const deck = () => deckOf(OPEN);
+export const nameOf = id => decks.get(id)?.settings?.name?.value ?? id;
 
 // Reads the cards again. Resolves with false when they can't be opened.
 let changes = 0;
@@ -110,35 +116,44 @@ export async function load() {
         const both = [cards.getAll(), decks.getAll()];
         return () => both.map(request => request.result);
       });
-      old = deckList.length ? [] : await readOld().catch(readOld);  // one more try, as above
+      old = deckList.some(d => d.id === FIRST) ? [] : await readOld().catch(readOld);  // one more try, as above
     } while (changes !== before);
   } catch (e) {
     console.error(e);
     return false;
   }
-  all = new Map(cardList.map(w => [w.id, rescheduled(w)]));
+  cards = new Map();
+  for (const w of cardList) hold(rescheduled(w));
   decks = new Map(deckList.map(d => [d.id, d]));
-  kept = Boolean(decks.get(DECK)?.settings);
+  kept = new Set(deckList.filter(d => d.settings).map(d => d.id));
   // If this can't be stored, the words show, and the next load tries again.
-  if (!decks.get(DECK)?.settings && (old.length || all.size)) await mergeIn(old, 'load', [deck()]).catch(e => { decks.clear(); console.error(e); });
+  if (!kept.has(FIRST) && (old.length || cardsOf(FIRST).size)) await mergeIn([{ ...deckOf(FIRST), cards: old }], 'load').catch(e => console.error(e));
   refresh('load');
   return true;
+}
+
+function hold(w) {
+  if (!cards.has(w.deck)) cards.set(w.deck, new Map());
+  cards.get(w.deck).set(w.id, w);
 }
 
 // Shows the change at once and resolves when it is safely stored.
 function put(list, by, newDecks = []) {
   changes++;
-  if (!kept && !newDecks.length) newDecks = [deck()];  // the deck is stored together with its first cards
+  for (const w of list) hold(w);
   for (const d of newDecks) decks.set(d.id, d);
-  for (const w of list) all.set(w.id, w);
+  // A deck is stored together with its first cards. Until then, its other cards may not be stored either.
+  const missing = [...new Set(list.map(w => w.deck))].filter(id => !kept.has(id) && !newDecks.some(d => d.id === id)).map(deckOf);
+  for (const d of missing) decks.set(d.id, d);
+  newDecks = [...newDecks, ...missing];
   refresh(by);
-  return use('readwrite', (cards, decks) => {
-    const before = newDecks.map(d => decks.get(d.id));
-    for (const d of newDecks) decks.put(d);
-    for (const w of newDecks.length && !kept ? all.values() : list) cards.put(w);  // before the deck is stored, its cards may not be either
+  return use('readwrite', (stored, storedDecks) => {
+    const before = newDecks.map(d => storedDecks.get(d.id)), whole = newDecks.filter(d => !kept.has(d.id));
+    for (const d of newDecks) storedDecks.put(d);
+    for (const w of new Set([...list, ...whole.flatMap(d => [...cardsOf(d.id).values()])])) stored.put(w);
     return () => before.map(request => request.result);
   }).then(before => {
-    if (newDecks.length) kept = true;
+    for (const d of newDecks) kept.add(d.id);
     // Another window may have chosen other settings meanwhile. Put those back.
     const lost = before.filter(d => Object.entries(d?.settings ?? {}).some(([name, { at }]) => !(at <= decks.get(d.id).settings[name]?.at)));
     if (lost.length) return put([], 'load', lost.map(d => mergeDeck(d, decks.get(d.id))));
@@ -161,11 +176,11 @@ export function mergeDeck(a, b) {
 export function add(text) {
   const now = Date.now();
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-  return put([{ deck: DECK, id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
+  return put([{ deck: OPEN, id, ...text, from: 'me', added: now, changed: now, f: null, r: null }], 'user');
 }
-export const edit = (id, text) => put([{ ...all.get(id), ...text, changed: Date.now() }], 'user');
-export const setState = (id, dir, state) => put([{ ...all.get(id), [dir]: state }], 'user');
-export const remove = id => put([{ deck: DECK, id, deleted: true, changed: Date.now() }], 'user');
+export const edit = (id, text) => put([{ ...cardsOf(OPEN).get(id), ...text, changed: Date.now() }], 'user');
+export const setState = (id, dir, state) => put([{ ...cardsOf(OPEN).get(id), [dir]: state }], 'user');
+export const remove = id => put([{ deck: OPEN, id, deleted: true, changed: Date.now() }], 'user');
 export const restore = word => put([{ ...word, changed: Date.now() }], 'user');
 
 // Two copies of the same card: the newest text wins, and separately for each
@@ -184,18 +199,22 @@ export function mergeWord(a, b) {
   return rescheduled(merged);
 }
 
-// Brings in cards from a file, a sync, or the older database. Returns how many were added and updated.
-export async function mergeIn(incoming, by, newDecks = []) {
-  const list = [];
+// Brings in decks from a file, a sync, or the older database: [{ id, settings, cards }]. Without settings, only the cards
+// come in. Returns how many cards were added and updated.
+export async function mergeIn(incoming, by) {
+  const list = [], newDecks = [];
   let added = 0, updated = 0;
-  for (const card of incoming) {
-    const w = { deck: DECK, ...card };
-    const mine = all.get(w.id);
-    if (mine && JSON.stringify(mine) === JSON.stringify(w)) continue;  // saves working out its due dates
-    const merged = mine ? mergeWord(mine, w) : rescheduled(w);
-    if (mine && JSON.stringify(merged) === JSON.stringify(mine)) continue;
-    list.push(merged);
-    if (!mine) added += w.deleted ? 0 : 1; else updated++;
+  for (const { id, settings, cards } of incoming) {
+    const mine = decks.get(id)?.settings || id === FIRST ? deckOf(id) : null, merged = settings && (mine ? mergeDeck(mine, { settings }) : { id, settings });
+    if (merged && !(kept.has(id) && same(merged, mine))) newDecks.push(merged);
+    for (const card of cards) {
+      const w = { ...card, deck: id }, mine = cardsOf(id).get(w.id);
+      if (mine && same(mine, w)) continue;  // saves working out its due dates
+      const merged = mine ? mergeWord(mine, w) : rescheduled(w);
+      if (mine && same(merged, mine)) continue;
+      list.push(merged);
+      if (!mine) added += w.deleted ? 0 : 1; else updated++;
+    }
   }
   if (list.length || newDecks.length) await put(list, by, newDecks);
   return { added, updated };
