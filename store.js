@@ -238,7 +238,7 @@ export async function mergeIn(incoming, by) {
   const list = [], newDecks = [];
   let added = 0, updated = 0;
   for (let { id, settings, cards } of incoming) {
-    if (decks.get(id)?.settings?.deleted?.value === HERE && !settings?.deleted?.value) settings = { ...settings, deleted: { value: false, at: timeFor(id, 'deleted') } };
+    if (decks.get(id)?.settings?.deleted?.value === HERE) settings = { ...settings, deleted: { value: Boolean(settings?.deleted?.value), at: timeFor(id, 'deleted') } };  // from now on, as it is there
     const mine = decks.get(id)?.settings || id === FIRST ? deckOf(id) : null, merged = settings && (mine ? mergeDeck(mine, { settings }) : { id, settings });
     if (merged && !(kept.has(id) && same(merged, mine))) newDecks.push(merged);
     for (const card of cards) {

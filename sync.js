@@ -12,6 +12,7 @@ const OLD = 'fercards.json';
 const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
+let meeting = false;  // whether this device still has to meet the others
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
@@ -73,6 +74,8 @@ async function write(path, sha, { id, settings, cards }) {
 // Returns what went wrong: the id of a deck → the error. A deck with a problem doesn't stop the others.
 async function once() {
   const files = await list(), problems = new Map();
+  if (meeting) await store.meetOthers();  // only now that the repository can be reached
+  meeting = false;
   const attempt = async (id, action) => {
     if (problems.has(id)) return;
     try { await action(); } catch (e) {
@@ -144,10 +147,8 @@ export async function connect(repo, token) {
   checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
-  Object.assign(status, { busy: true, problem: '' });
-  onStatus();
   // Connecting again, such as with a new token, is no first meeting.
-  if (nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '')) await store.meetOthers().catch(() => {});  // if it can't be stored, it still counts now
+  meeting = nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '');
   await sync();
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));

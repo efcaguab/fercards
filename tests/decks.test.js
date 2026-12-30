@@ -279,6 +279,8 @@ test('a deck that was deleted elsewhere before connecting stays, if this device 
   await phone.sync();
   const empty = await device(t, { github });
   github.old = file(nouns(3));
+  await empty.importFile(file(nouns(1)));
+  await empty.deleteDeck();
   await empty.connect();
   assert.deepEqual(await names(empty), [], 'and the file for older versions doesn’t bring it back');
   await computer.connect();
@@ -292,6 +294,7 @@ test('a deck that was deleted elsewhere stays deleted when a device connects aga
   await computer.press('Disconnect');
   await phone.deleteDeck();
   await phone.sync();
+  assert.match(await computer.connect({ repository: 'me/wrods' }), /not found/);
   await computer.connect({ repository: 'Me/Words' });
   assert.deepEqual([await names(phone), await names(computer)], [[], []]);
 });
