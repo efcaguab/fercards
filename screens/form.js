@@ -33,6 +33,7 @@ function saveWord(event) {
   event.preventDefault();
   const text = { front: $('front').value.trim(), back: $('back').value.trim(), note: $('note').value.trim() };
   if (!text.front || !text.back) return void ($('form-hint').textContent = 'Fill in both the front and the back.');
+  if (store.wasDeleted(deck)) return void ($('form-hint').textContent = 'This deck was deleted on another device, so the card can’t be saved.');
   if (editing) {
     $('editor').close();
     return save(store.edit(editing, text));

@@ -241,7 +241,7 @@ test('deleting the first deck leaves the file for older versions alone, and it d
   assert.deepEqual(github.deck().cards, []);
 });
 
-test('when the open deck is deleted elsewhere, another one shows, and a card that is being written isn’t lost', async t => {
+test('when the open deck is deleted elsewhere, another one shows, and the form says that a card can’t be saved', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) });
   await phone.connect();
   await phone.newDeck('Bones');
@@ -256,10 +256,10 @@ test('when the open deck is deleted elsewhere, another one shows, and a card tha
   await phone.comeBack();
   await eventually(() => names(phone), ['Czech']);
   await phone.press('Save');
+  assert.match(await phone.form(), /deleted on another device/);
   await phone.press('Close');
   assert.equal((await phone.card()).deck, 'Czech');
-  assert.equal(await phone.position(), '1 of 3');
-  assert.equal((await phone.cards()).find(c => c.front === 'Femur').deck, gone.decks[0].id, 'it stays with its own deck');
+  assert.equal((await phone.cards()).length, 3);
 });
 
 test('a deck that was deleted before connecting is not deleted on the other devices', async t => {
@@ -283,6 +283,26 @@ test('a deck that was deleted elsewhere before connecting stays, if this device 
   assert.deepEqual(await names(empty), [], 'and the file for older versions doesn’t bring it back');
   await computer.connect();
   assert.deepEqual(await names(computer), ['Czech']);
+});
+
+test('a deck that was deleted elsewhere stays deleted when a device connects again, such as with a new token', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), computer = await device(t, { github, computer: true });
+  await phone.connect();
+  await computer.connect();
+  await computer.press('Disconnect');
+  await phone.deleteDeck();
+  await phone.sync();
+  await computer.connect();
+  assert.deepEqual([await names(phone), await names(computer)], [[], []]);
+});
+
+test('when connecting fails halfway, no deck is lost', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), handle = github.handle;
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { deleted: { value: true, at: Date.now() } }, cards: [] });
+  github.files['decks/french.json'] = deckFile({ id: 'french', settings: {}, cards: [] });
+  github.handle = route => { if (github.reads.length) github.online = false; return handle.call(github, route); };
+  assert.match(await phone.connect(), /No connection/);
+  assert.deepEqual(await names(phone), ['Czech']);
 });
 
 test('cards from a file don’t disappear in a deck that is deleted elsewhere meanwhile', async t => {

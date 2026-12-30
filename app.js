@@ -31,7 +31,7 @@ document.addEventListener('click', e => {
   else if (button.dataset.deck) store.open(button.dataset.deck);
   else if ('new' in button.dataset) decks.newDeck();
   else if ('add' in button.dataset) openEditor(null);
-  else $('file').click();
+  else decks.chooseFile();
 });
 // On a phone the open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
 click('tabs', () => $('tabs').hidePopover());

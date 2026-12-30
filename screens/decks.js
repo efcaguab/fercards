@@ -42,7 +42,6 @@ export function newDeck() {
 function openNew(id) {
   store.open(id);
   $('new-deck').close();
-  document.activeElement.blur();  // the focus goes back to the button New deck, and Space is for the card now
 }
 
 function create(event) {
@@ -83,12 +82,17 @@ async function restore(decks) {
   return report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : '');
 }
 
-// The file goes into the new deck if it was chosen in that window, and otherwise into the deck that is open.
+let into;  // the id of the deck that the file is for, or null for the new deck
+export function chooseFile(id = store.deck().id) {
+  into = id;
+  $('file').click();
+}
+
 async function fileChosen() {
-  const file = $('file').files[0], isNew = $('new-deck').open, id = store.deck()?.id;
+  const file = $('file').files[0], id = into, isNew = !id;
   const say = text => { if (!isNew) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
-  if (!file) return;
+  if (!file || (isNew && !$('new-deck').open)) return;
   if (isNew) { reading = file; $('new-create').disabled = true; }
   say('Reading the file…');
   try {
@@ -133,7 +137,7 @@ function deleteDeck() {
 }
 
 $('new-form').addEventListener('submit', create);
-click('new-file', () => $('file').click());
+click('new-file', () => chooseFile(null));
 click('new-cancel', () => $('new-deck').close());
 $('new-deck').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);

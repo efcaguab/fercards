@@ -9,7 +9,7 @@ import { FIRST, makeBackup, makeWords, readBackup, same } from './format.js';
 // so while it is there, that deck goes into both. They would drop the settings and other decks, so those never go in it.
 const OLD = 'fercards.json';
 
-const KEY = 'fercards-sync';
+const KEY = 'fercards-sync', JOINED = KEY + '-repo';  // the second one stays after disconnecting
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, refused = false;  // refused: the last sync didn't get as far as the decks
 let joining = null;  // during the first sync with a repository: the ids of the decks that this device had
@@ -59,7 +59,15 @@ async function read(path, sha) {
     if (others.length || deck?.id !== deckAt(path) || (path === OLD && deck.settings)) throw new Error(`The file ${path} should have only this deck. Import it in the app instead.`);
     seen.set(path, { sha, deck });
   }
-  await store.mergeIn([seen.get(path).deck], 'sync');
+  let { deck } = seen.get(path);
+  if (joining) {
+    // What was deleted before they were connected was not meant for the other side, so then the deck stays.
+    const there = seen.get(pathOf(deck.id))?.deck.settings.deleted;
+    if (there?.value ? joining.has(deck.id) : store.wasDeleted(deck.id)) {
+      deck = { ...deck, settings: { ...deck.settings, deleted: { value: false, at: Math.max(store.timeFor(deck.id, 'deleted'), (there?.at ?? 0) + 1) } } };
+    }
+  }
+  await store.mergeIn([deck], 'sync');
 }
 
 async function write(path, sha, { id, settings, cards }) {
@@ -82,11 +90,6 @@ async function once() {
     }
   };
   for (const [path, sha] of files) await attempt(deckAt(path), () => read(path, sha));
-  // What was deleted before they were connected was not meant for the other side, so then a deck stays.
-  if (joining) for (const id of new Set([...files.keys()].map(deckAt))) {
-    const deletedThere = seen.get(pathOf(id))?.deck.settings.deleted?.value;
-    if (store.wasDeleted(id) && (!deletedThere || joining.has(id))) await attempt(id, () => store.choose('deleted', false, id));
-  }
   // One after the other, because GitHub refuses changes that come at the same time.
   for (const { id } of store.everything()) {
     for (const path of [pathOf(id), ...(id === FIRST && files.has(OLD) ? [OLD] : [])]) {
@@ -144,19 +147,22 @@ export function soon() {
 export async function connect(repo, token) {
   const before = settings;
   await running;
-  joining = new Set(store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id));
   checked = false;
   seen = new Map();
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
+  // Not when it connects again, such as with a new token.
+  if (![localStorage.getItem(JOINED), before?.repo].includes(settings.repo)) joining = new Set(store.list().filter(d => store.cardsIn(d.id).size).map(d => d.id));
   await sync();
   joining = null;
   if (refused) { settings = before; return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
+  localStorage.setItem(JOINED, settings.repo);
   Object.assign(status, { on: true, repo: settings.repo });
   return true;
 }
 
 export function disconnect() {
+  if (settings) localStorage.setItem(JOINED, settings.repo);  // it may have been connected by an older version
   clearTimeout(timer);
   settings = null;
   localStorage.removeItem(KEY);

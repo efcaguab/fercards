@@ -131,6 +131,12 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, answer);
 
+// Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
+let tabbed = false;
+addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
+addEventListener('pointerdown', () => { tabbed = false; }, true);
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { tabbed = false; });
+
 // Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
   if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -140,7 +146,7 @@ addEventListener('keydown', e => {
     z: undo, Z: undo,
   }[e.key];
   if (!act || !store.words.size) return;
-  if (e.key === ' ' && e.target.matches('nav button:focus-visible, .more:focus-visible')) return;  // someone who goes there with Tab wants to press it
+  if (e.key === ' ' && tabbed && e.target.matches('nav button, .more')) return;  // someone who goes there with Tab wants to press it
   e.preventDefault();
   if (!e.repeat) act();
 });
