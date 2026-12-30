@@ -3,7 +3,7 @@
 // Files still have the form from before there were decks, so that a device with an older version of the
 // app can read them too. In that form a card is called a word, its front is `cs`, and its back is `en`.
 
-export function toCard(word) {
+export function toCard({ deck, front, back, ...word }) {  // a word has none of these three; a damaged file might
   if (word.deleted) return word;
   const { id, cs, en, ...rest } = word;
   return { id, front: cs, back: en, ...rest };
