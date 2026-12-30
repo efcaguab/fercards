@@ -29,16 +29,16 @@ const connect = () => new Promise((resolve, reject) => {
 });
 
 // Does something with the stored cards and decks. An action that reads returns a function that gives the result.
-// Resolves with that once everything is safely stored. `more` says that the action goes on after something was read.
+// Resolves with that once everything is safely stored.
 // One at a time, so that a second try can't put an older copy of a card over a newer one.
 let last = Promise.resolve();
-function use(mode, action, more) {
-  const result = last.then(() => attempt(mode, action, more));
+function use(mode, action) {
+  const result = last.then(() => attempt(mode, action));
   last = result.catch(() => {});
   return result;
 }
 
-async function attempt(mode, action, more = false, tries = 2) {
+async function attempt(mode, action, tries = 2) {
   const current = connection ??= connect();
   try {
     const db = await current;
@@ -46,11 +46,11 @@ async function attempt(mode, action, more = false, tries = 2) {
       const tx = db.transaction(['cards', 'decks'], mode), result = action(tx.objectStore('cards'), tx.objectStore('decks'));
       tx.oncomplete = () => resolve(result?.());
       tx.onerror = tx.onabort = e => reject(tx.error ?? e.target.error);
-      if (!more) tx.commit?.();  // at once, so that it also counts when the app closes right now
+      tx.commit?.();  // at once, so that it also counts when the app closes right now
     });
   } catch (e) {
     if (connection === current) connection = null;
-    if (tries > 1) return attempt(mode, action, more, tries - 1);
+    if (tries > 1) return attempt(mode, action, tries - 1);
     throw e;
   }
 }
@@ -96,7 +96,7 @@ function firstDeck() {
   if (DAY_SIZES.includes(size)) settings.cardsADay = size;
   return { id: DECK, settings: Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, { value, at: 1 }])) };
 }
-let first;  // until the deck is stored
+let first, kept = false;  // the first deck until it is stored, and whether it is
 export const deck = () => decks.get(DECK)?.settings ? decks.get(DECK) : first ??= firstDeck();
 
 // Reads the cards again. Resolves with false when they can't be opened.
@@ -118,6 +118,7 @@ export async function load() {
   }
   all = new Map(cardList.map(w => [w.id, rescheduled(w)]));
   decks = new Map(deckList.map(d => [d.id, d]));
+  kept = Boolean(decks.get(DECK)?.settings);
   // On a new device, the deck is there from the first load that finds cards.
   // If this can't be stored, the words show, and the next load tries again.
   if (!decks.get(DECK)?.settings && (old.length || all.size)) await mergeIn(old, 'load', [deck()]).catch(e => { decks.clear(); console.error(e); });
@@ -132,14 +133,16 @@ function put(list, by, newDecks = []) {
   for (const w of list) all.set(w.id, w);
   refresh(by);
   return use('readwrite', (cards, decks) => {
-    for (const w of list) cards.put(w);
-    let left = newDecks.length;
-    for (const d of newDecks) decks.get(d.id).onsuccess = ({ target: { result: stored } }) => {
-      decks.put(stored?.settings ? mergeDeck(stored, d) : d);  // another window may have changed other settings
-      if (!stored) for (const w of all.values()) cards.put(w);  // these may not be stored yet either
-      if (!--left) decks.transaction.commit?.();
-    };
-  }, newDecks.length > 0);
+    const before = newDecks.map(d => decks.get(d.id));
+    for (const d of newDecks) decks.put(d);
+    for (const w of newDecks.length && !kept ? all.values() : list) cards.put(w);  // before the deck is stored, its cards may not be either
+    return () => before.map(request => request.result);
+  }).then(before => {
+    if (newDecks.length) kept = true;
+    // Another window may have chosen other settings meanwhile. Put those back.
+    const lost = before.filter(d => Object.entries(d?.settings ?? {}).some(([name, { at }]) => !(at <= decks.get(d.id).settings[name]?.at)));
+    if (lost.length) return put([], 'load', lost.map(d => mergeDeck(d, decks.get(d.id))));
+  });
 }
 
 // Changes a setting of the deck.
