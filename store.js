@@ -55,7 +55,7 @@ async function attempt(mode, action, tries = 2) {
 
 // The database from before there were decks, `fercards`. Its words become the first deck. This happens once, when
 // that deck isn't there yet. The app never changes that database, so its words are still there if the older
-// version has to come back.
+// version has to come back. What a window with the older version does after this only comes in through a sync.
 const readOld = () => new Promise((resolve, reject) => {
   const open = indexedDB.open('fercards');
   let missing = false;
@@ -104,8 +104,9 @@ export async function load() {
   }
   all = new Map(cardList.map(w => [w.id, rescheduled(w)]));
   decks = new Map(deckList.map(d => [d.id, d]));
+  // On a new device, the deck is there from the first load that finds cards.
   // If this can't be stored, the words show, and the next load tries again.
-  if (old.length) await mergeIn(old, 'load', [{ id: DECK }]).catch(e => { decks.clear(); console.error(e); });
+  if (!decks.size && (old.length || all.size)) await mergeIn(old, 'load', [{ id: DECK }]).catch(e => { decks.clear(); console.error(e); });
   refresh('load');
   return true;
 }

@@ -121,6 +121,18 @@ test('when the words from before the update can’t be stored yet, they show, an
   assert.equal(await phone.position(), '5 of 13');
 });
 
+test('a new device doesn’t need the older database either', async t => {
+  const phone = await device(t, { words: file.words });
+  await phone.reopen();
+  await phone.page.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name, ...more) => { if (name === 'fercards') throw new Error('the older database was opened'); return open(name, ...more); };
+  });
+  await phone.reopen();
+  assert.equal((await phone.stored()).length, 13);
+  assert(await phone.card());
+});
+
 test('a new device gets no database of the older version', async t => {
   const phone = await device(t, { words: file.words });
   await phone.reopen();
