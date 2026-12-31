@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { device, eventually, website } from './helpers/device.js';
-import { answered, nouns, word } from './helpers/words.js';
+import { answered, card, deckFile, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
   const phone = await device(t);
@@ -83,6 +83,19 @@ test('turning the phone closes the menu, and shows the tabs above everything els
   await eventually(() => phone.sees('Menu'), false);
   const tabs = await phone.button('Cards').boundingBox(), top = await phone.button('Edit').boundingBox();
   assert(tabs.y >= 0 && tabs.y + tabs.height <= top.y);
+});
+
+test('a file that comes late closes the menu', async t => {
+  const phone = await device(t, { words: nouns(4) });
+  await phone.go('Settings');
+  const chooser = phone.page.waitForEvent('filechooser');
+  await phone.press('Open a file');
+  await phone.press('Menu');
+  await (await chooser).setFiles({ name: 'deck.json', mimeType: 'application/json', buffer: Buffer.from(deckFile({ id: 'bones', settings: { name: { value: 'Bones', at: 1 } }, cards: [card('a', 'os', 'bone')] })) });
+  await eventually(async () => (await phone.card())?.deck, 'Bones');
+  assert(!await phone.menuIsOpen());
+  await phone.tapCard();
+  assert.notEqual((await phone.card()).answer, null, 'the first tap reaches the card');
 });
 
 test('a look at another screen leaves the card as it was', async t => {
