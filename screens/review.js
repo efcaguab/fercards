@@ -38,6 +38,12 @@ function side(el, w, face) {
 
 const aloud = (card, face) => ({ card, text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
 
+// Whether you have given a few answers, in any deck. Until then, the card says that you can swipe it.
+function practised() {
+  let answers = 0;
+  return store.everything().some(({ cards }) => cards.some(w => (answers += (w.f?.log.length ?? 0) + (w.r?.log.length ?? 0)) >= 5));
+}
+
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
@@ -52,7 +58,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').textContent = 'What’s on the other side?';
+    $('reply').innerHTML = `What’s on the other side?${practised() ? '' : '<p>You can swipe the card too:<br>right if you knew it, left if you forgot.</p>'}`;
   }
   // Read each side aloud once, as soon as it shows. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
@@ -141,9 +147,12 @@ function hear(face) {
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
-click('show', show);
-click('forgot', () => answer(false));
-click('knew', () => answer(true));
+// “Forgot” and “Knew it” come where “Show answer” was, so the second half of a double tap would answer the card unseen.
+let pressed = -Infinity;
+const onPurpose = () => performance.now() - pressed > 350;
+click('show', () => { show(); pressed = performance.now(); });
+click('forgot', () => { if (onPurpose()) answer(false); });
+click('knew', () => { if (onPurpose()) answer(true); });
 click('archive-card', archive);
 click('undo', undo);
 click('undo-last', undo);

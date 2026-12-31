@@ -29,7 +29,7 @@ test('a side without a language is silent, and has no speaker and no colour', as
   await phone.go('Review');
   await phone.heard();
   await phone.tapCard();
-  assert.equal(await phone.colour('czech'), 'black');
+  assert.equal(await phone.colour(), 'black');
   assert(!await phone.sees('Hear'));
   await phone.reopen();
   await phone.tapCard();

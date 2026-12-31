@@ -9,7 +9,7 @@ import { file, nouns } from './helpers/words.js';
 
 test('an answer is kept when the app closes right after it', async t => {
   const phone = await device(t, { words: nouns(3), reducedMotion: 'no-preference' }), { name } = await phone.card();
-  await phone.press('Show answer');
+  await phone.tapCard();
   await phone.press('Knew it');
   await phone.reload();
   assert.deepEqual(await phone.answers(), { [name]: [true] });
@@ -69,7 +69,7 @@ test('also when the database only opens again after the page is loaded again', a
 
 test('an answer that you give while the words are read again is kept', async t => {
   const phone = await device(t, { words: nouns(3), before: control }), { name } = await phone.card();
-  await phone.press('Show answer');
+  await phone.tapCard();
   await phone.leave();
   await database(phone, 'slow');
   await phone.comeBack();

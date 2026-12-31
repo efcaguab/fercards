@@ -35,14 +35,44 @@ test('a short but quick flick is enough', async t => {
   await eventually(() => phone.answers(), { [name]: [true] });
 });
 
-test('the card follows the finger, and its edge says what letting go will do', async t => {
+test('the card follows the finger, and a stamp says what letting go will do', async t => {
   const phone = await device(t, { words: nouns(3) }), card = await phone.card();
-  for (const [dx, colour] of [[50, 'grey'], [150, 'green'], [-150, 'red']]) {
+  for (const [dx, says, counts] of [[50, 'Knew it', false], [150, 'Knew it', true], [-50, 'Forgot', false], [-150, 'Forgot', true]]) {
     await phone.drag(dx, { end: null });
-    assert.deepEqual([await phone.colour('edge'), Math.sign(await phone.offset())], [colour, Math.sign(dx)]);
+    assert.deepEqual([await phone.stamp(), Math.sign(await phone.offset())], [{ says, counts }, Math.sign(dx)]);
     await phone.finger('touchCancel');
   }
-  assert.deepEqual([await phone.card(), await phone.colour('edge'), await phone.offset()], [card, 'grey', 0]);
+  assert.deepEqual([await phone.card(), await phone.stamp(), await phone.offset()], [card, null, 0]);
+});
+
+test('the first cards say that you can swipe, until you have given five answers', async t => {
+  const phone = await device(t, { words: nouns(8) });
+  for (let i = 0; i < 5; i++) {
+    assert.match(await phone.text(), /You can swipe the card too/);
+    await phone.answer(i > 1);
+  }
+  assert.doesNotMatch(await phone.text(), /swipe/);
+  await phone.newDeck('Another');
+  await phone.press('Add a card');
+  await phone.fill({ cs: 'hola', en: 'hello' });
+  await phone.inForm('Add');
+  await phone.press('Close');
+  assert.equal((await phone.card()).deck, 'Another');
+  assert.doesNotMatch(await phone.text(), /swipe/, 'the answers in all decks count together');
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  assert.doesNotMatch(await computer.text(), /swipe/, 'a mouse can’t');
+});
+
+test('two fingers on the card zoom in, and never answer', async t => {
+  for (const first of [0, 40]) {
+    const phone = await device(t, { words: nouns(3) }), card = await phone.card();
+    await phone.spread({ first });  // the first finger goes so far that it would be an answer
+    assert.deepEqual([await phone.card(), await phone.offset(), await phone.answers()], [card, 0, {}]);
+    if (first) continue;
+    assert(await phone.zoom() > 1.5);
+    await phone.drag(-150);
+    assert.deepEqual([await phone.card(), await phone.offset(), await phone.answers()], [card, 0, {}], 'one finger moves the page then');
+  }
 });
 
 test('Undo after a swipe without looking doesn’t give the answer away', async t => {
