@@ -49,27 +49,31 @@ export function draw() {
   $('see-archived').hidden = archive || !others;
   $('see-archived').textContent = `${others} archived`;
   $('rows').innerHTML = list.map(w => {
-    const when = lastDay(w) < 0 ? 'New' : (ABOUT[sort] ?? ABOUT.due)(w);
+    const when = archive ? '' : `<span class="when">${lastDay(w) < 0 ? 'New' : (ABOUT[sort] ?? ABOUT.due)(w)}</span>`;
     return `<li><button type="button" data-id="${esc(w.id)}"><strong lang="${esc(language)}">${esc(w.front)}</strong>${archive ? '' : '<em>Edit</em>'}
-      <span>${esc(w.back.replace(/\n/g, '; '))}${w.note ? ` · ${esc(w.note)}` : ''}</span>${archive ? '' : `<span class="when">${when}</span>`}</button>${archive ? `<button type="button" class="unarchive" data-unarchive="${esc(w.id)}" aria-label="Unarchive ${esc(w.front)}">Unarchive</button>` : ''}</li>`;
+      <span>${esc(w.back.replace(/\n/g, '; '))}${w.note ? ` · ${esc(w.note)}` : ''}</span>${when}</button>${archive ? `<button type="button" class="unarchive" data-unarchive="${esc(w.id)}" aria-label="Unarchive ${esc(w.front)}">Unarchive</button>` : ''}</li>`;
   }).join('');
 }
 
 // Coming to this screen always starts with the cards that are asked.
 export const reset = () => { archive = false; };
 
+// For a keyboard, when the button that was pressed is gone.
+const focusOn = button => (button?.checkVisibility() ? button : $('rows').querySelector('button'))?.focus();
+
 function show(which) {
   archive = which;
   draw();
   $('words').scrollTop = 0;
-  $(which ? 'see-cards' : 'see-archived').focus();  // for a keyboard: the button that was pressed is gone
+  focusOn($(which ? 'see-cards' : 'see-archived'));
 }
 
 function unarchive(id) {
   $('search').blur();  // a keyboard would cover the message
-  const w = store.get(id);
+  const w = store.get(id), buttons = () => [...$('rows').querySelectorAll('.unarchive')], at = buttons().findIndex(b => b.dataset.unarchive === id);
   save(store.archive(w, false));
   toast(`Unarchived “${w.front}”`, () => save(store.archive(w, true)));
+  focusOn(buttons()[at] ?? buttons().at(-1));  // the next word
 }
 
 $('search').addEventListener('input', draw);

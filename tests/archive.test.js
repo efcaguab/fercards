@@ -105,7 +105,7 @@ test('the archived words show the last one first, and one can be brought back af
   assert.deepEqual((await phone.list()).sort(), names.slice(2).sort());
   for (const name of names.slice(2, 4)) await phone.press(`Unarchive ${name}`);
   assert.deepEqual(await phone.list(), [names[4]]);
-  await phone.press('Cards');
+  await phone.press('Back to cards');
   assert.deepEqual((await phone.list()).sort(), names.slice(0, 4).sort());
   await phone.press('1 archived');
   await phone.go('Cards');
@@ -129,6 +129,32 @@ test('with a keyboard, the way to the archived words and back keeps its place', 
   for (const list of [1, 2, 1]) {
     await computer.key('Enter');
     assert.equal((await computer.list()).length, list);
+  }
+});
+
+test('with a keyboard, words can be brought back one after the other', async t => {
+  const computer = await device(t, { computer: true, words: some(1, 4) });
+  await computer.go('Cards');
+  await computer.press('4 archived');
+  await computer.button('Unarchive').nth(2).focus();
+  for (const left of [3, 2, 1]) {
+    await computer.key('Enter');
+    assert.equal((await computer.list()).length, left);
+  }
+});
+
+test('Undo in the message never covers an Unarchive, or the last row', async t => {
+  for (const width of [320, 390, 1200]) {
+    const long = i => `to nejneobhospodařovávatelnější místo ${i}`;
+    const phone = await device(t, { viewport: { width, height: 568 }, words: Array.from({ length: 30 }, (_, i) => word(`w${i}`, long(i), 'place', { archived: { value: true, at: 100 - i } })) });
+    await phone.go('Cards');
+    await phone.press(`Unarchive ${long(0)}`);
+    const { boxes, wide } = await phone.page.evaluate(() => ({ boxes: ['#toast button', ...Array(29).keys()].map(i => (typeof i === 'string' ? document.querySelector(i) : document.querySelectorAll('.unarchive')[i]).getBoundingClientRect().toJSON()), wide: document.querySelector('#words').scrollWidth > innerWidth }));
+    const [undo, ...others] = boxes;
+    assert.deepEqual(others.filter(b => b.left < undo.right && b.right > undo.left && b.top < undo.bottom && b.bottom > undo.top), [], `${width}`);
+    assert(!wide);
+    const [last, message] = await phone.page.evaluate(() => { const words = document.querySelector('#words'); words.scrollTop = words.scrollHeight; return [document.querySelector('#rows li:last-child').getBoundingClientRect().bottom, document.querySelector('#toast').getBoundingClientRect().top]; });
+    assert(last <= message, `${width}: ${last} is above ${message}`);
   }
 });
 

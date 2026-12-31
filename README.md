@@ -66,7 +66,7 @@ A side with a language is read as soon as it shows. “Read aloud” in the menu
 
 Archive a word that you know already, or don't want to be asked any more. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. A word without any answers yet has “Archive” above its card, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other words, it is in the window to edit the card.
 
-The Cards screen shows only the words that are asked. When some are archived, a link above the list, such as “5 archived”, opens those, with the last one you archived first. Tap “Unarchive” to have a word asked again. A search says how many archived words it finds too. This syncs like a setting: the newest choice wins, apart from changes to the text.
+The Cards screen shows only the words that are asked. When some are archived, a link above the list, such as “5 archived”, opens those, with the last one you archived first. When all are archived, they show at once. Tap “Unarchive” to have a word asked again. A search says how many archived words it finds too. This syncs like a setting: the newest choice wins, apart from changes to the text.
 
 ## Difficult words
 
