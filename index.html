@@ -68,7 +68,7 @@
       <p>A deck holds the cards you want to learn. Start with an empty one, or open a Fercards file or a Mochi export.</p>
       <button type="button" class="main" data-new>New deck</button>
       <button type="button" data-open>Open a file</button>
-      <button type="button" class="link" data-tab="settings">Sync with another device</button>
+      <button id="start-sync" type="button" class="link" data-tab="settings">Sync with another device</button>
     </div>
   </div>
 </main>
@@ -119,24 +119,27 @@
       <label>Practise <select id="directions"><option value="both">Both directions</option><option value="f">Front first</option><option value="r">Back first</option></select></label>
       <label>Cards a day <select id="day-size"></select></label>
     </div>
-    <p>A direction that you switch off keeps its answers. Reviews come first, and new cards fill the places that are left.</p>
-    <div class="buttons"><button type="button" data-import>Import into this deck</button><button id="delete-deck" type="button" class="danger">Delete deck</button></div>
-    <p>Takes a Mochi export. It adds to what is here and keeps the newest answer for each card, so importing twice does no harm. A Fercards file puts back its own decks instead.</p>
+    <p>Reviews come first, and new cards fill the places that are left.</p>
+    <button type="button" data-import>Import a file</button>
+    <p>Adds the cards of a Mochi export to this deck. Doing it twice does no harm.</p>
+    <button id="delete-deck" type="button" class="plain danger"><svg viewBox="0 0 24 24"><path d="M4.500 6.500h15M9.500 6.500v-3h5v3M6.500 6.500l1 14h9l1-14M10.500 10.500v6M13.500 10.500v6"/></svg>Delete this deck</button>
   </div>
-  <h2>All decks</h2>
-  <p>Your cards, answers and settings are stored on this device only. Save a file now and then as a backup, or to move everything to another device. It has all your decks, with their settings.</p>
-  <div class="buttons"><button id="export" type="button">Save a file</button></div>
+  <h2>Backup of all decks</h2>
+  <p>Save a file now and then. You can open it here again, or on another device.</p>
+  <div class="buttons"><button id="export" type="button">Save a file</button><button type="button" data-open>Open a file</button></div>
   <h2 id="sync-title"></h2>
+  <p id="sync-about">Keeps your phone and computer the same. It needs a free GitHub account.</p>
   <p id="sync-status"></p>
+  <button id="sync-set-up" type="button">Set it up</button>
   <form id="sync-form" hidden>
-    <p class="first">Keeps your phone and computer the same through a private repository on your GitHub. Connect each device once.</p>
+    <p class="first">Your cards go to a private repository of your own. Connect each device once.</p>
     <ol>
-      <li class="first"><a href="https://github.com/new?name=fercards-data&visibility=private" target="_blank" rel="noopener">Create a private repository</a> for the words, separate from the app’s.</li>
+      <li class="first"><a href="https://github.com/new?name=fercards-data&visibility=private" target="_blank" rel="noopener">Create a private repository</a> for your cards.</li>
       <li><a href="https://github.com/settings/personal-access-tokens/new?name=Fercards&contents=write&expires_in=366" target="_blank" rel="noopener">Create a token</a>. Choose “Only select repositories” and pick only the one for your cards. “Contents” should say “Read and write”.</li>
     </ol>
     <label>Repository <input id="sync-repo" placeholder="your-name/fercards-data" required autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <label>Token <input id="sync-token" type="password" placeholder="github_pat_…" required autocomplete="off"></label>
-    <button id="connect" type="submit">Connect</button>
+    <button id="connect" type="submit" class="main">Connect</button>
   </form>
   <div class="buttons">
     <button id="sync-now" type="button">Sync now</button>

@@ -306,7 +306,7 @@ class Device {
   }
   async deleteDeck() {
     await this.go('Settings');
-    await this.press('Delete deck');
+    await this.press('Delete this deck');
     await this.tap(this.page.getByRole('dialog').getByRole('button', { name: 'Delete' }));
   }
 
@@ -350,6 +350,7 @@ class Device {
   // Fills in the form on the Settings screen, or only the token. Returns what the screen says then.
   async connect({ repository = 'me/words', token = 'good' } = {}) {
     await this.go('Settings');
+    if (await this.sees('Set it up')) await this.press('Set it up');
     if (repository) await this.page.getByLabel('Repository').fill(repository);
     await this.page.getByLabel('Token').fill(token);
     await this.press('Connect');

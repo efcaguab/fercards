@@ -4,7 +4,7 @@ import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { left } from '../round.js';
 import { setting } from '../settings.js';
-import { $, click, count, esc, NOT_STORED, save, toast } from './shared.js';
+import { $, click, count, esc, NOT_STORED, save, toast, untoast } from './shared.js';
 
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
 
@@ -37,17 +37,28 @@ let reading;        // the file that is being read for it. Closing the window fo
 const HINT = 'You can add cards and change the settings later.';
 const drawCreate = () => { $('new-create').disabled = Boolean(reading) || !$('new-name').value.trim(); };  // grey until there is a name
 
-// `fromFile` opens the list of files at once. An iPhone only allows that during the tap, and the keyboard has to stay away.
-export function newDeck(fromFile) {
+export function newDeck() {
+  openWindow();
+  $('new-name').focus();
+}
+
+function openWindow() {
   filled = reading = null;
   $('new-form').reset();
   drawCreate();
   $('new-file').textContent = 'Fill it from a file';
   $('new-hint').textContent = HINT;
   $('new-deck').showModal();
-  if (!fromFile) return $('new-name').focus();
   document.activeElement.blur();
-  chooseFile(null);
+}
+
+// Puts the cards from a file in the window, and the name of the file if there is no other yet.
+function fill(file, cards, skipped) {
+  filled = { cards, skipped };
+  $('new-name').value ||= file.name.replace(/\.\w+$/, '');
+  $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
+  $('new-hint').textContent = HINT;
+  drawCreate();
 }
 
 function openNew(id) {
@@ -88,31 +99,32 @@ async function restore(decks) {
   return report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : '');
 }
 
-let into;  // the id of the deck that the file is for, or null for the new deck
+let into;  // the id of the deck that the file is for. Without one, it brings its own decks or makes a new one
 export function chooseFile(id = store.deck().id) {
   into = id;
   $('file').click();
 }
 
+const READING = 'Reading the file…';
+
 async function fileChosen() {
-  const file = $('file').files[0], id = into, isNew = !id;
-  const say = text => { if (!isNew) toast(text); else if (reading === file) $('new-hint').textContent = text; };
+  const file = $('file').files[0], id = into, inWindow = $('new-deck').open;
+  const say = text => { if (!inWindow) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
-  if (!file || (isNew && !$('new-deck').open)) return;
-  if (isNew) { reading = file; drawCreate(); }
-  say('Reading the file…');
+  if (!file) return;
+  if (inWindow) { reading = file; drawCreate(); }
+  say(READING);
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (isNew && reading !== file) return;  // cancelled meanwhile
+    if (inWindow && reading !== file) return;  // closed meanwhile
     if (decks) {
       const text = await restore(decks);
-      if (isNew && reading === file) openNew(decks[0].id);
+      if (!id && (!inWindow || reading === file)) openNew(decks[0].id);
       toast(text);
-    } else if (isNew) {
-      filled = { cards, skipped };
-      $('new-name').value ||= file.name.replace(/\.\w+$/, '');
-      $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
-      say(HINT);
+    } else if (!id) {
+      untoast(READING);
+      if (!$('new-deck').open) openWindow();
+      fill(file, cards, skipped);
     } else {
       if (store.wasDeleted(id)) throw new Error('This deck was deleted on another device. Nothing was imported.');
       toast(report(await bringIn([withKnownIds({ id, cards })]), skipped));

@@ -63,8 +63,8 @@ test('a file that can’t be read says so in the window', async t => {
 test('the first deck can come from a file, in two or three taps', async t => {
   const phone = await device(t), other = await device(t, { words: nouns(3) });
   await phone.choose('hello', 'notes.txt', () => phone.press('Open a file'));
-  await eventually(() => phone.form(), /This file can’t be read/);
-  await phone.press('Close');
+  await eventually(() => phone.message(), 'This file can’t be read. Use a Fercards file or a Mochi export.');
+  assert(!await phone.sees('Create'), 'there is no window left to close');
   // A Mochi export has no name for the deck, so the window waits for a yes to the name of the file.
   await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Open a file'));
   await eventually(() => phone.canPress('Create'), true);
@@ -162,6 +162,22 @@ test('on a computer, a click on a deck counts while a new name is being typed', 
   assert.deepEqual((await computer.decks()).map(d => [d.name, d.open]), [['Czech', true], ['Skeleton', false]]);
 });
 
+test('“Open a file” on the Settings screen leaves the deck that is open alone', async t => {
+  const phone = await device(t, { words: nouns(3) }), { text } = await phone.saveFile();
+  await phone.choose(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press('Open a file'));
+  await eventually(() => phone.canPress('Create'), true);
+  assert.equal(await phone.message(), '');
+  await phone.press('Create');
+  assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Capitals', left: 2, open: true }]);
+  // A Fercards file has its own decks, and opens the first.
+  await phone.openDeck('Czech');
+  await phone.deleteDeck();
+  await phone.go('Settings');
+  await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
+  await eventually(async () => (await phone.decks()).map(deck => [deck.name, deck.open]), [['Czech', true], ['Capitals', false]]);
+  assert.equal(await phone.openScreen(), 'Review');
+});
+
 test('Create waits for a file that is still being read', async t => {
   const phone = await device(t);
   await phone.inMenu('New deck');
@@ -230,8 +246,8 @@ test('without decks, the menu only has New deck and Settings', async t => {
   assert.deepEqual((await computer.page.locator('nav').innerText()).split('\n').filter(Boolean), ['New deck', 'Settings']);
   await computer.press('Sync with another device');
   assert.equal(await computer.openScreen(), 'Settings');
-  assert(await computer.sees('Connect'));
-  assert(!await computer.sees('Delete deck'));
+  assert(await computer.sees('Connect'), 'the steps are open at once');
+  assert(!await computer.sees('Delete this deck'));
 });
 
 // ---------- On several devices ----------

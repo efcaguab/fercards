@@ -35,7 +35,7 @@ document.addEventListener('click', e => {
   if (button.dataset.tab) go(button.dataset.tab);
   else if (button.dataset.deck) store.open(button.dataset.deck);
   else if ('new' in button.dataset) decks.newDeck();
-  else if ('open' in button.dataset) decks.newDeck(true);
+  else if ('open' in button.dataset) decks.chooseFile(null);
   else if ('add' in button.dataset) openEditor(null);
   else decks.chooseFile();
 });

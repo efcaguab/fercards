@@ -157,6 +157,22 @@ test('a file on GitHub that can’t be read, such as one from a later version, i
   assert.match(await phone.sync(), /newer version/);
 });
 
+test('the steps to connect are folded away until you want them', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(2), viewport: { width: 320, height: 568 } });
+  await phone.go('Settings');
+  assert.match(await phone.text(), /Sync between your devices\s+Keeps your phone and computer the same. It needs a free GitHub account/);
+  assert.doesNotMatch(await phone.text(), /Create a token/);
+  await phone.press('Set it up');
+  assert.match(await phone.text(), /Create a private repository[^]*Create a token/);
+  await phone.connect({ token: 'wrong' });
+  assert.match(await phone.text(), /Create a token/, 'they stay open when something is wrong');
+  assert(await phone.isInSight('Sync between your devices'), 'also on a small phone, you see what the app says about it');
+  assert.match(await phone.connect(), /^Connected/);
+  assert.doesNotMatch(await phone.text(), /Create a token|It needs a free GitHub account/);
+  await phone.press('Disconnect');
+  assert.doesNotMatch(await phone.text(), /Create a token/);
+});
+
 test('connecting says what is wrong, and then nothing is sent or remembered', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(2) });
   assert.match(await phone.connect({ token: 'wrong' }), /no longer accepts the token/);
@@ -169,7 +185,7 @@ test('connecting says what is wrong, and then nothing is sent or remembered', as
   assert.equal(github.writes.length, 0);
   await phone.reopen();
   await phone.go('Settings');
-  assert(await phone.sees('Connect') && !await phone.sees('Sync now'));
+  assert(await phone.sees('Set it up') && !await phone.sees('Sync now'));
 });
 
 test('when the token has expired, every screen has a sign, and a new one goes on where it was', async t => {
@@ -231,7 +247,8 @@ test('a sync has only stopped when GitHub refuses', async t => {
   assert(await computer.hasDot());
   await computer.press('Disconnect');
   assert(!await computer.hasDot());
-  assert.match(await computer.text(), /Sync with GitHub, optional[^]*Create a private repository/);
+  assert.match(await computer.text(), /Sync between your devices/);
+  assert(await computer.sees('Set it up'));
 });
 
 test('a wrong repository when connecting again changes nothing', async t => {
@@ -277,7 +294,7 @@ test('disconnecting while it is connecting again really disconnects', async t =>
   await phone.wait(60);
   await phone.comeBack();
   await phone.go('Settings');
-  assert.match(await phone.text(), /Sync with GitHub, optional[^]*Create a private repository/);
+  assert(await phone.sees('Set it up'));
   assert.equal(github.writes.length, length);
 });
 
@@ -303,7 +320,7 @@ test('disconnecting during a sync stops it without a message', async t => {
   await phone.press('Disconnect');
   github.handle = handle;
   go();
-  await eventually(() => phone.sees('Connect'), true);
+  await eventually(() => phone.sees('Set it up'), true);
   await eventually(() => phone.text(), /^(?![^]*Syncing…)/);
   assert.doesNotMatch(await phone.text(), /Sync failed|Connected/);
 });
@@ -311,7 +328,7 @@ test('disconnecting during a sync stops it without a message', async t => {
 test('after disconnecting, the words stay and nothing is sent any more', async t => {
   const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) });
   assert.match(await phone.connect(), /Connected to me\/words/);
-  assert(!await phone.sees('Connect'));
+  assert(!await phone.sees('Connect') && !await phone.sees('Set it up'));
   await phone.press('Disconnect');
   assert.doesNotMatch(await phone.text(), /Connected/);
   await phone.go('Review');
@@ -319,7 +336,7 @@ test('after disconnecting, the words stay and nothing is sent any more', async t
   await phone.wait(60);
   await phone.reopen();
   await phone.go('Settings');
-  assert(await phone.sees('Connect'));
+  assert(await phone.sees('Set it up'));
   assert.equal((await phone.stored()).length, 3);
   assert.deepEqual([github.writes.length, answersIn(github.words)], [1, {}]);
 });
