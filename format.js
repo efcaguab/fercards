@@ -1,4 +1,4 @@
-// How decks are written in a file: the one that “Save a file” makes, which has all decks, and the ones on GitHub,
+// How decks are written in a file: the one that “Save backup” makes, which has all decks, and the ones on GitHub,
 // which have one deck each. { app: 'fercards', version: 2, decks: [{ id, settings, cards }] }, see store.js.
 //
 // Files from before there were decks have a list of words. In that form a card is called a word, its front is `cs`,

@@ -35,7 +35,6 @@ export function drawSync() {
 // ---------- A new deck ----------
 
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }
-const HINT = 'You can add cards and change the settings later.';
 const drawCreate = () => { $('new-create').disabled = !$('new-name').value.trim(); };  // grey until there is a name
 
 export function newDeck() {
@@ -47,8 +46,8 @@ function openWindow() {
   filled = null;
   $('new-form').reset();
   drawCreate();
-  $('new-file').textContent = 'Fill it from a file';
-  $('new-hint').textContent = HINT;
+  $('new-file').textContent = 'Import from Mochi';
+  $('new-hint').textContent = '';
   $('new-deck').showModal();
   document.activeElement.blur();
 }
@@ -58,7 +57,7 @@ function fill(file, cards, skipped) {
   filled = { cards, skipped };
   $('new-name').value ||= file.name.replace(/\.\w+$/, '');
   $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
-  $('new-hint').textContent = HINT;
+  $('new-hint').textContent = '';
   drawCreate();
 }
 
@@ -78,7 +77,7 @@ function create(event) {
 // ---------- Files ----------
 
 const report = ({ added, updated }, skipped = 0, where = '') =>
-  `${count(added, 'card')} added, ${updated} updated${where}${skipped ? `, ${count(skipped, 'card')} skipped (doubles, archived, or without two sides)` : ''}.`;
+  `${count(added, 'card')} added${updated ? `, ${updated} updated` : ''}${where}.${skipped ? ` ${skipped} skipped: duplicates, archived or one-sided.` : ''}`;
 
 // Brings in decks. Asks the browser to keep them, which it may otherwise not do when the device is full.
 function bringIn(decks) {

@@ -37,13 +37,12 @@ test('a side without a language is silent, and has no speaker and no colour', as
 });
 
 test('a deck with Czech has a key to the colours, also when Czech is on the back', async t => {
-  const phone = await device(t, { words: nouns(3), voices: [voice('cs-CZ'), voice('en-GB')] }), key = { masculine: 'blue', feminine: 'red', neuter: 'green' };
+  const phone = await device(t, { words: nouns(3), voices: [voice('cs-CZ'), voice('en-GB')] }), key = { 'ten, masculine': 'blue', 'ta, feminine': 'red', 'to, neuter': 'green' };
   await phone.go('Settings');
   assert.deepEqual(await phone.colourKey(), key);
-  assert.match(await phone.text(), /Words with “ten”, “ta” or “to” have the colour of their gender/);
   await phone.readAloud('front', 'English');
   assert.deepEqual(await phone.colourKey(), {});
-  assert.doesNotMatch(await phone.text(), /gender/);
+  assert.doesNotMatch(await phone.text(), /masculine/);
   await phone.readAloud('back', 'Czech');
   assert.deepEqual(await phone.colourKey(), key);
 });
@@ -52,10 +51,10 @@ test('the list has the languages that the device can read, and Czech also when i
   const phone = await device(t, { words: nouns(3), voices: [voice('es-ES'), voice('es-MX'), voice('en_GB'), { ...voice('fr-FR'), localService: false }] });
   await phone.go('Settings');
   const list = side => phone.page.getByLabel(`Read the ${side} aloud`).evaluate(select => [select.selectedOptions[0].text, ...[...select.options].map(option => option.text)]);
-  assert.deepEqual(await list('front'), ['Czech', 'Don’t read', 'Czech', 'English', 'Spanish']);
-  assert.deepEqual(await list('back'), ['Don’t read', 'Don’t read', 'Czech', 'English', 'Spanish']);
+  assert.deepEqual(await list('front'), ['Czech', 'Off', 'Czech', 'English', 'Spanish']);
+  assert.deepEqual(await list('back'), ['Off', 'Off', 'Czech', 'English', 'Spanish']);
   await phone.page.evaluate(voices => window.giveVoices(voices), [voice('it-IT')]);
-  assert.deepEqual(await list('back'), ['Don’t read', 'Don’t read', 'Czech', 'Italian']);
+  assert.deepEqual(await list('back'), ['Off', 'Off', 'Czech', 'Italian']);
 });
 
 test('a normal voice from the usual country comes before others, and joke voices come last', async t => {
@@ -136,7 +135,7 @@ test('settings that are changed in two windows both stay', async t => {
   const two = await one.context.newPage();
   await two.goto(one.page.url());
   await two.evaluate(() => document.querySelector('nav [data-tab="settings"]').click());
-  await two.getByLabel('Practise').selectOption('Back first');
+  await two.getByLabel('Practise').selectOption('Back to front');
   await one.page.getByLabel('Cards a day').selectOption('10');
   await two.close();
   await one.reopen();

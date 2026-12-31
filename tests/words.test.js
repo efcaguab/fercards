@@ -10,11 +10,11 @@ test('search finds a word by its Czech, English or note, also without accents or
   for (const [text, found] of [['cist', ['číst', 'přečíst']], ['PŘEČ', ['přečíst']], ['christ', ['Vánoce']], ['imperf', ['číst']], ['', ['číst', 'přečíst', 'Vánoce']]]) {
     await phone.search(text);
     assert.deepEqual(await phone.list(), found, text);
-    assert.match(await phone.text(), text ? new RegExp(`Czech: ${found.length} of 3 cards`) : /Czech: 3 cards/);
+    assert.match(await phone.text(), text ? new RegExp(`^${found.length} of 3 cards$`, 'm') : /^3 cards$/m);
   }
   assert.equal((await phone.rows())[0].en, 'to read · imperfective', 'the note stands apart');
   await phone.search('xyz');
-  assert.match(await phone.text(), /No card matches/);
+  assert.match(await phone.text(), /No matches/);
 });
 
 test('the list can be put in order in several ways', async t => {
@@ -52,24 +52,27 @@ test('the most missed words come first, counted over the last 10 answers in each
   await phone.sort('Most missed');
   assert.deepEqual((await phone.rows()).map(({ cs, when }) => [cs, when.split(',')[0]]), [
     ['both', 'Missed 4 of the last 6'], ['also three', 'Missed 3 of the last 4'], ['one', 'Missed 3 of the last 3'],
-    ['learned', 'Missed 1 of the last 10'], ['never', 'Missed 0 of the last 2'], ['new', 'Not reviewed yet'],
+    ['learned', 'Missed 1 of the last 10'], ['never', 'Missed 0 of the last 2'], ['new', 'New'],
   ]);
   await phone.sort('A to Z');
-  assert.match((await phone.rows())[0].when, /^Last reviewed/);
+  assert.match((await phone.rows())[0].when, /^Due/);
 });
 
-test('the list says when a word was last reviewed, and when it is due', async t => {
+test('the list says when a card is due, or in the order “Last reviewed” when that was', async t => {
   const dates = {
-    'Last reviewed today, due in 3 days': '2027-01-10',
-    'Last reviewed 2 days ago, due tomorrow': '2027-01-08',
-    'Last reviewed 9 days ago, due now': '2027-01-01',
-    'Last reviewed 3 weeks ago, due now': '2026-12-20',
-    'Last reviewed 3 months ago, due now': '2026-10-10',
-    'Last reviewed 3 years ago, due now': '2024-01-10',
+    '2027-01-10': ['Due in 3 days', 'Reviewed today'],
+    '2027-01-08': ['Due tomorrow', 'Reviewed 2 days ago'],
+    '2027-01-01': ['Due now', 'Reviewed 9 days ago'],
+    '2026-12-20': ['Due now', 'Reviewed 3 weeks ago'],
+    '2026-10-10': ['Due now', 'Reviewed 3 months ago'],
+    '2024-01-10': ['Due now', 'Reviewed 3 years ago'],
   };
-  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('new', 'nový', 'new'), ...Object.values(dates).map(date => word(date, date, date, { from: 'me', f: answered({ [date]: true }) }))] });
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('new', 'nový', 'new'), ...Object.keys(dates).map(date => word(date, date, date, { from: 'me', f: answered({ [date]: true }) }))] });
   await phone.go('Cards');
-  assert.deepEqual(Object.fromEntries((await phone.rows()).map(({ cs, when }) => [when, cs])), { ...dates, 'Not reviewed yet': 'nový' });
+  for (const [i, order] of ['A to Z', 'Last reviewed'].entries()) {
+    await phone.sort(order);
+    assert.deepEqual(Object.fromEntries((await phone.rows()).map(({ cs, when }) => [cs, when])), { ...Object.fromEntries(Object.entries(dates).map(([date, texts]) => [date, texts[i]])), nový: 'New' });
+  }
 });
 
 test('a tap on a word opens it, with its history, to edit it', async t => {
@@ -77,7 +80,7 @@ test('a tap on a word opens it, with its history, to edit it', async t => {
   await phone.go('Cards');
   await phone.openWord('dum');
   assert(!await phone.keyboardIsUp(), 'so that its history is in sight');
-  assert.match(await phone.form(), /Front first\s+Not reviewed yet[^]*Back first\s+Knew it yesterday, due .*2 reviews, remembered 1/);
+  assert.match(await phone.form(), /Front to back\s+New\s+Back to front\s+Knew it yesterday, due .*Knew it 1 of 2 times/);
   await phone.fill({ cs: 'ten dům', en: 'house', note: 'also: home' });
   await phone.press('Save');
   const [{ cs, en }] = await phone.rows();
@@ -137,7 +140,7 @@ test('after adding a word, the form is ready for the next one', async t => {
   }
   await phone.fill({ cs: '  ', en: 'nothing' });
   await phone.inForm('Add');
-  assert.match(await phone.form(), /Fill in both the front and the back/);
+  assert.match(await phone.form(), /Fill in the front and the back/);
   await phone.press('Close');
   await phone.answerQuestion('Don’t add');
   await phone.go('Add a card');
@@ -230,7 +233,7 @@ test('a card that is half filled in is not lost by closing the form', async t =>
   await phone.press('Close');
   assert.equal(await phone.question(), 'Add this card?');
   await phone.answerQuestion('Add');
-  assert.match(await phone.form(), /Fill in both the front and the back/);
+  assert.match(await phone.form(), /Fill in the front and the back/);
   await phone.fill({ en: 'new' });
   await phone.press('Close');
   await phone.answerQuestion('Add');

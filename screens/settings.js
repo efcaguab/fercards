@@ -20,7 +20,7 @@ async function exportFile() {
   const file = new File([JSON.stringify(backup())], name, { type: 'application/json' });
   // On a phone, open the share sheet: AirDrop, Save to Files, mail.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    return navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('The file could not be shared.'); });
+    return navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('Couldn’t share the file.'); });
   }
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
   link.click();
@@ -32,7 +32,7 @@ function drawLanguages(face) {
   const chosen = setting(face), list = $(`read-${face}`);
   const codes = [...new Set([...languages(), ...known, chosen])].filter(Boolean).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   if (codes.join() !== list.dataset.codes) {
-    list.replaceChildren(new Option('Don’t read', ''), ...codes.map(code => new Option(nameOf(code), code)));
+    list.replaceChildren(new Option('Off', ''), ...codes.map(code => new Option(nameOf(code), code)));
     list.dataset.codes = codes.join();
   }
   list.value = chosen;
@@ -40,10 +40,9 @@ function drawLanguages(face) {
 
 // What the colours on the cards mean, in a deck with a language that has them.
 function drawGenders() {
-  const genders = { ...gendersOf(setting('front')), ...gendersOf(setting('back')) }, articles = Object.keys(genders).map(article => `“${article}”`);
-  $('genders').hidden = !articles.length;
-  $('genders-key').innerHTML = [...new Set(Object.values(genders))].map(gender => `<span><i class="${gender}"></i>${gender}</span>`).join('');
-  $('genders-text').textContent = `Words with ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(articles)} have the colour of their gender. Other words have none.`;
+  const genders = Object.entries({ ...gendersOf(setting('front')), ...gendersOf(setting('back')) });
+  $('genders').hidden = !genders.length;
+  $('genders-key').innerHTML = genders.map(([article, gender]) => `<span><i class="${gender}"></i>${article}, ${gender}</span>`).join('');
 }
 
 let settingUp = false;  // whether the steps for the sync are open
@@ -53,14 +52,13 @@ export function draw() {
   shown = store.deck()?.id;
   $('deck-settings').hidden = !store.deck();
   $('export').disabled = !store.deck();
-  $('deck-title').textContent = setting('name');
   if (document.activeElement !== $('deck-name')) $('deck-name').value = setting('name');
   for (const face of ['front', 'back']) drawLanguages(face);
   drawGenders();
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
   const { on, repo, busy, last, problem, stopped } = sync.status, when = new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-  $('sync-title').textContent = stopped ? 'Sync has stopped' : 'Sync between your devices';
+  $('sync-title').textContent = stopped ? 'Sync has stopped' : 'Sync between devices';
   $('sync-about').hidden = on;
   $('sync-status').hidden = !on && !busy && !problem;
   $('sync-status').textContent = busy ? 'Syncing…' : problem ? `${problem}${on && last ? ` The last sync was on ${when}.` : ''}` : `Connected to ${repo}. Last synced ${when}.`;

@@ -9,12 +9,12 @@ import { genderOf, nameOf } from '../languages.js';
 import { setting } from '../settings.js';
 import { draw as drawMenu } from './decks.js';
 import { openEditor } from './form.js';
-import { $, click, count, esc, lastText, save, toast, until, untoast } from './shared.js';
+import { $, click, count, esc, from, lastText, save, toast, untoast } from './shared.js';
 import { swipeable } from './swipe.js';
 
 let moving = false;  // true while the answered card slides away
 // Whether this is a browser on an iPhone or iPad, where the app belongs on the Home Screen. A Mac also has “standalone”, but no touch screen.
-let inBrowser = navigator.standalone === false && navigator.maxTouchPoints > 0;
+const inBrowser = navigator.standalone === false && navigator.maxTouchPoints > 0;
 
 export function draw() {
   if (moving || $('review').hidden) return;
@@ -23,7 +23,6 @@ export function draw() {
   $('between').hidden = playing || !store.deck();
   $('empty').hidden = Boolean(store.deck());
   $('install').hidden = !inBrowser;
-  $('start').hidden = inBrowser;
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
@@ -60,7 +59,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').innerHTML = `What’s on the other side?${tipsLeft() > 0 ? '<p>You can swipe the card too:<br>right if you knew it, left if you forgot.</p>' : ''}`;
+    $('reply').innerHTML = tipsLeft() > 0 ? '<p>Swipe right if you knew it,<br>left if you forgot.</p>' : '';
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
@@ -73,17 +72,13 @@ function drawCard(card, { known, missed, left, canUndo }) {
 
 // Shown after a round, when nothing is left to review, and in a deck without cards.
 function drawBetween({ canUndo }) {
-  const { answered, knew, due, fresh, more, next } = round.summary(), none = !store.words.size, parts = [];
+  const { answered, knew, more, next } = round.summary(), none = !store.words.size, parts = [];
   const others = none ? [] : store.list().filter(d => d !== store.deck()).map(d => [d, round.left(d)]).filter(([, n]) => n);
-  $('between-title').textContent = none ? setting('name') : answered ? 'Done for today' : 'Nothing due';
-  if (none) parts.push('This deck has no cards yet.');
-  if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
-  // Such as “If you want more: 1 card is due and 24 are new.”
-  const kinds = [[due, 'due'], [fresh, 'new']].filter(([n]) => n).map(([n, kind], i) => `${i ? n : count(n, 'card')} ${n === 1 ? 'is' : 'are'} ${kind}`);
-  const archived = !none && !kinds.length && next === Infinity;  // all of them
-  if (kinds.length) parts.push(`If you want more: ${kinds.join(' and ')}.`);
-  else if (!none) parts.push(archived ? 'All cards in this deck are archived.' : `The next cards are ${until(next)}.`);
-  if (others.length) parts.push('Other decks have cards left:');
+  $('between-title').textContent = none ? setting('name') : answered ? 'Done for today' : 'Nothing to review today';
+  if (none) parts.push('No cards yet.');
+  if (answered) parts.push(`You knew ${knew === answered && knew > 1 ? `all ${knew}` : `${knew} of ${answered}`}${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
+  const archived = !none && !more && next === Infinity;  // all of them
+  if (!none && !more) parts.push(archived ? 'All cards are archived.' : `Next cards ${from(next)}.`);
   $('between-text').textContent = parts.join(' ');
   $('more').innerHTML = others.map(([d, n], i) => `<button type="button" class="more${i ? '' : ' main'}" data-deck="${esc(d.id)}"><span>${esc(setting('name', d))}</span><b>${count(n, 'card')}</b></button>`).join('');
   $('next-round').hidden = !more;
@@ -110,7 +105,7 @@ function answer(knew) {
   });
 }
 
-const ARCHIVED = 'Archived. It won’t be asked again.';
+const ARCHIVED = 'Archived';
 
 // For a word that you know already. Undo brings it back.
 function archive() {
@@ -162,7 +157,6 @@ click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
-click('stay', () => { inBrowser = false; draw(); });
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });

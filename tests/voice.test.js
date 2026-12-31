@@ -226,7 +226,7 @@ test('a switch that can’t be stored says so, and stays as it was', async t => 
   const phone = await device(t, { words: nouns(3) });
   await phone.page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   assert.equal(await phone.switchReading(), true);
-  assert.match(await phone.message(), /could not be stored/);
+  assert.match(await phone.message(), /Couldn’t save/);
 });
 
 // ---------- The sound ----------

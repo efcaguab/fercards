@@ -4,7 +4,7 @@ import { isArchived, lastSeen, seen } from '../schedule.js';
 import { asked, setting } from '../settings.js';
 import { inOrder } from '../languages.js';
 import { openEditor } from './form.js';
-import { $, ago, count, esc, plain, until } from './shared.js';
+import { $, ago, count, esc, from, plain } from './shared.js';
 
 let byName;  // follows the language of the front
 // These are about the directions that are asked.
@@ -22,6 +22,13 @@ const ORDERS = {
   newest: (a, b) => b.added - a.added || byName(a, b),
 };
 
+// What a row says about its card, which goes with the order.
+const ABOUT = {
+  recent: w => `Reviewed ${ago(lastDay(w))}`,
+  due: w => `Due ${from(nextDay(w))}`,
+  missed: w => `Missed ${misses(w)} of the last ${latest(w).length}`,
+};
+
 export function draw() {
   const language = setting('front'), order = inOrder(language);
   byName = (a, b) => order(a.front, b.front);
@@ -30,10 +37,9 @@ export function draw() {
   const found = [...store.words.values()]
     .filter(w => !q || plain(`${w.front}\n${w.back}\n${w.note ?? ''}`).includes(q))
     .sort(ORDERS[sort]), archived = found.filter(isArchived).length;
-  $('words-count').textContent = q && !found.length ? 'No card matches.' : `${setting('name')}: ${q ? `${found.length} of ` : ''}${count(store.words.size, 'card')}${archived ? `, ${archived} archived` : ''}.${found.length ? ' Tap one to edit it.' : ''}`;
+  $('words-count').textContent = q && !found.length ? 'No matches' : `${store.list().length > 1 ? `${setting('name')}: ` : ''}${q ? `${found.length} of ` : ''}${count(store.words.size, 'card')}${archived ? `, ${archived} archived` : ''}`;
   $('rows').innerHTML = found.map(w => {
-    const past = sort === 'missed' ? `Missed ${misses(w)} of the last ${latest(w).length}` : `Last reviewed ${ago(lastDay(w))}`;
-    const when = isArchived(w) ? 'Archived' : lastDay(w) < 0 ? 'Not reviewed yet' : `${past}, ${until(nextDay(w))}`;
+    const when = isArchived(w) ? 'Archived' : lastDay(w) < 0 ? 'New' : (ABOUT[sort] ?? ABOUT.due)(w);
     return `<li><button type="button"${isArchived(w) ? ' class="archived"' : ''} data-id="${esc(w.id)}"><strong lang="${esc(language)}">${esc(w.front)}</strong><em>Edit</em>
       <span>${esc(w.back.replace(/\n/g, '; '))}${w.note ? ` · ${esc(w.note)}` : ''}</span><span class="when">${when}</span></button></li>`;
   }).join('');

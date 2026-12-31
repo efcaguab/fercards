@@ -23,9 +23,9 @@ test('a saved file brings everything to another device, and importing it twice d
   assert.match(name, /^fercards-\d{4}-\d\d-\d\d\.json$/);
 
   const computer = await device(t, { computer: true });
-  assert.equal(await computer.importFile(text), '5 cards added, 0 updated.');
+  assert.equal(await computer.importFile(text), '5 cards added.');
   assert.deepEqual(await computer.stored(), await phone.stored());
-  assert.equal(await computer.importFile(text), '0 cards added, 0 updated.');
+  assert.equal(await computer.importFile(text), '0 cards added.');
   assert.deepEqual(await computer.stored(), await phone.stored());
 });
 
@@ -52,7 +52,7 @@ test('on a phone, saving opens the share sheet', async t => {
     navigator.share = async ({ files: [file] }) => { window.shared = [file.name, await file.text()]; };
   }) });
   await phone.go('Settings');
-  await phone.press('Save a file');
+  await phone.press('Save backup');
   await eventually(() => phone.page.evaluate(() => Boolean(window.shared)), true);
   const [name, text] = await phone.page.evaluate(() => window.shared);
   assert.match(name, /^fercards-.*\.json$/);
@@ -67,7 +67,7 @@ test('an older file doesn’t bring back a deleted word or an earlier text', asy
   await phone.openWord('ta žába');
   await phone.fill({ en: 'corrected' });
   await phone.press('Save');
-  assert.equal(await phone.importFile(text), '0 cards added, 0 updated.');
+  assert.equal(await phone.importFile(text), '0 cards added.');
   assert.deepEqual(await texts(phone), [['ta žába', 'corrected', '']]);
 });
 
@@ -91,7 +91,7 @@ test('a word that is already there under another name for the computer isn’t d
 
 test('a Mochi export comes in with its notes and its history', async t => {
   const phone = await device(t), message = await phone.importFile(readFileSync(new URL('sample.mochi', import.meta.url)), 'sample.mochi');
-  assert.equal(message, '3 cards added, 0 updated, 2 cards skipped (doubles, archived, or without two sides).');
+  assert.equal(message, '3 cards added. 2 skipped: duplicates, archived or one-sided.');
   assert.deepEqual(await texts(phone), [['ten netopýr', 'bat', ''], ['plavat, já plavu', 'to swim', 'imperfective'], ['fajn', 'fine', 'colloquial']]);
   assert.deepEqual(await phone.answers(), { 'aaaaaaa1 f': [false, true, true], 'aaaaaaa1 r': [true, false], 'aaaaaaa3 f': [true] });
   const [bat] = await phone.stored();
@@ -130,7 +130,7 @@ test('Mochi cards in decks within decks come along, and those in the bin don’t
 test('a Mochi markdown export comes in, without history', async t => {
   const phone = await device(t);
   const message = await phone.importFile(zip({ 'Czech/aaaa1111 - ten hrad.md': '# ten hrad\n---\ncastle\n`formal`', 'Czech/aaaa2222 - pes.md': 'pes\n---\ndog', 'Czech/aaaa3333 - pes.md': 'Pes\n---\ndog', 'Czech/aaaa4444 - one side.md': 'just a note', 'Czech/picture.png': '' }), 'export.zip');
-  assert.match(message, /^2 cards added, 0 updated, 2 cards skipped/);
+  assert.match(message, /^2 cards added\. 2 skipped/);
   assert.deepEqual(await texts(phone), [['ten hrad', 'castle', 'formal'], ['pes', 'dog', '']]);
 });
 

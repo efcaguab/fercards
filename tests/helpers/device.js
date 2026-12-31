@@ -262,7 +262,7 @@ class Device {
   practise = async directions => { await this.go('Settings'); await this.page.getByLabel('Practise').selectOption(directions); };
   practised = async () => { await this.go('Settings'); return this.page.locator('#directions option:checked').innerText(); };
   rename = async name => { await this.go('Settings'); const box = this.page.getByRole('textbox', { name: 'Name' }); await box.fill(name); await box.press('Enter'); };
-  readAloud = async (side, language = 'Don’t read') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
+  readAloud = async (side, language = 'Off') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
   cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
   chosenCardsADay = async () => { await this.go('Settings'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
   search = text => this.page.getByRole('searchbox').fill(text);
@@ -304,15 +304,16 @@ class Device {
     const window = this.page.getByRole('dialog');
     if (name) await window.getByLabel('Name').fill(name);
     if (file) {
-      await this.choose(file, called, () => this.press('Fill it from a file'));
-      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && /Fill it from a file[^]*(Reading|You can add cards)/.test(document.getElementById('new-form').innerText)), false);
+      await this.choose(file, called, () => this.inForm('Import from Mochi'));
+      // Then the button has the name of the file, or there is a message, or the window is closed.
+      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && document.getElementById('new-file').textContent === 'Import from Mochi' && !document.getElementById('new-hint').textContent), false);
     }
     if (await window.isVisible() && await this.canPress('Create')) await this.press('Create');
     return await window.isVisible() ? window.innerText() : '';
   }
   async deleteDeck() {
     await this.go('Settings');
-    await this.press('Delete this deck');
+    await this.press('Delete deck');
     await this.tap(this.page.getByRole('dialog').getByRole('button', { name: 'Delete' }));
   }
 
@@ -342,11 +343,11 @@ class Device {
     await eventually(async () => ['', 'Reading the file…'].includes(await this.message()), false);
     return this.message();
   }
-  // Presses "Save a file". Returns its name and what is in it.
+  // Presses "Save backup". Returns its name and what is in it.
   async saveFile() {
     await this.go('Settings');
     const download = this.page.waitForEvent('download');
-    await this.press('Save a file');
+    await this.press('Save backup');
     return { name: (await download).suggestedFilename(), text: await readFile(await (await download).path(), 'utf8') };
   }
 
@@ -373,7 +374,7 @@ class Device {
   // Fills in the form on the Settings screen, or only the token. Returns what the screen says then.
   async connect({ repository = 'me/words', token = 'good' } = {}) {
     await this.go('Settings');
-    if (await this.sees('Set it up')) await this.press('Set it up');
+    if (await this.sees('Set up')) await this.press('Set up');
     if (repository) await this.page.getByLabel('Repository').fill(repository);
     await this.page.getByLabel('Token').fill(token);
     await this.press('Connect');
