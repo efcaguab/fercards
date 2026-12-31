@@ -25,20 +25,41 @@ export function draw() {
   if (!canSpeak) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;  // with the line above it
 }
 
+// When the sync has stopped, the button of the menu has a dot, and there is a line under Settings.
+export function drawSync() {
+  const { stopped } = sync.status;
+  document.body.classList.toggle('sync-stopped', stopped);
+  for (const button of document.querySelectorAll('.menu')) button.setAttribute('aria-label', stopped ? 'Menu, sync has stopped' : 'Menu');
+}
+
 // ---------- A new deck ----------
 
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }
-let reading;        // the file that is being read for it. Closing the window forgets that
 const HINT = 'You can add cards and change the settings later.';
+const drawCreate = () => { $('new-create').disabled = !$('new-name').value.trim(); };  // grey until there is a name
 
 export function newDeck() {
-  filled = reading = null;
-  $('new-create').disabled = false;
+  openWindow();
+  $('new-name').focus();
+}
+
+function openWindow() {
+  filled = null;
   $('new-form').reset();
+  drawCreate();
   $('new-file').textContent = 'Fill it from a file';
   $('new-hint').textContent = HINT;
   $('new-deck').showModal();
-  $('new-name').focus();
+  document.activeElement.blur();
+}
+
+// Puts the cards from a file in the window, and the name of the file if there is no other yet.
+function fill(file, cards, skipped) {
+  filled = { cards, skipped };
+  $('new-name').value ||= file.name.replace(/\.\w+$/, '');
+  $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
+  $('new-hint').textContent = HINT;
+  drawCreate();
 }
 
 function openNew(id) {
@@ -48,12 +69,7 @@ function openNew(id) {
 
 function create(event) {
   event.preventDefault();
-  const name = $('new-name').value.trim();
-  if (!name) {
-    $('new-hint').textContent = 'Give the deck a name.';
-    return $('new-name').focus();
-  }
-  const id = store.newId(), { cards = [], skipped = 0 } = filled ?? {};
+  const id = store.newId(), name = $('new-name').value.trim(), { cards = [], skipped = 0 } = filled ?? {};
   const stored = bringIn([{ id, settings: { name: { value: name, at: Date.now() } }, cards }]);
   openNew(id);
   stored.then(result => { if (cards.length) toast(report(result, skipped)); }, e => toast(e.message));
@@ -84,39 +100,42 @@ async function restore(decks) {
   return report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : '');
 }
 
-let into;  // the id of the deck that the file is for, or null for the new deck
-export function chooseFile(id = store.deck().id) {
-  into = id;
+let into;  // what the file is for: the id of a deck, the window for a new one, or null. Then it brings its own decks, or makes one
+export function chooseFile(what = store.deck().id) {
+  into = what;
   $('file').click();
 }
 
+let reading;  // the last file for a new deck, or with decks of its own. The window “Reading the file…” is about that one
+
 async function fileChosen() {
-  const file = $('file').files[0], id = into, isNew = !id;
-  const say = text => { if (!isNew) toast(text); else if (reading === file) $('new-hint').textContent = text; };
+  const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
+  const wanted = () => id || (reading === file && $('reading').open);  // not after Cancel, Escape or Back
+  const say = text => { if (!id && $('new-deck').open) $('new-hint').textContent = text; else toast(text); };  // a message lies behind the window
   $('file').value = '';
-  if (!file || (isNew && !$('new-deck').open)) return;
-  if (isNew) { reading = file; $('new-create').disabled = true; }
-  say('Reading the file…');
+  // A file can come late, such as from a cloud drive. Someone who has opened or closed a window by then has moved on.
+  if (!file || (!id && ($('reading').open || document.querySelector('dialog[open]') !== into))) return;
+  if (id) toast('Reading the file…');
+  else { reading = file; $('reading').showModal(); }
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (isNew && reading !== file) return;  // cancelled meanwhile
+    if (!wanted()) return;
     if (decks) {
       const text = await restore(decks);
-      if (isNew && reading === file) openNew(decks[0].id);
-      toast(text);
-    } else if (isNew) {
-      filled = { cards, skipped };
-      $('new-name').value ||= file.name.replace(/\.\w+$/, '');
-      $('new-file').textContent = `${file.name}, ${count(cards.length, 'card')}`;
-      say(HINT);
+      if (!id && wanted()) openNew(decks[0].id);
+      say(text);
+    } else if (!id) {
+      if (!inWindow) openWindow();
+      fill(file, cards, skipped);
     } else {
       if (store.wasDeleted(id)) throw new Error('This deck was deleted on another device. Nothing was imported.');
       toast(report(await bringIn([withKnownIds({ id, cards })]), skipped));
     }
   } catch (e) {
+    if (!wanted() && e.message !== NOT_STORED) return;
     say(e.message || 'This file could not be read.');
   }
-  if (reading === file) $('new-create').disabled = false;
+  if (reading === file) $('reading').close();
 }
 
 // ---------- Deleting ----------
@@ -139,9 +158,10 @@ function deleteDeck() {
 }
 
 $('new-form').addEventListener('submit', create);
-click('new-file', () => chooseFile(null));
-click('new-cancel', () => $('new-deck').close());
-$('new-deck').addEventListener('close', () => { reading = null; });
+$('new-name').addEventListener('input', drawCreate);
+click('new-file', () => chooseFile($('new-deck')));
+click('new-close', () => $('new-deck').close());
+click('reading-stop', () => $('reading').close());
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);
 click('ask-yes', deleteDeck);

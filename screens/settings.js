@@ -46,6 +46,8 @@ function drawGenders() {
   $('genders-text').textContent = `Words with ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(articles)} have the colour of their gender. Other words have none.`;
 }
 
+let settingUp = false;  // whether the steps for the sync are open
+
 export function draw() {
   if (shown !== store.deck()?.id && document.activeElement.matches('#deck-settings select')) document.activeElement.blur();
   shown = store.deck()?.id;
@@ -57,19 +59,28 @@ export function draw() {
   drawGenders();
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
-  const { on, repo, busy, last, problem } = sync.status;
+  const { on, repo, busy, last, problem, stopped } = sync.status, when = new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  $('sync-title').textContent = stopped ? 'Sync has stopped' : 'Sync between your devices';
+  $('sync-about').hidden = on;
   $('sync-status').hidden = !on && !busy && !problem;
-  $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
-  $('sync-now').hidden = $('sync-off').hidden = !on;
-  $('sync-now').disabled = busy;
-  $('sync-form').hidden = on;
+  $('sync-status').textContent = busy ? 'Syncing…' : problem ? `${problem}${on && last ? ` The last sync was on ${when}.` : ''}` : `Connected to ${repo}. Last synced ${when}.`;
+  if (stopped && $('sync-form').hidden) $('sync-repo').value = repo;  // so that it only needs a new token
+  $('sync-set-up').hidden = on || settingUp;
+  $('sync-form').hidden = on ? !stopped : !settingUp;
+  $('sync-form').classList.toggle('again', on);
   $('connect').disabled = busy;
+  $('sync-now').parentElement.hidden = !on;
+  $('sync-now').disabled = busy;
 }
 
 async function connectSync(event) {
   event.preventDefault();
-  if (await sync.connect($('sync-repo').value, $('sync-token').value)) $('sync-token').value = '';
+  if (await sync.connect($('sync-repo').value, $('sync-token').value)) {
+    $('sync-token').value = '';
+    settingUp = false;
+  }
   draw();
+  $('sync-title').scrollIntoView({ block: 'nearest' });  // on a small phone, what it says is above the form
 }
 
 // A sync can open another deck while a list is open or a name is being typed. The choice is still for the first one.
@@ -95,4 +106,6 @@ $('day-size').addEventListener('change', () => choose('cardsADay', Number($('day
 click('export', exportFile);
 click('sync-now', () => sync.sync());
 click('sync-off', () => sync.disconnect());
+click('sync-set-up', () => { settingUp = true; draw(); });
+click('start-sync', () => { settingUp = true; });  // on the first screen. It also opens this one
 $('sync-form').addEventListener('submit', connectSync);

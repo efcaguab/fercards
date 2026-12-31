@@ -6,13 +6,15 @@ import { isNew } from '../schedule.js';
 import { canSpeak, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
-import { cardsADay, setting } from '../settings.js';
+import { setting } from '../settings.js';
 import { draw as drawMenu } from './decks.js';
 import { openEditor } from './form.js';
 import { $, click, count, esc, lastText, save, toast, until, untoast } from './shared.js';
 import { swipeable } from './swipe.js';
 
 let moving = false;  // true while the answered card slides away
+// Whether this is a browser on an iPhone or iPad, where the app belongs on the Home Screen. A Mac also has “standalone”, but no touch screen.
+let inBrowser = navigator.standalone === false && navigator.maxTouchPoints > 0;
 
 export function draw() {
   if (moving || $('review').hidden) return;
@@ -20,7 +22,8 @@ export function draw() {
   $('round').hidden = !playing;
   $('between').hidden = playing || !store.deck();
   $('empty').hidden = Boolean(store.deck());
-  $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
+  $('install').hidden = !inBrowser;
+  $('start').hidden = inBrowser;
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
@@ -70,20 +73,24 @@ function drawCard(card, { known, missed, left, canUndo }) {
 
 // Shown after a round, when nothing is left to review, and in a deck without cards.
 function drawBetween({ canUndo }) {
-  const { answered, knew, due, fresh, next } = round.summary(), none = !store.words.size, parts = [];
+  const { answered, knew, due, fresh, more, next } = round.summary(), none = !store.words.size, parts = [];
   const others = none ? [] : store.list().filter(d => d !== store.deck()).map(d => [d, round.left(d)]).filter(([, n]) => n);
-  $('between-title').textContent = none ? setting('name') : answered >= cardsADay() ? 'Done for today' : answered ? 'Round done' : 'Nothing due';
+  $('between-title').textContent = none ? setting('name') : answered ? 'Done for today' : 'Nothing due';
   if (none) parts.push('This deck has no cards yet.');
   if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
-  if (due) parts.push(`${count(due, 'card is', 'cards are')} still due.`);
-  if (fresh) parts.push(`${count(fresh, 'new card is', 'new cards are')} waiting.`);
-  if (!due && !fresh && !none) parts.push(next === Infinity ? 'All cards in this deck are archived.' : `The next cards are ${until(next)}.`);
+  // Such as “If you want more: 1 card is due and 24 are new.”
+  const kinds = [[due, 'due'], [fresh, 'new']].filter(([n]) => n).map(([n, kind], i) => `${i ? n : count(n, 'card')} ${n === 1 ? 'is' : 'are'} ${kind}`);
+  const archived = !none && !kinds.length && next === Infinity;  // all of them
+  if (kinds.length) parts.push(`If you want more: ${kinds.join(' and ')}.`);
+  else if (!none) parts.push(archived ? 'All cards in this deck are archived.' : `The next cards are ${until(next)}.`);
   if (others.length) parts.push('Other decks have cards left:');
   $('between-text').textContent = parts.join(' ');
   $('more').innerHTML = others.map(([d, n], i) => `<button type="button" class="more${i ? '' : ' main'}" data-deck="${esc(d.id)}"><span>${esc(setting('name', d))}</span><b>${count(n, 'card')}</b></button>`).join('');
-  $('next-round').hidden = !due && !fresh;
+  $('next-round').hidden = !more;
+  $('next-round').firstChild.data = count(more, 'more card');
   $('next-round').classList.toggle('main', !others.length);
   $('undo-last').hidden = !canUndo;
+  $('between-cards').hidden = !archived;
   $('between-add').hidden = $('between-import').hidden = !none;
 }
 
@@ -147,20 +154,30 @@ function hear(face) {
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
-// “Forgot” and “Knew it” come where “Show answer” was, so the second half of a double tap would answer the card unseen.
-let pressed = -Infinity;
-const onPurpose = () => performance.now() - pressed > 350;
-click('show', () => { show(); pressed = performance.now(); });
-click('forgot', () => { if (onPurpose()) answer(false); });
-click('knew', () => { if (onPurpose()) answer(true); });
+click('show', show);
+click('forgot', () => answer(false));
+click('knew', () => answer(true));
 click('archive-card', archive);
+click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
-click('edit-card', () => { if (round.card) openEditor(round.card.id); });
+click('stay', () => { inBrowser = false; draw(); });
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
+
+// These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
+// closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
+// lands where that button was, or beside it. The times are those of the finger, because a slow phone may still be busy with the first tap.
+const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
+let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
+addEventListener('click', e => {
+  const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
+  const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
+  if (underFinger.includes(on) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
+  else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
+}, true);
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
 let tabbed = false;
@@ -177,7 +194,7 @@ addEventListener('keydown', e => {
     z: undo, Z: undo,
   }[e.key];
   if (!act || !store.words.size) return;
-  if (e.key === ' ' && tabbed && e.target.matches('nav button, .more')) return;  // someone who goes there with Tab wants to press it
+  if (e.key === ' ' && tabbed && e.target.matches('nav button, #between button')) return;  // someone who goes there with Tab wants to press it
   e.preventDefault();
   if (!e.repeat) act();
 });

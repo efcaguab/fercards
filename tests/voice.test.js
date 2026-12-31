@@ -218,7 +218,7 @@ test('a browser without a voice has no switch for it', async t => {
   };
   await noSwitch();
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('3 more cards');
   await noSwitch();
 });
 

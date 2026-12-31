@@ -27,11 +27,11 @@ test('without a connection the app opens, works, and keeps what you do', async t
 
 test('a new version is there the second time that the app opens', async t => {
   const site = await website(), phone = await installed(t, { site }), read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-  assert.match(await phone.text(), /No decks yet/);
-  site.changed['index.html'] = read('index.html').replace('No decks yet', 'The new version');
+  assert.match(await phone.text(), /Make your first deck/);
+  site.changed['index.html'] = read('index.html').replace('Make your first deck', 'The new version');
   site.changed['sw.js'] = read('sw.js').replace(/VERSION = '.*?'/, "VERSION = 'new'");
   await phone.reopen();
-  assert.match(await phone.text(), /No decks yet/, 'the first time it still opens the old one, and fetches the new one');
+  assert.match(await phone.text(), /Make your first deck/, 'the first time it still opens the old one, and fetches the new one');
   await phone.page.evaluate(() => navigator.serviceWorker.addEventListener('controllerchange', () => { window.newOneIsReady = true; }));
   await eventually(() => phone.page.evaluate(() => window.newOneIsReady), true, 20);
   site.online = false;

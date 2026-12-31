@@ -39,16 +39,20 @@ What the app decides itself, all in `schedule.js`:
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - Each deck has its own rounds. The menu shows how many cards are left today in each.
-- A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
-- Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for “Next round”, and a new card can take that place.
+- A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. After “Done for today”, a button such as “20 more cards” gives another round.
+- Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for the next round, and a new card can take that place.
 - Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice belongs to the deck, so it syncs too.
 - Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
+## The first time
+
+In a browser on an iPhone or iPad, the app first says how to put it on the Home Screen. The app there keeps its own decks, so what you make in the browser would stay behind. “Stay in the browser” goes on without. Then you make your first deck, which only needs a name, open a file, or connect to the sync.
+
 ## Answering
 
-Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. A tap on “Forgot” or “Knew it” right after “Show answer” doesn’t count, because it can be the second half of a double tap. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
+Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. The second half of a double tap doesn’t count for “Forgot” and “Knew it”, which come up where “Show answer” was, and neither for the buttons behind a window that closes. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
 ## Reading aloud
 
@@ -84,9 +88,19 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 “Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with a side that is read aloud, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
 
+## Files
+
+“Save a file” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a file”, there and on the first screen, brings them back, on this device or another one. A Mochi export becomes a new deck that way, while “Import a file” adds its cards to the deck that is open. If a card is there already, the newest answers count, so opening a file twice does no harm.
+
+## The sync
+
+Connect the app to a private GitHub repository of your own on the Settings screen, and all your devices get the same decks, answers and settings. The app syncs when it opens, when you come back to it, and a quarter of a minute after your last change.
+
+When GitHub refuses, for example because the token has expired, the sync stops. The menu button gets a dot then, the menu says “Sync has stopped”, and the Settings screen asks for a new token. Your changes wait on the device until the sync works again. Without a connection there is no dot, because that solves itself.
+
 ## Put it online
 
-Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari, tap Share, then Add to Home Screen.
+Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari and follow the steps on the screen.
 
 ## Change it
 

@@ -6,7 +6,7 @@ import { answered, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
   const phone = await device(t);
-  assert.match(await phone.text(), /No decks yet/);
+  assert.match(await phone.text(), /Make your first deck/);
   assert(await phone.sees('Menu'));
   await phone.importFile(JSON.stringify({ app: 'fercards', words: nouns(40) }));
   for (const [screen, text] of [['Cards', /40 cards/], ['History', /reviews today/], ['Settings', /Save a file/], ['Review', /1 of 20/]]) {
@@ -68,14 +68,21 @@ test('a look at another screen leaves the card as it was', async t => {
   }
 });
 
+test('a deck with a long name leaves its number in the menu whole', async t => {
+  const phone = await device(t, { words: nouns(12) });
+  await phone.rename('Irregular verbs and everything else that is hard');
+  await phone.press('Menu');
+  assert.deepEqual(await phone.page.locator('#decks b').evaluateAll(all => all.map(el => [el.innerText, el.scrollWidth <= el.clientWidth])), [['12', true]]);
+});
+
 test('the menu counts the cards that are left today', async t => {
   const due = answered({ '2027-01-01': true }), later = answered({ '2027-01-09': true });
   const computer = await device(t, { computer: true, date: '2027-01-10T12:00+01:00', words: [word('a', 'jeden', 'one', { f: due, r: due }), word('b', 'dva', 'two', { f: due, r: later }), word('c', 'tři', 'three')] });
   assert.equal(await computer.left(), 3);
   await computer.finish();
   assert.equal(await computer.left(), 0, 'the other direction of a word waits for the next round');
-  assert.match(await computer.text(), /1 card is still due. 1 new card is waiting/);
-  await computer.press('Next round');
+  assert.match(await computer.text(), /Done for today[^]*If you want more: 1 card is due and 1 is new/);
+  await computer.press('2 more cards');
   assert.equal(await computer.left(), 2);
   await computer.finish();
   assert.equal(await computer.left(), 0);
