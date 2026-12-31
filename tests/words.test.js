@@ -94,17 +94,17 @@ test('a tap on a word opens it, with its history, to edit it', async t => {
   assert.deepEqual(await phone.answers(), { 'a r': [false, true] }, 'its answers stay');
 });
 
-test('a message on the Cards screen leaves the search free', async t => {
+test('a message on the Cards screen leaves the search and the link to the archived words free', async t => {
   for (const computer of [false, true]) {
-    const it = await device(t, { computer, words: nouns(6) });
+    const it = await device(t, { computer, words: nouns(6).map((w, i) => i < 5 ? w : { ...w, archived: { value: true, at: 1 } }) });
     await it.go('Cards');
     await it.openWord('ten hrad');
     await it.inForm('Delete');
     assert.match(await it.message(), /^Deleted/);
-    const search = await it.page.getByRole('searchbox').boundingBox(), undo = await it.button('Undo').boundingBox();
-    assert(undo.y > search.y + search.height, `${undo.y} is below ${search.y}`);
+    const link = await it.button('1 archived').boundingBox(), undo = await it.button('Undo').boundingBox();
+    assert(undo.y > link.y + link.height, `${undo.y} is below ${link.y}`);
     await it.press('Undo');
-    assert.equal((await it.list()).length, 6);
+    assert.equal((await it.list()).length, 5);
   }
 });
 

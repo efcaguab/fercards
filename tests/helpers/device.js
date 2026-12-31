@@ -180,10 +180,10 @@ class Device {
 
   keyboardIsUp = () => this.page.evaluate(() => document.activeElement.matches('input, textarea'));
 
-  // The list on the Cards screen: { cs, en, when }.
-  rows = () => this.page.locator('#rows button').evaluateAll(rows => rows.map(row => {
-    const [cs, , en, when] = row.children;
-    return { cs: cs.innerText, en: en.innerText, when: when.innerText };
+  // The list on the Cards screen: { cs, en, when }. An archived word has no `when`.
+  rows = () => this.page.locator('#rows li').evaluateAll(rows => rows.map(row => {
+    const text = what => row.querySelector(what)?.innerText;
+    return { cs: text('strong'), en: text('span'), when: text('.when') };
   }));
   list = async () => (await this.rows()).map(row => row.cs);
 

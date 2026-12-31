@@ -140,12 +140,15 @@ progress::-moz-progress-bar { background: var(--ink) }
 #words header select { flex: 0 0 auto; width: auto; padding-right: 8px }
 #words-count { font-size: 15px; color: var(--soft) }
 #rows { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 32px }
-#rows button { width: 100%; min-height: 72px; padding: 9px 0; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline }
+#rows button { width: 100%; min-height: 72px; padding: 9px 0; text-align: left; border: 0; border-radius: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline }
 #rows strong { font-weight: 500; font-size: 19px; line-height: 1.25 }
-#rows span { color: var(--soft); font-size: 15px }
+#rows span { grid-column: 1 / -1; color: var(--soft); font-size: 15px }
 #rows em { font-style: normal; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
-#rows .archived strong { color: var(--soft) }
-#rows .when { grid-column: 1 / -1; font-size: 14px }
+#rows .when { font-size: 14px }
+#rows li { display: flex; align-items: center; border-bottom: 1px solid var(--line) }
+#rows .unarchive { display: block; flex: none; width: auto; padding: 0 0 0 16px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+#above-rows { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px }
+#above-rows .link { flex: none; margin: 0 -4px; font-size: 16px }
 
 /* History and settings */
 #history, #settings { max-width: 640px }
@@ -225,6 +228,8 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 #toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 12px; line-height: 1.25; pointer-events: none }
 /* The header stays free: the search, and Archive, which can be used several times in a row. Not at the bottom, because a keyboard can be there */
 :is(#review, #words):not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) }
+/* On the Cards screen its Undo would cover the way to the archived words, or the first Unarchive. So it is at the bottom there, unless a window is open */
+#words:not([hidden]) ~ #toast:not(dialog[open] ~ *) { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)) }
 #toast button { flex: none; pointer-events: auto; font-weight: 600; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px }
 
 /* On a computer the tabs sit on top */

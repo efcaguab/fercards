@@ -133,7 +133,7 @@ test('what you type in a card that could not be stored is not lost when the app 
     await eventually(() => phone.list(), ['ten hrad']);
     await phone.inForm(button);
     await eventually(async () => (await phone.stored()).find(w => w.cs === 'pes')?.en, 'hound');
-    assert.deepEqual(await phone.list(), ['ten hrad', 'pes'], button);
+    assert.deepEqual(await phone.list(), button === 'Save' ? ['ten hrad', 'pes'] : ['ten hrad'], button);
   }
 });
 
