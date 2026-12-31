@@ -16,7 +16,8 @@ function choose(square) {
   chosen?.classList.add('chosen');
   $('calendar-day').textContent = chosen?.dataset.day ?? '';
 }
-function chooseAt({ clientX, clientY }) {
+function chooseAt({ clientX, clientY, isPrimary }) {
+  if (!isPrimary) return;  // a second finger, to zoom in
   const { left, top, width, height } = calendar.getBoundingClientRect();
   const nth = (distance, size, n) => Math.max(0, Math.min(n - 1, Math.floor(n * distance / size)));  // the gaps between the squares count too
   const square = calendar.children[7 * nth(clientX - left, width, WEEKS) + nth(clientY - top, height, 7)];

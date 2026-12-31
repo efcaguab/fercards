@@ -139,6 +139,14 @@ class Device {
       (getComputedStyle(el)[part].match(/(rgba?|color)\(.*?\)/g) ?? []).map(rgb => [rgb, `${part} of ${el.id || el.closest('[id]').id}`]))))))
     .filter(([rgb]) => !['none', 'black', 'grey'].includes(colourName(rgb))).map(([, where]) => where);
 
+  // The ring around the button that has the focus, and what is behind it: ['grey', 'black'] can be seen.
+  ring = async () => (await this.page.evaluate(() => {
+    const ring = getComputedStyle(document.activeElement).outlineColor;
+    let el = document.activeElement, behind;
+    do behind = getComputedStyle(el).backgroundColor; while (/, 0\)/.test(behind) && (el = el.parentElement));
+    return [ring, behind];
+  })).map(colourName);
+
   // The stamp on a card that is being swiped: { says, counts }, or null. It is solid when letting go counts.
   async stamp() {
     const [stamp] = await this.page.locator('.stamp').evaluateAll(all => all.map(el => ({ text: el.innerText, ...(({ opacity, backgroundColor }) => ({ opacity, backgroundColor }))(getComputedStyle(el)) })).filter(el => Number(el.opacity)));
@@ -224,9 +232,9 @@ class Device {
   }
   // Puts a finger on the card and a second one beside it, `gap` away, or on `other`, and moves them `apart`.
   // Before the second one comes, the first one moves `alone`. All in pixels.
-  async spread({ gap = 20, apart = 200, alone = 0, other } = {}) {
+  async spread({ from = '#question', gap = 20, apart = 200, alone = 0, other } = {}) {
     const middle = async what => { const box = await this.page.locator(what).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
-    const [x, y] = await middle('#question'), [x2, y2] = other ? await middle(other) : [x + gap, y];
+    const [x, y] = await middle(from), [x2, y2] = other ? await middle(other) : [x + gap, y];
     await this.finger('touchStart', x, y);
     for (let dx = 10; dx <= alone; dx += 10) await this.finger('touchMove', x - dx, y);
     for (let i = 0; i <= 10; i++) {

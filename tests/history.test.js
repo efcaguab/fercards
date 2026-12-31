@@ -48,6 +48,11 @@ test('touching a day in the calendar says how many reviews it had', async t => {
   await phone.drag(0, { from: '#calendar', dy: -100 });
   assert.equal(await phone.chosenDay(), '', 'not after scrolling');
   assert(await phone.page.locator('#history').evaluate(screen => screen.scrollTop) > 0, 'which works from the calendar too');
+
+  await phone.spread({ from: '#calendar' });
+  assert(await phone.zoom() > 1.5, 'and so does zooming in');
+  await phone.drag(-100, { from: '#calendar' });
+  assert.equal(await phone.chosenDay(), '', 'then a finger moves the page');
 });
 
 test('on a computer, the mouse does that without a click', async t => {

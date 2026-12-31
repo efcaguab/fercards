@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device } from './helpers/device.js';
-import { answered, nouns } from './helpers/words.js';
+import { answered, nouns, word } from './helpers/words.js';
 
 for (const computer of [false, true]) for (const colorScheme of ['light', 'dark']) test(`nothing else has a colour, on a ${computer ? 'computer' : 'phone'} in ${colorScheme} mode`, async t => {
   const long = answered({ '2026-10-01': true, '2026-10-04': true, '2026-10-18': true }), short = answered({ '2027-01-01': true });
@@ -23,4 +23,17 @@ for (const computer of [false, true]) for (const colorScheme of ['light', 'dark'
   await it.press('Close');
   if (!computer) await it.press('Menu');
   await clean('the menu');
+});
+
+test('the ring around what has the focus can be seen, also on a dark card and in a message', async t => {
+  const computer = await device(t, { computer: true, words: [word('a', 'plavat', 'to swim'), word('b', 'ahoj', 'hi')] });
+  await computer.tapCard();
+  await computer.key('Tab');  // from here on, the browser shows what has the focus
+  await computer.button('Hear the Czech').focus();
+  assert.deepEqual([await computer.colour(), await computer.ring()], ['black', ['grey', 'black']]);
+  await computer.press('Edit');
+  await computer.inForm('Delete');
+  await computer.key('Tab');
+  await computer.button('Undo', computer.page.locator('#toast')).focus();
+  assert.deepEqual(await computer.ring(), ['grey', 'black']);
 });
