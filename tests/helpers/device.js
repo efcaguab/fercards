@@ -205,6 +205,7 @@ class Device {
   sort = order => this.page.getByLabel('Order').selectOption(order);
   openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));
   fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
+  inForm = button => this.tap(this.button(button, this.page.getByRole('dialog')));  // there may be one with the same name behind it
   form = () => this.page.getByRole('dialog').innerText();
 
   // ---------- Decks ----------

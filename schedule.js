@@ -35,6 +35,11 @@ export const seen = state => Boolean(state?.log?.length);
 export const lastSeen = state => seen(state) ? state.log.at(-1)[0] : null;
 export const lastAnswer = state => seen(state) ? state.log.at(-1)[1] : null;
 
+// A word that was archived isn't asked in any direction. It keeps its answers.
+export const isArchived = word => Boolean(word.archived?.value);
+// Whether a word was never answered, in any direction.
+export const isNew = word => !DIRECTIONS.some(dir => seen(word[dir]));
+
 // Today as a day number, in the device's own time zone.
 export function today(now = new Date()) {
   return Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
@@ -108,6 +113,7 @@ function shuffleKey(text) {
 export function available(words, day, asked = DIRECTIONS) {
   const due = [], fresh = [];
   for (const [id, w] of words) {
+    if (isArchived(w)) continue;
     for (const dir of asked) {
       if (!seen(w[dir])) fresh.push({ id, dir });
       else if (w[dir].d <= day) due.push({ id, dir });
@@ -148,7 +154,7 @@ export function answeredOn(words, day) {
 export function makeRound(words, day, { size, earlier = new Set(), current = null, asked = DIRECTIONS }) {
   const { due, fresh } = available(words, day, asked);
   const answered = answeredOn(words, day), inRound = answered.filter(c => !earlier.has(cardKey(c.id, c.dir)));
-  const missed = answered.filter(c => c.again && asked.includes(c.dir)).sort((a, b) => a.at - b.at);
+  const missed = answered.filter(c => c.again && asked.includes(c.dir) && !isArchived(words.get(c.id))).sort((a, b) => a.at - b.at);
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
   const used = new Set([...missed, ...inRound].map(c => c.id)), cards = [];
   const all = [...due, ...fresh];

@@ -50,6 +50,12 @@ The app stores your answers, and works out every due date again from them when i
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
+## Archiving
+
+Archive a word that you know already, or don't want to be asked any more. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. A word without any answers yet has “Archive” above its card, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other words, it is in the window to edit the card.
+
+An archived word stays on the Cards screen, in grey. Open it and tap “Unarchive” to have it asked again. This syncs like a setting: the newest choice wins, apart from changes to the text.
+
 ## The voice
 
 On the Settings screen you choose a language for the front and one for the back, or none. A side with a language is read aloud as soon as it shows, and its speaker button repeats that. An iPhone stays silent until the first tap after the app opens, so the question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a voice for the language the app stays silent, and the speaker button says so.

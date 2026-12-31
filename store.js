@@ -4,6 +4,7 @@
 //   deck     the id of its deck. An id of a card belongs to one deck, so another deck can have the same one
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
+//   archived { value, at }: whether it is archived, and when that was chosen. A card that never was doesn't have it
 // A deck: { id, settings: { name: { value, at }, ... } }
 //   at       when that setting was chosen, in milliseconds. See settings.js for what there is to choose
 // A deleted deck has the setting `deleted`, so that Undo and the other devices know when. Its cards stay on the device,
@@ -184,17 +185,22 @@ export function add(deck, text) {
 const current = w => cardsOf(w.deck).get(w.id);
 export const edit = (w, text) => put([{ ...current(w), ...text, changed: Date.now() }], 'user');
 export const setState = (w, dir, state) => put([{ ...current(w), [dir]: state }], 'user');
+export function archive(w, value) {
+  const now = current(w);
+  return put([{ ...now, archived: { value, at: Math.max(Date.now(), (now.archived?.at ?? 0) + 1) } }], 'user');
+}
 export const remove = ({ deck, id }) => put([{ deck, id, deleted: true, changed: Date.now() }], 'user');
 export const restore = w => put([{ ...w, changed: Date.now() }], 'user');
 
 // Two copies of the same card: the newest text wins, and separately for each
-// direction the newest answer wins. Answers from before the winner's first one
+// direction the newest answer wins, and the newest choice to archive it or not. Answers from before the winner's first one
 // (such as Mochi history imported later) are kept in its log, and count for when
 // the card is due.
 export function mergeWord(a, b) {
   const text = b.changed > a.changed ? b : a, other = text === a ? b : a;
   if (text.deleted) return text;
   const merged = { ...text };
+  if ((other.archived?.at ?? 0) > (text.archived?.at ?? 0)) merged.archived = other.archived;
   for (const dir of ['f', 'r']) {
     const [newer, older] = (other[dir]?.at ?? 0) > (text[dir]?.at ?? 0) ? [other[dir], text[dir]] : [text[dir], other[dir]];
     const earlier = newer?.log.length && older ? older.log.filter(([day]) => day < newer.log[0][0]) : [];

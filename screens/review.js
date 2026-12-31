@@ -2,13 +2,14 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
+import { isNew } from '../schedule.js';
 import { canSpeak, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { cardsADay, setting } from '../settings.js';
 import { draw as drawMenu } from './decks.js';
 import { openEditor } from './form.js';
-import { $, click, count, esc, lastText, save, toast, until } from './shared.js';
+import { $, click, count, esc, lastText, save, toast, until, untoast } from './shared.js';
 import { swipeable } from './swipe.js';
 
 let moving = false;  // true while the answered card slides away
@@ -56,6 +57,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
   if (!unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread);
   $('undo').disabled = !canUndo;
+  $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
 }
@@ -69,7 +71,7 @@ function drawBetween({ canUndo }) {
   if (answered) parts.push(`You knew ${knew} and forgot ${answered - knew} today${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
   if (due) parts.push(`${count(due, 'card is', 'cards are')} still due.`);
   if (fresh) parts.push(`${count(fresh, 'new card is', 'new cards are')} waiting.`);
-  if (!due && !fresh && !none) parts.push(`The next cards are ${until(next)}.`);
+  if (!due && !fresh && !none) parts.push(next === Infinity ? 'All cards in this deck are archived.' : `The next cards are ${until(next)}.`);
   if (others.length) parts.push('Other decks have cards left:');
   $('between-text').textContent = parts.join(' ');
   $('more').innerHTML = others.map(([d, n], i) => `<button type="button" class="more${i ? '' : ' main'}" data-deck="${esc(d.id)}"><span>${esc(setting('name', d))}</span><b>${count(n, 'card')}</b></button>`).join('');
@@ -87,13 +89,28 @@ function show() {
   draw();
 }
 
-async function answer(knew) {
+function answer(knew) {
+  return leave(knew ? 'gone-right' : 'gone-left', () => {
+    if (knew) try { playKnew(); } catch {}  // without the sound, the answer still counts
+    return round.answer(knew);
+  });
+}
+
+// For a word that you know already. Undo brings it back.
+function archive() {
+  return leave('gone', () => {
+    toast('Archived. It won’t be asked again.');
+    return round.archive();
+  });
+}
+
+// Does something that ends the turn of this card, and then shows the next one.
+async function leave(how, change) {
   if (!round.card || moving) return;
   moving = true;
   stop();
-  if (knew) try { playKnew(); } catch {}  // without the sound, the answer still counts
-  save(round.answer(knew));
-  $('card').classList.add(knew ? 'gone-right' : 'gone-left');
+  save(change());
+  $('card').classList.add(how);
   await Promise.all($('card').getAnimations().map(a => a.finished.catch(() => {})));
   $('card').className = $('card').style.transform = '';
   moving = false;
@@ -103,6 +120,7 @@ async function answer(knew) {
 function undo() {
   if (moving || !round.canUndo()) return;
   stop();
+  untoast();  // it may say that the word is archived
   save(round.undo());
 }
 
@@ -123,6 +141,7 @@ click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speak
 click('show', show);
 click('forgot', () => answer(false));
 click('knew', () => answer(true));
+click('archive-card', archive);
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
