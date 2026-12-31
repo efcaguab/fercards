@@ -7,6 +7,16 @@ export const canSpeak = Boolean(synth);
 // Some browsers load their voices only after the first time they are asked for.
 synth?.getVoices();
 
+// Whether words are read by themselves when they show, or only after a tap on the speaker. An iPhone stops music from
+// other apps when it reads, whatever the app asks for. The choice is for this device, so it doesn't go to the others.
+const BY_ITSELF = 'fercards-read';
+export const readsByItself = () => localStorage.getItem(BY_ITSELF) !== 'speaker';
+export function readByItself(on) {
+  if (on) localStorage.removeItem(BY_ITSELF); else localStorage.setItem(BY_ITSELF, 'speaker');
+  stop();
+  if (on) synth?.speak(new SpeechSynthesisUtterance(''));  // the first tap didn't do this, see below
+}
+
 // An iPhone only lets a page speak once it has done so during a tap, and some browsers
 // have no voices yet when the app opens. So what could not be read at the start is kept
 // in `early`, and read when the voices arrive or at the first tap or key. If there is
@@ -18,7 +28,7 @@ synth?.addEventListener?.('voiceschanged', () => { voicesChanged(); if (!synth.s
 for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
   tapped = true;
   if (!synth || synth.speaking) return;
-  if (early) early(); else synth.speak(new SpeechSynthesisUtterance(''));
+  if (early) early(); else if (readsByItself()) synth.speak(new SpeechSynthesisUtterance(''));
 }, { once: true });
 
 // "(na)psat" is read as one word. "už (už ne)" and "no..." are read with a pause.
