@@ -164,13 +164,15 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
 swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
 
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
-// closes. The second half of a double tap would press them unseen, so they ignore a tap right after one on something else in that place.
-const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($);
-let last = { at: -Infinity };  // the last tap that wasn't ignored
+// closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
+// lands where that button was, or beside it. The times are those of the finger, because a slow phone may still be busy with the first tap.
+const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
+let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
 addEventListener('click', e => {
-  const tap = { on: e.target.closest('button'), at: performance.now(), x: e.clientX, y: e.clientY };
-  const again = tap.on !== last.on && tap.at - last.at < 350 && Math.hypot(tap.x - last.x, tap.y - last.y) < 40;
-  if (again && underFinger.includes(tap.on)) e.stopPropagation(); else last = tap;
+  const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
+  const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
+  if (underFinger.includes(on) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
+  else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
 }, true);
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.

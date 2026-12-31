@@ -176,9 +176,9 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
 test('the second half of a double tap on “Show answer” is no answer', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
   await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
-  for (const part of [.25, .75]) {  // where “Forgot” comes, and “Knew it”
+  for (const places of [[.25, .25], [.75, .75], [.5, .25], [.5, .75]]) {  // the second one is where “Forgot” comes, or “Knew it”
     const { x, y, width, height } = await phone.button('Show answer').boundingBox();
-    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
+    for (const part of places) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
     const card = await phone.card();
     assert.deepEqual([card.name, card.answer !== null, await phone.answers()], [name, true, {}]);
     await phone.reopen();
@@ -187,6 +187,15 @@ test('the second half of a double tap on “Show answer” is no answer', async 
   await phone.wait(.4);
   await phone.press('Knew it');
   await eventually(() => phone.answers(), { [name]: [true] });
+});
+
+test('that is also so on a slow phone, which is still busy with the first tap when the second one comes', async t => {
+  const phone = await device(t, { words: nouns(3) }), { x, y } = await phone.button('Show answer').boundingBox();
+  await phone.page.evaluate(() => document.getElementById('show').addEventListener('click', () => { for (const end = performance.now() + 500; performance.now() < end;); }, { once: true }));
+  const tap = async after => { await new Promise(next => setTimeout(next, after)); await phone.page.touchscreen.tap(x + 20, y + 20); };
+  await Promise.all([tap(0), tap(100)]);
+  assert.notEqual((await phone.card()).answer, null);
+  assert.deepEqual(await phone.answers(), {});
 });
 
 test('a double tap next to a window only closes it', async t => {
