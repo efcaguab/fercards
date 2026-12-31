@@ -99,31 +99,38 @@ async function restore(decks) {
   return report(result, 0, others ? `, in ${decks.map(d => `“${store.nameOf(d.id)}”`).join(', ')}` : '');
 }
 
-let into;  // the id of the deck that the file is for. Without one, it brings its own decks or makes a new one
-export function chooseFile(id = store.deck().id) {
-  into = id;
+let into;  // what the file is for: the id of a deck, the window for a new one, or null. Then it brings its own decks, or makes one
+export function chooseFile(what = store.deck().id) {
+  into = what;
   $('file').click();
+}
+
+// Waits until no window is open, so that a file doesn't get in the way of what someone is typing.
+async function windowsClosed() {
+  for (let open; (open = document.querySelector('dialog[open]'));) await new Promise(closed => open.addEventListener('close', closed, { once: true }));
 }
 
 const READING = 'Reading the file…';
 
 async function fileChosen() {
-  const file = $('file').files[0], id = into, inWindow = $('new-deck').open;
+  const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
   const say = text => { if (!inWindow) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
-  if (!file) return;
+  if (!file || (inWindow && !$('new-deck').open)) return;
   if (inWindow) { reading = file; drawCreate(); }
   say(READING);
   try {
     const { decks, cards, skipped } = await readFile(file);
     if (inWindow && reading !== file) return;  // closed meanwhile
+    if (!inWindow && !id) await windowsClosed();
     if (decks) {
       const text = await restore(decks);
-      if (!id && (!inWindow || reading === file)) openNew(decks[0].id);
+      if (inWindow && reading === file) openNew(decks[0].id);
+      else if (!inWindow && !id) store.open(decks[0].id);
       toast(text);
     } else if (!id) {
       untoast(READING);
-      if (!$('new-deck').open) openWindow();
+      if (!inWindow) openWindow();
       fill(file, cards, skipped);
     } else {
       if (store.wasDeleted(id)) throw new Error('This deck was deleted on another device. Nothing was imported.');
@@ -156,7 +163,7 @@ function deleteDeck() {
 
 $('new-form').addEventListener('submit', create);
 $('new-name').addEventListener('input', drawCreate);
-click('new-file', () => chooseFile(null));
+click('new-file', () => chooseFile($('new-deck')));
 click('new-close', () => $('new-deck').close());
 $('new-deck').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);

@@ -315,6 +315,16 @@ class Device {
     await press();
     await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
   }
+  // The same with a file that takes long to read. Returns what lets the app go on with it.
+  async slowFile(...how) {
+    await this.page.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = async function () { Blob.prototype.arrayBuffer = read; await new Promise(go => { window.goOn = go; }); return read.call(this); };
+    });
+    await this.choose(...how);
+    await eventually(() => this.page.evaluate(() => Boolean(window.goOn)), true);
+    return () => this.page.evaluate(() => { window.goOn(); delete window.goOn; });
+  }
   // Reads a file with the Import button of the deck that is open. Without one, it makes a new deck with the file.
   // Returns the message about it.
   async importFile(content, name = 'words.json') {
