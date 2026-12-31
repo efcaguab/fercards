@@ -6,7 +6,7 @@ import { answered, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
   const phone = await device(t);
-  assert.match(await phone.text(), /No decks yet/);
+  assert.match(await phone.text(), /Make your first deck/);
   assert(await phone.sees('Menu'));
   await phone.importFile(JSON.stringify({ app: 'fercards', words: nouns(40) }));
   for (const [screen, text] of [['Cards', /40 cards/], ['History', /reviews today/], ['Settings', /Save a file/], ['Review', /1 of 20/]]) {

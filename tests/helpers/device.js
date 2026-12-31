@@ -160,6 +160,7 @@ class Device {
   text = () => this.page.locator('main:visible').innerText();
   message = async () => await this.page.locator('#toast').isVisible() ? this.page.locator('#toast span').innerText() : '';
   sees = async button => await this.button(button).count() > 0;
+  canPress = button => this.button(button).isEnabled();  // or whether it is grey
   menuIsOpen = () => this.page.locator('nav').isVisible();
   openScreen = async () => (await this.page.locator('nav [aria-current]').textContent()).match(/[a-z]+/i)[0];  // as marked in the menu
 
@@ -253,6 +254,7 @@ class Device {
   search = text => this.page.getByRole('searchbox').fill(text);
   sort = order => this.page.getByLabel('Order').selectOption(order);
   openWord = text => this.tap(this.page.locator('#rows button', { hasText: text }));
+  nameDeck = name => this.page.getByRole('dialog').getByLabel('Name').fill(name);  // in the window for a new one
   fill = async text => { for (const [field, value] of Object.entries(text)) await this.page.getByRole('dialog').getByLabel(FIELDS[field]).fill(value); };
   inForm = button => this.tap(this.button(button, this.page.getByRole('dialog')));  // there may be one with the same name behind it
   form = () => this.page.getByRole('dialog').innerText();
@@ -285,7 +287,7 @@ class Device {
       await this.choose(file, called, () => this.press('Fill it from a file'));
       await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && /Fill it from a file[^]*(Reading|You can add cards)/.test(document.getElementById('new-form').innerText)), false);
     }
-    if (await window.isVisible()) await this.press('Create');
+    if (await window.isVisible() && await this.canPress('Create')) await this.press('Create');
     return await window.isVisible() ? window.innerText() : '';
   }
   async deleteDeck() {

@@ -12,8 +12,17 @@ const date = '2027-01-10T12:00+01:00';
 
 test('a new deck only needs a name, and reads nothing aloud', async t => {
   const phone = await device(t, { words: nouns(3) });
-  assert.match(await phone.newDeck(''), /Give the deck a name/);
-  await phone.press('Cancel');
+  await phone.inMenu('New deck');
+  assert(await phone.keyboardIsUp(), 'you can type the name at once');
+  assert(!await phone.canPress('Create'), 'it is grey until there is a name');
+  await phone.nameDeck('   ');
+  assert(!await phone.canPress('Create'), 'spaces are no name');
+  await phone.key('Enter');
+  assert(await phone.sees('Create'), 'Enter does nothing then');
+  await phone.nameDeck('Bones');
+  assert(await phone.canPress('Create'));
+  await phone.press('Close');
+  assert.deepEqual((await phone.decks()).map(deck => deck.name), ['Czech'], 'Close makes nothing');
   assert.equal(await phone.newDeck('  Bones '), '');
   assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Bones', left: 0, open: true }]);
   assert.match(await phone.text(), /Bones\s+This deck has no cards yet/);
@@ -42,12 +51,51 @@ test('a new deck can be filled from a file, and gets its name if you give none',
   assert.equal(new Set((await phone.cards()).map(c => c.deck)).size, 2);
 });
 
-test('a file that can’t be read says so in the window, and Cancel makes nothing', async t => {
+test('a file that can’t be read says so in the window', async t => {
   const phone = await device(t);
-  assert.match(await phone.newDeck('', { file: 'hello' }), /Give the deck a name/);
-  await phone.press('Cancel');
+  assert.match(await phone.newDeck('', { file: 'hello' }), /This file can’t be read. Use a Fercards file or a Mochi export./);
+  assert(!await phone.canPress('Create'), 'there is no name yet');
+  await phone.press('Close');
   assert.deepEqual(await phone.decks(), []);
-  assert.match(await phone.text(), /No decks yet/);
+  assert.match(await phone.text(), /Make your first deck/);
+});
+
+test('the first deck can come from a file, in two or three taps', async t => {
+  const phone = await device(t), other = await device(t, { words: nouns(3) });
+  await phone.choose('hello', 'notes.txt', () => phone.press('Open a file'));
+  await eventually(() => phone.form(), /This file can’t be read/);
+  await phone.press('Close');
+  // A Mochi export has no name for the deck, so the window waits for a yes to the name of the file.
+  await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Open a file'));
+  await eventually(() => phone.canPress('Create'), true);
+  assert.match(await phone.form(), /Capitals.zip, 1 card/);
+  assert(!await phone.keyboardIsUp(), 'there is nothing to type');
+  await phone.press('Create');
+  assert.deepEqual(await phone.decks(), [{ name: 'Capitals', left: 1, open: true }]);
+  // A Fercards file has everything.
+  const { text } = await other.saveFile(), friend = await device(t);
+  await friend.choose(text, 'fercards.json', () => friend.press('Open a file'));
+  await eventually(() => friend.message(), '3 cards added, 0 updated.');
+  assert.deepEqual(await friend.decks(), [{ name: 'Czech', left: 3, open: true }]);
+  assert(await friend.card());
+});
+
+test('the second half of a double tap on Create does nothing to the first card', async t => {
+  const phone = await device(t, { date }), parts = [.1, .5, .9];  // where “Archive” and “Edit” come
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
+  for (const part of parts) {
+    await phone.inMenu('New deck');
+    await phone.choose(mochi('Peru|Lima', 'Norway|Oslo'), `${part}.zip`, () => phone.press('Fill it from a file'));
+    await eventually(() => phone.canPress('Create'), true);
+    const { x, y, width, height } = await phone.button('Create').boundingBox();
+    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
+    assert.equal(await phone.position(), '1 of 2');
+    assert(!await phone.formIsOpen());
+  }
+  assert.deepEqual((await phone.decks()).map(deck => deck.left), parts.map(() => 2), 'nothing is archived');
+  await phone.wait(.4);
+  await phone.press('Archive');
+  await eventually(() => phone.left(), 1);
 });
 
 test('each deck has its own cards, round, list, history and settings', async t => {
@@ -132,12 +180,13 @@ test('Create waits for a file that is still being read', async t => {
   await phone.page.evaluate(() => { const slice = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(go => { window.goOn = go; }); Blob.prototype.arrayBuffer = slice; return slice.call(this); }; });
   await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Fill it from a file'));
   await eventually(() => phone.page.evaluate(() => Boolean(window.goOn)), true);
-  assert(await phone.button('Create').isDisabled());
+  await phone.nameDeck('Capitals');
+  assert(!await phone.canPress('Create'));
   // A window that was closed doesn't fill the next one.
-  await phone.press('Cancel');
+  await phone.press('Close');
   await phone.inMenu('New deck');
   await phone.page.evaluate(() => window.goOn());
-  await phone.page.getByRole('dialog').getByLabel('Name').fill('Bones');
+  await phone.nameDeck('Bones');
   await phone.press('Create');
   assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
 });
@@ -178,9 +227,9 @@ test('a deleted deck can come back with Undo, or from a file', async t => {
 
   await phone.deleteDeck();
   await phone.deleteDeck();
-  assert.match(await phone.text(), /No decks yet/);
+  assert.match(await phone.text(), /Make your first deck/);
   await phone.reopen();
-  assert.match(await phone.text(), /No decks yet/);
+  assert.match(await phone.text(), /Make your first deck/);
   assert.deepEqual(JSON.parse(text).decks.length, 2);
   await phone.importFile(text);
   await phone.reopen();
@@ -191,7 +240,7 @@ test('a deleted deck can come back with Undo, or from a file', async t => {
 test('without decks, the menu only has New deck and Settings', async t => {
   const computer = await device(t, { computer: true });
   assert.deepEqual((await computer.page.locator('nav').innerText()).split('\n').filter(Boolean), ['New deck', 'Settings']);
-  await computer.press('Connect to sync');
+  await computer.press('Sync with another device');
   assert.equal(await computer.openScreen(), 'Settings');
   assert(await computer.sees('Connect'));
   assert(!await computer.sees('Delete deck'));
