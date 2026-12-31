@@ -183,8 +183,9 @@ export function add(deck, text) {
 }
 // These take a card, which may have changed meanwhile, or at least its `deck` and `id`.
 const current = w => cardsOf(w.deck).get(w.id);
-// The time for a new text: later than the one it replaces, also when the clocks of two devices differ.
-const textTime = w => Math.max(Date.now(), (current(w)?.changed ?? 0) + 1);
+// The time for a new text: later than the one it replaces, also when the clocks of two devices differ. How much later is left to
+// chance, because two devices that choose the same time would each keep their own text.
+const textTime = w => Math.max(Date.now(), (current(w)?.changed ?? 0) + 1 + Math.floor(1000 * Math.random()));
 // A card that is gone by now, because another device deleted it or this one couldn't store it, comes back as it is in `w`.
 export function edit(w, text) {
   const now = current(w);
