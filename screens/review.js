@@ -150,21 +150,28 @@ function hear(face) {
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
-// “Forgot” and “Knew it” come where “Show answer” was, so the second half of a double tap would answer the card unseen.
-let pressed = -Infinity;
-const onPurpose = () => performance.now() - pressed > 350;
-click('show', () => { show(); pressed = performance.now(); });
-click('forgot', () => { if (onPurpose()) answer(false); });
-click('knew', () => { if (onPurpose()) answer(true); });
+click('show', show);
+click('forgot', () => answer(false));
+click('knew', () => answer(true));
 click('archive-card', archive);
+click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
 click('stay', () => { inBrowser = false; draw(); });
-click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
+
+// These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
+// closes. The second half of a double tap would press them unseen, so they ignore a tap right after one on something else in that place.
+const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($);
+let last = { at: -Infinity };  // the last tap that wasn't ignored
+addEventListener('click', e => {
+  const tap = { on: e.target.closest('button'), at: performance.now(), x: e.clientX, y: e.clientY };
+  const again = tap.on !== last.on && tap.at - last.at < 350 && Math.hypot(tap.x - last.x, tap.y - last.y) < 40;
+  if (again && underFinger.includes(tap.on)) e.stopPropagation(); else last = tap;
+}, true);
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
 let tabbed = false;

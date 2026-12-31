@@ -80,6 +80,24 @@ test('the first deck can come from a file, in two or three taps', async t => {
   assert(await friend.card());
 });
 
+test('the second half of a double tap on Create does nothing to the first card', async t => {
+  const phone = await device(t, { date }), parts = [.1, .5, .9];  // where “Archive” and “Edit” come
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
+  for (const part of parts) {
+    await phone.inMenu('New deck');
+    await phone.choose(mochi('Peru|Lima', 'Norway|Oslo'), `${part}.zip`, () => phone.press('Fill it from a file'));
+    await eventually(() => phone.canPress('Create'), true);
+    const { x, y, width, height } = await phone.button('Create').boundingBox();
+    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
+    assert.equal(await phone.position(), '1 of 2');
+    assert(!await phone.formIsOpen());
+  }
+  assert.deepEqual((await phone.decks()).map(deck => deck.left), parts.map(() => 2), 'nothing is archived');
+  await phone.wait(.4);
+  await phone.press('Archive');
+  await eventually(() => phone.left(), 1);
+});
+
 test('each deck has its own cards, round, list, history and settings', async t => {
   const phone = await device(t, { date, words: nouns(6) });
   await phone.newDeck('Capitals', { file: mochi('Peru|Lima', 'Norway|Oslo', 'Kenya|Nairobi') });
