@@ -203,6 +203,9 @@ test('when the token has expired, every screen has a sign, and a new one goes on
 
 test('a sync has only stopped when GitHub refuses', async t => {
   const github = new GitHub(), computer = await device(t, { github, computer: true, words: nouns(3) });
+  github.limited = true;
+  assert.equal(await computer.connect(), 'GitHub asks to wait for a while. Try again later.');
+  github.limited = false;
   await computer.connect({ token: 'wrong' });
   assert(!await computer.hasDot(), 'it hasn’t started yet');
   assert.match(await computer.text(), /Create a private repository/);
@@ -211,13 +214,13 @@ test('a sync has only stopped when GitHub refuses', async t => {
   assert.match(await computer.sync(), /^No connection/);
   assert(!await computer.hasDot(), 'it goes on by itself');
   github.online = github.limited = true;
-  assert.match(await computer.sync(), /^GitHub asks to wait for a while/);
+  assert.match(await computer.sync(), /^GitHub asks to wait for a while. Your changes are safe on this device and will sync later/);
   assert(!await computer.hasDot(), 'and so does this');
   github.limited = github.private = false;
   await computer.reopen();
   await eventually(() => computer.hasDot(), true);
   github.online = false;
-  assert.match(await computer.sync(), /^No connection/);
+  assert.match(await computer.sync(), /^No connection. Try again later/);
   assert(await computer.hasDot(), 'without a connection, nothing has changed about that');
   github.online = github.private = true;
   assert.match(await computer.sync(), /^Connected/);
