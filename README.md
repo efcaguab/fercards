@@ -46,6 +46,10 @@ What the app decides itself, all in `schedule.js`:
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
+## The first time
+
+In a browser on an iPhone or iPad, the app first says how to put it on the Home Screen. The app there keeps its own decks, so what you make in the browser would stay behind. “Stay in the browser” goes on without. Then you make your first deck, which only needs a name, open a file, or connect to the sync.
+
 ## Answering
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. A tap on “Forgot” or “Knew it” right after “Show answer” doesn’t count, because it can be the second half of a double tap. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
@@ -82,7 +86,7 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 ## Put it online
 
-Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari, tap Share, then Add to Home Screen.
+Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari and follow the steps on the screen.
 
 ## Change it
 

@@ -321,10 +321,27 @@ test('when nothing is due, the app says when the next cards come', async t => {
   await eventually(() => phone.position(), '1 of 1');
 });
 
+test('in a browser on an iPhone, the app first asks to go on the Home Screen, where it has its own decks', async t => {
+  const where = standalone => ({ before: page => page.addInitScript(standalone => { navigator.standalone = standalone; }, standalone) });
+  const browser = await device(t, where(false));
+  assert.match(await browser.text(), /Put Fercards on your Home Screen[^]*Share[^]*Add to Home Screen[^]*Decks that you make here in the browser don’t move along/);
+  assert(!await browser.sees('Open a file'), 'one thing at a time');
+  await browser.press('Stay in the browser');
+  assert.match(await browser.text(), /^\s*Make your first deck/);
+  await browser.newDeck('Czech');
+  await browser.deleteDeck();
+  assert.match(await browser.text(), /^\s*Make your first deck/, 'it asks only once');
+
+  for (const options of [where(true), { computer: true, ...where(false) }]) {
+    assert.match(await (await device(t, options)).text(), /^\s*Make your first deck/, 'from the Home Screen, and in Safari on a Mac');
+  }
+});
+
 test('without decks, the app helps you to start', async t => {
-  const phone = await device(t, { before: page => page.addInitScript(() => { navigator.standalone = false; }) });
-  assert.match(await phone.text(), /No decks yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
-  await phone.newDeck('Czech');
+  const phone = await device(t);
+  await phone.press('New deck');
+  await phone.nameDeck('Czech');
+  await phone.press('Create');
   assert.match(await phone.text(), /Czech\s+This deck has no cards yet/);
   await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });

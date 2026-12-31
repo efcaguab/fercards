@@ -28,15 +28,19 @@ export function draw() {
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }
 let reading;        // the file that is being read for it. Closing the window forgets that
 const HINT = 'You can add cards and change the settings later.';
+const drawCreate = () => { $('new-create').disabled = Boolean(reading) || !$('new-name').value.trim(); };  // grey until there is a name
 
-export function newDeck() {
+// `fromFile` opens the list of files at once. An iPhone only allows that during the tap, and the keyboard has to stay away.
+export function newDeck(fromFile) {
   filled = reading = null;
-  $('new-create').disabled = false;
   $('new-form').reset();
+  drawCreate();
   $('new-file').textContent = 'Fill it from a file';
   $('new-hint').textContent = HINT;
   $('new-deck').showModal();
-  $('new-name').focus();
+  if (!fromFile) return $('new-name').focus();
+  document.activeElement.blur();
+  chooseFile(null);
 }
 
 function openNew(id) {
@@ -46,12 +50,7 @@ function openNew(id) {
 
 function create(event) {
   event.preventDefault();
-  const name = $('new-name').value.trim();
-  if (!name) {
-    $('new-hint').textContent = 'Give the deck a name.';
-    return $('new-name').focus();
-  }
-  const id = store.newId(), { cards = [], skipped = 0 } = filled ?? {};
+  const id = store.newId(), name = $('new-name').value.trim(), { cards = [], skipped = 0 } = filled ?? {};
   const stored = bringIn([{ id, settings: { name: { value: name, at: Date.now() } }, cards }]);
   openNew(id);
   stored.then(result => { if (cards.length) toast(report(result, skipped)); }, e => toast(e.message));
@@ -93,7 +92,7 @@ async function fileChosen() {
   const say = text => { if (!isNew) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
   if (!file || (isNew && !$('new-deck').open)) return;
-  if (isNew) { reading = file; $('new-create').disabled = true; }
+  if (isNew) { reading = file; drawCreate(); }
   say('Reading the file…');
   try {
     const { decks, cards, skipped } = await readFile(file);
@@ -114,7 +113,7 @@ async function fileChosen() {
   } catch (e) {
     say(e.message || 'This file could not be read.');
   }
-  if (reading === file) $('new-create').disabled = false;
+  if (reading === file) { reading = null; drawCreate(); }
 }
 
 // ---------- Deleting ----------
@@ -137,8 +136,9 @@ function deleteDeck() {
 }
 
 $('new-form').addEventListener('submit', create);
+$('new-name').addEventListener('input', drawCreate);
 click('new-file', () => chooseFile(null));
-click('new-cancel', () => $('new-deck').close());
+click('new-close', () => $('new-deck').close());
 $('new-deck').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);

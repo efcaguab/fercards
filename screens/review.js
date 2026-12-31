@@ -13,6 +13,8 @@ import { $, click, count, esc, lastText, save, toast, until, untoast } from './s
 import { swipeable } from './swipe.js';
 
 let moving = false;  // true while the answered card slides away
+// Whether this is a browser on an iPhone or iPad, where the app belongs on the Home Screen. A Mac also has “standalone”, but no touch screen.
+let inBrowser = navigator.standalone === false && navigator.maxTouchPoints > 0;
 
 export function draw() {
   if (moving || $('review').hidden) return;
@@ -20,7 +22,8 @@ export function draw() {
   $('round').hidden = !playing;
   $('between').hidden = playing || !store.deck();
   $('empty').hidden = Boolean(store.deck());
-  $('install').hidden = navigator.standalone !== false;  // false only in Safari on an iPhone or iPad
+  $('install').hidden = !inBrowser;
+  $('start').hidden = inBrowser;
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
@@ -157,6 +160,7 @@ click('archive-card', archive);
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
+click('stay', () => { inBrowser = false; draw(); });
 click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
