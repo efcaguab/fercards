@@ -18,7 +18,7 @@ button { font: inherit; min-height: 52px; padding: 8px 14px; border: 1.5px solid
 <body>
 <h1>Does the voice stop the music?</h1>
 <p id="where"></p>
-<p>Turn silent mode off and play music in another app. Tap one button at a time. If the music stops, start it again before the next one.</p>
+<p>Turn silent mode off and play music in another app. Tap the buttons in order, one at a time. If the music stops, start it again before the next one.</p>
 <button data-type="auto">1. Voice only</button>
 <button data-type="ambient">2. Voice only, asking to share</button>
 <button data-type="transient">3. Voice only, asking as a short alert</button>
@@ -28,13 +28,14 @@ button { font: inherit; min-height: 52px; padding: 8px 14px; border: 1.5px solid
 <script>
 const $ = id => document.getElementById(id), synth = window.speechSynthesis, session = navigator.audioSession;
 synth?.getVoices();
-let audio = null, timer;
+let audio = null, run = 0;
 
-function read() {
+function read(number) {
   if (!synth) { $('status').textContent = 'This browser has no voice.'; return; }
   const words = new SpeechSynthesisUtterance('Dobrý den, jak se máte?'), czech = synth.getVoices().find(v => v.localService && /^cs/i.test(v.lang));
   words.lang = 'cs-CZ';
   if (czech) words.voice = czech;
+  words.onstart = () => { $('status').textContent = `Number ${number}: the voice is reading. Is the music still playing?`; };
   words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) $('status').textContent = `The voice failed: ${e.error}`; };
   synth.speak(words);
 }
@@ -53,17 +54,25 @@ function beep() {
 
 const silence = async () => { const old = audio; audio = null; try { await old?.close(); } catch {} };
 
-for (const button of document.querySelectorAll('button')) button.onclick = () => {
-  clearTimeout(timer);
-  synth?.cancel();
-  silence();  // so that an earlier button can't change the result
-  if (session) session.type = button.dataset.type;
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+for (const button of document.querySelectorAll('button')) button.onclick = async () => {
+  const mine = ++run, number = button.textContent[0], { type, sound } = button.dataset;
   button.classList.add('done');
-  $('status').textContent = `Number ${button.textContent[0]}: is the music still playing?`;
-  if (!button.dataset.sound) return read();
-  synth?.speak(new SpeechSynthesisUtterance(''));  // during the tap, so that the voice may speak after it, as the app does
-  beep();
-  timer = setTimeout(async () => { if (button.dataset.sound === 'off') await silence(); read(); }, 500);
+  $('status').textContent = `Number ${number}: waiting for the voice…`;
+  if (synth?.speaking || synth?.pending) synth.cancel();
+  // Only when an earlier button left the sound on, so that it can't change this result. The empty text keeps the voice allowed after the wait.
+  if (audio) { synth?.speak(new SpeechSynthesisUtterance('')); await silence(); }
+  if (mine !== run) return;
+  if (session) session.type = type;
+  if (sound) {
+    synth?.speak(new SpeechSynthesisUtterance(''));  // the app also does this at the first tap
+    beep();
+    await wait(500);
+    if (sound === 'off') await silence();
+    if (mine !== run) return;
+  }
+  read(number);
 };
 
 const version = navigator.userAgent.match(/Version\/([\d.]+)/)?.[1];
