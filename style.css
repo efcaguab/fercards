@@ -158,12 +158,11 @@ progress::-moz-progress-bar { background: var(--ink) }
 #settings label { display: grid; gap: 4px; font-size: 15px; color: var(--soft) }
 #settings label > * { color: var(--ink); font-size: 18px; margin: 0 }
 #settings > p, #deck-settings p { font-size: 15px; color: var(--soft) }
-#deck-title, #history-deck { overflow-wrap: anywhere }
+#history-deck { overflow-wrap: anywhere }
 #history #history-deck, #settings #deck-title { margin-top: 10px; font-size: 24px }
 #delete-deck { margin-left: -8px }
 .danger { color: light-dark(#b32718, #ff8a7a) }
 /* What each colour or shade means */
-#genders { display: grid; gap: 4px }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px }
 .key i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 3px; vertical-align: -2px }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px } /* “Both directions” has to fit */
@@ -218,7 +217,7 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 @keyframes appear { from { opacity: 0 } }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }
-#form-hint:empty, #card-history:empty { display: none }
+#form-hint:empty, #new-hint:empty, #card-history:empty { display: none }
 #card-history { display: grid; gap: 8px; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px }
 #card-history strong { font-weight: 500 }
 #card-history p { color: var(--soft) }

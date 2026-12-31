@@ -75,6 +75,12 @@ test('the list says when a card is due, or in the order “Last reviewed” when
   }
 });
 
+test('a card without answers opens without a history', async t => {
+  const phone = await device(t, { words: nouns(1) });
+  await phone.press('Edit');
+  assert.doesNotMatch(await phone.form(), /Front to back|New/);
+});
+
 test('a tap on a word opens it, with its history, to edit it', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'dum', 'hosue', { from: 'me', r: answered({ '2027-01-06': false, '2027-01-09': true }) })] });
   await phone.go('Cards');

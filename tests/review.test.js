@@ -261,7 +261,7 @@ test('a day is 20 cards, and a button gives 20 more', async t => {
   assert.equal(cards.length, 20);
   assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
   assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
-  assert.match(await phone.text(), /Done for today[^]*You knew all 20\.\s+20 more cards/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20\.\s+20 more cards/);
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
   assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
@@ -276,7 +276,7 @@ test('a word that you delete during a round is not counted as an answer', async 
   await phone.press('Delete');
   assert.equal(await phone.position(), '2 of 20');
   await phone.finish();
-  assert.match(await phone.text(), /Done for today[^]*You knew all 20/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20/);
 });
 
 test('closing the app in the middle of a round changes nothing', async t => {

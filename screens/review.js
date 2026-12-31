@@ -76,7 +76,7 @@ function drawBetween({ canUndo }) {
   const others = none ? [] : store.list().filter(d => d !== store.deck()).map(d => [d, round.left(d)]).filter(([, n]) => n);
   $('between-title').textContent = none ? setting('name') : answered ? 'Done for today' : 'Nothing to review today';
   if (none) parts.push('No cards yet.');
-  if (answered) parts.push(`You knew ${knew === answered && knew > 1 ? `all ${knew}` : `${knew} of ${answered}`}${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
+  if (answered) parts.push(`You knew ${knew} of ${answered}${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
   const archived = !none && !more && next === Infinity;  // all of them
   if (!none && !more) parts.push(archived ? 'All cards are archived.' : `Next cards ${from(next)}.`);
   $('between-text').textContent = parts.join(' ');
