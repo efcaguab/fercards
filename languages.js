@@ -19,10 +19,14 @@ export function withCountry(language) {
   try { const { language: code, region } = new Intl.Locale(language).maximize(); return region ? `${code}-${region}` : code; } catch { return language; }
 }
 
+// The articles of a language with the gender that each one tells, such as { ten: 'masculine' }. Empty when none are known.
+export const gendersOf = language => ARTICLES[language]?.genders ?? {};
+
 // The gender that the articles in a text tell, or '' when there are none or different ones: "ten host, ta hostka".
+// A sentence has no gender, whatever its first word is: “Ten vlak má zpoždění.”
 export function genderOf(text, language) {
   const rules = ARTICLES[language];
-  if (!rules) return '';
+  if (!rules || /[.!?…]$/.test(text.trim())) return '';
   const found = new Set(text.toLowerCase().split(/,\s*/).map(part => rules.genders[part.match(rules.article)?.[1]]).filter(Boolean));
   return found.size === 1 ? [...found][0] : '';
 }

@@ -11,7 +11,7 @@ Plain JavaScript, no framework, no build step.
 | `schedule.js` | The repetition rules: when a card comes back, and which cards are next. Start reading here. |
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
-| `languages.js` | What the app knows about languages, such as their names, and the colours for ten, ta and to in Czech. |
+| `languages.js` | What the app knows about languages, such as their names, and the genders of ten, ta and to in Czech. |
 | `settings.js` | The settings of a deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
 | `store.js` | Keeps the decks and cards in the browser's database (IndexedDB), knows which deck is open, and merges two copies of the same card. |
 | `format.js` | How decks are written in a file, and how files from before there were decks are read. |
@@ -68,7 +68,11 @@ An archived word stays on the Cards screen, in grey. Open it and tap “Unarchiv
 
 On the Settings screen you choose a language for the front and one for the back, or none. A side with a language is read aloud as soon as it shows, and its speaker button repeats that. An iPhone stays silent until the first tap after the app opens, so the question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a voice for the language the app stays silent, and the speaker button says so.
 
-Czech also gets a colour for the gender, from “ten”, “ta” and “to”. The list of cards leaves these words out when it sorts. Another language can get the same in `languages.js`.
+## The colours
+
+Czech words have the colour of their gender: blue with “ten”, red with “ta” and green with “to”. The card also names the gender in a corner, and the Settings screen has a key. A word without any of the three has no colour, and neither has one with two genders, such as “ten host, ta hostka”, or a text that ends like a sentence, with “.”, “!”, “?” or “…”.
+
+The colours belong to the language that is chosen for a side, so a side without a language has none. The list of cards leaves “ten”, “ta” and “to” out when it sorts. Another language can get the same in `languages.js`, and a gender that isn’t there yet needs a colour in `style.css`.
 
 ## The sound
 

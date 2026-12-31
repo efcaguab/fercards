@@ -36,6 +36,18 @@ test('a side without a language is silent, and has no speaker and no colour', as
   assert.deepEqual(await phone.heard(), []);
 });
 
+test('a deck with Czech has a key to the colours, also when Czech is on the back', async t => {
+  const phone = await device(t, { words: nouns(3), voices: [voice('cs-CZ'), voice('en-GB')] }), key = { masculine: 'blue', feminine: 'red', neuter: 'green' };
+  await phone.go('Settings');
+  assert.deepEqual(await phone.colourKey(), key);
+  assert.match(await phone.text(), /Words with “ten”, “ta” or “to” have the colour of their gender/);
+  await phone.readAloud('front', 'English');
+  assert.deepEqual(await phone.colourKey(), {});
+  assert.doesNotMatch(await phone.text(), /gender/);
+  await phone.readAloud('back', 'Czech');
+  assert.deepEqual(await phone.colourKey(), key);
+});
+
 test('the list has the languages that the device can read, and Czech also when it can’t', async t => {
   const phone = await device(t, { words: nouns(3), voices: [voice('es-ES'), voice('es-MX'), voice('en_GB'), { ...voice('fr-FR'), localService: false }] });
   await phone.go('Settings');

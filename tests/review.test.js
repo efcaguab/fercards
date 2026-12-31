@@ -20,24 +20,27 @@ test('a tap on the card or the button shows the answer', async t => {
   }
 });
 
-test('the Czech side has the colour of its gender: ten blue, ta red, to yellow, anything else black', async t => {
-  const colours = { 'ten hrad': 'blue', 'ten muž, ten chlap': 'blue', 'ta žába': 'red', 'to okno': 'yellow', 'ten host, ta hostka': 'black', 'plavat': 'black' };
-  const phone = await device(t, { words: Object.keys(colours).map((cs, i) => word(`w${i}`, cs, `word ${i}`)) }), seen = {};
+test('the Czech side has the colour and the name of its gender, and a sentence has neither', async t => {
+  const genders = {
+    'ten hrad': 'blue masculine', 'ten muž, ten chlap': 'blue masculine', 'ta žába': 'red feminine', 'to okno': 'green neuter',
+    'ten host, ta hostka': 'black ', 'plavat': 'black ', 'Ten vlak má zpoždění.': 'black ', 'To je škoda!': 'black ',
+  };
+  const phone = await device(t, { words: Object.keys(genders).map((cs, i) => word(`w${i}`, cs, `word ${i}`)) }), seen = {};
   while (await phone.card()) {
     await phone.tapCard();
-    seen[side(await phone.card(), 'Czech')] = await phone.colour('czech');
+    seen[side(await phone.card(), 'Czech')] = `${await phone.colour('czech')} ${await phone.gender()}`;
     await phone.answer(true);
   }
-  assert.deepEqual(seen, colours);
+  assert.deepEqual(seen, genders);
 });
 
-test('the note shows with the English, so it doesn’t help with a Czech question', async t => {
+test('the note shows with the English and the gender with the Czech, so they don’t help with a question on the other side', async t => {
   const phone = await device(t, { words: nouns(8, { note: 'formal' }) }), directions = new Set();
   for (let card; card = await phone.card(); await phone.answer(true)) {
     directions.add(card.direction);
-    assert.equal(card.note, card.direction === 'English → Czech' ? 'formal' : '');
+    assert.deepEqual([card.note, await phone.gender() !== ''], card.direction === 'English → Czech' ? ['formal', false] : ['', true]);
     await phone.tapCard();
-    assert.equal((await phone.card()).note, 'formal');
+    assert.deepEqual([(await phone.card()).note, await phone.gender() !== ''], ['formal', true]);
   }
   assert.equal(directions.size, 2);
 });

@@ -9,6 +9,7 @@
   --line: light-dark(#dcdcdf, #38383d);
   --blank: light-dark(#ededee, #242428);
   --blue: #2454c6; --red: #cf3323; --yellow: #f4bd16; --green: #2f9e55; --black: light-dark(#161618, #3a3a41);
+  --masculine: #2454c6; --feminine: #cf3323; --neuter: #74d14c; /* a darker green looks like the red to many colour-blind people */
 }
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
@@ -80,7 +81,10 @@ progress::-moz-progress-bar { background: var(--ink) }
 #card small { font-size: 16px; opacity: .8 }
 /* The front is black. A gender, where a language has one, gives a side its own colour */
 #card .front { color: #fff; background: var(--black) }
-#card .masculine { color: #fff; background: var(--blue) } #card .feminine { color: #fff; background: var(--red) } #card .neuter { color: #161618; background: var(--yellow) }
+:is(#card, .key) .masculine { color: #fff; background: var(--masculine) }
+:is(#card, .key) .feminine { color: #fff; background: var(--feminine) }
+:is(#card, .key) .neuter { color: #161618; background: var(--neuter) }
+#card em { position: absolute; left: 14px; bottom: 17px; font-size: 15px; line-height: 22px; font-style: normal } /* level with the speaker, in the other corner */
 #card section button { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; padding: 11px; border: 0 }
 #card svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 #card .covered { background: none; color: var(--soft) }
@@ -132,6 +136,10 @@ progress::-moz-progress-bar { background: var(--ink) }
 #deck-title, #history-deck { overflow-wrap: anywhere }
 #history #history-deck, #settings #deck-title { margin-top: 10px; font-size: 24px }
 .danger { color: light-dark(#b32718, #ff8a7a) }
+/* What each colour means */
+#genders { display: grid; gap: 4px }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px }
+.key i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 3px; vertical-align: -2px }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
 .pair select { padding: 10px 6px 10px 10px }
 #numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }

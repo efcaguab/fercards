@@ -26,12 +26,13 @@ export function draw() {
 
 const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
-// A side that is read aloud has the speaker button, and the colour of the gender if the language has one. The back has the note.
+// A side that is read aloud has the speaker button, and the colour and name of the gender if the language has one. The back has the note.
 function side(el, w, face) {
-  const language = setting(face), text = w[face];
-  el.className = `${face} ${genderOf(text, language)}`;
+  const language = setting(face), text = w[face], gender = genderOf(text, language);
+  el.className = `${face} ${gender}`;
   el.lang = language;
   el.innerHTML = `<strong>${esc(text)}</strong>` + (face === 'back' && w.note ? `<small>${esc(w.note)}</small>` : '') +
+    (gender && `<em lang="en">${gender}</em>`) +
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
 }
 

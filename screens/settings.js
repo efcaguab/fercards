@@ -2,7 +2,7 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { makeBackup } from '../format.js';
-import { known, nameOf } from '../languages.js';
+import { gendersOf, known, nameOf } from '../languages.js';
 import { DAY_SIZES } from '../schedule.js';
 import { asked, cardsADay, setting } from '../settings.js';
 import { languages, onVoices, speak, stop } from '../speech.js';
@@ -38,6 +38,14 @@ function drawLanguages(face) {
   list.value = chosen;
 }
 
+// What the colours on the cards mean, in a deck with a language that has them.
+function drawGenders() {
+  const genders = { ...gendersOf(setting('front')), ...gendersOf(setting('back')) }, articles = Object.keys(genders).map(article => `“${article}”`);
+  $('genders').hidden = !articles.length;
+  $('genders-key').innerHTML = [...new Set(Object.values(genders))].map(gender => `<span><i class="${gender}"></i>${gender}</span>`).join('');
+  $('genders-text').textContent = `Words with ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(articles)} have the colour of their gender. Other words have none.`;
+}
+
 export function draw() {
   if (shown !== store.deck()?.id && document.activeElement.matches('#deck-settings select')) document.activeElement.blur();
   shown = store.deck()?.id;
@@ -46,6 +54,7 @@ export function draw() {
   $('deck-title').textContent = setting('name');
   if (document.activeElement !== $('deck-name')) $('deck-name').value = setting('name');
   for (const face of ['front', 'back']) drawLanguages(face);
+  drawGenders();
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
   const { on, repo, busy, last, problem } = sync.status;
