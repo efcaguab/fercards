@@ -104,7 +104,7 @@ test('Undo in the message takes archiving back, and typed changes are saved', as
   await phone.openWord('ten hrad');
   await phone.fill({ en: 'fortress' });
   await phone.inForm('Archive');
-  assert.deepEqual(await archived(phone), ['w0']);
+  await eventually(() => archived(phone), ['w0']);  // stored after the text
   await phone.press('Undo');
   assert.deepEqual(await archived(phone), []);
   assert.deepEqual((await phone.rows()).map(row => row.en), ['fortress', 'frog']);
