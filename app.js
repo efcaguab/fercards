@@ -34,9 +34,22 @@ document.addEventListener('click', e => {
   else if ('add' in button.dataset) openEditor(null);
   else decks.chooseFile();
 });
-// On a phone the open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
-click('tabs', () => $('tabs').hidePopover());
-matchMedia('(min-width: 800px)').addEventListener('change', () => $('tabs').hidePopover());
+// The menu on a phone. This doesn't use the browser's own popovers: Chrome on an iPhone was seen without them, and then the menu
+// was always open, and pushed everything else off the screen.
+let menuButton = null;  // the one that opened the menu, or null while it is closed
+function toggleMenu(button) {
+  const before = menuButton;
+  menuButton = button;
+  $('tabs').classList.toggle('open', Boolean(button));
+  for (const name in screens) $(name).inert = Boolean(button);  // the keyboard only reaches the menu
+  for (const b of document.querySelectorAll('.menu')) b.setAttribute('aria-expanded', b === button);
+  if (!button) before?.focus();
+}
+for (const b of document.querySelectorAll('.menu')) b.addEventListener('click', () => toggleMenu(b));
+// The open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
+click('tabs', () => toggleMenu(null));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuButton) toggleMenu(null); });
+matchMedia('(min-width: 800px)').addEventListener('change', () => toggleMenu(null));
 
 store.onChange(by => {
   if (by === 'open') go('review'); else draw();

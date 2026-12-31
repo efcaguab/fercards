@@ -21,7 +21,7 @@
 <main id="review" hidden>
   <div id="round">
     <header>
-      <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <span id="position"></span>
       <progress id="progress" aria-label="Progress in this round"></progress>
       <button id="archive-card" type="button" class="link">Archive</button>
@@ -42,7 +42,7 @@
     </footer>
   </div>
   <div id="between" hidden>
-    <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+    <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <h1 id="between-title"></h1>
     <p id="between-text"></p>
     <div id="more"></div>
@@ -52,7 +52,7 @@
     <button id="between-import" type="button" data-import>Import a file</button>
   </div>
   <div id="empty" hidden>
-    <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+    <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <div id="install">
       <h1>Put Fercards on your Home Screen</h1>
       <ol>
@@ -75,7 +75,7 @@
 
 <main id="words" hidden>
   <header>
-    <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <input id="search" type="search" placeholder="Search" aria-label="Search cards" autocapitalize="off" autocorrect="off" spellcheck="false">
     <select id="sort" aria-label="Order">
       <option value="az">A to Z</option>
@@ -90,7 +90,7 @@
 </main>
 
 <main id="history" hidden>
-  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>History</h1></header>
+  <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>History</h1></header>
   <h2 id="history-deck"></h2>
   <dl id="numbers"></dl>
   <h2 id="calendar-title">Reviews per day<span id="calendar-day"></span></h2>
@@ -102,7 +102,7 @@
 </main>
 
 <main id="settings" hidden>
-  <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Settings</h1></header>
+  <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Settings</h1></header>
   <div id="deck-settings">
     <h2 id="deck-title"></h2>
     <label>Name <input id="deck-name" autocomplete="off"></label>
@@ -144,7 +144,7 @@
   </form>
 </main>
 
-<nav id="tabs" popover><div>
+<nav id="tabs"><div>
   <div id="decks"></div>
   <button type="button" data-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New deck</button>
   <hr>

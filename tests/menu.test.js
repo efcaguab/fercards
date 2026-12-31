@@ -1,7 +1,8 @@
 // The menu: one button on a phone, a row of tabs on a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device, eventually } from './helpers/device.js';
+import { readFile } from 'node:fs/promises';
+import { device, eventually, website } from './helpers/device.js';
 import { answered, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
@@ -44,6 +45,35 @@ test('a tap next to the menu, its button or Escape closes it, and does nothing e
   await touchscreen.tap(box.x + box.width - 20, box.y + 20);
   assert(!await phone.menuIsOpen());
   assert(!await phone.keyboardIsUp());
+});
+
+// Chrome on an iPhone was seen without popovers. An element that relies on them then always shows.
+test('in a browser without popovers, the menu stays closed until you open it', async t => {
+  const site = await website(), html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  site.changed['index.html'] = html.replace(/ popover(target)?(="\w+")?(?=[ >])/g, '');  // such a browser ignores these
+  const phone = await device(t, { site, words: nouns(4) });
+  assert(!await phone.menuIsOpen());
+  const { height } = await phone.page.locator('main:visible').boundingBox();
+  assert.equal(height, phone.page.viewportSize().height, 'the card has the whole screen');
+  await phone.go('Cards');
+  assert.match(await phone.text(), /4 cards/);
+  assert(!await phone.menuIsOpen());
+  await phone.go('Review');
+  await phone.answer(true);
+  assert.equal(await phone.position(), '2 of 4');
+});
+
+test('with a keyboard, the open menu is the only thing that Tab reaches, and Escape goes back to its button', async t => {
+  const phone = await device(t, { words: nouns(4) }), focus = () => phone.page.evaluate(() => [document.activeElement.closest('nav, main')?.localName, document.activeElement.getAttribute('aria-label') ?? '']);
+  await phone.press('Menu');
+  for (let i = 0; i < 3; i++) {
+    await phone.key('Tab');
+    assert.equal((await focus())[0], 'nav');
+  }
+  await phone.key('Escape');
+  assert.deepEqual(await focus(), ['main', 'Menu']);
+  await phone.answer(true);
+  assert.equal(await phone.position(), '2 of 4');
 });
 
 test('turning the phone closes the menu, and shows the tabs above everything else', async t => {
