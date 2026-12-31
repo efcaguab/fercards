@@ -71,8 +71,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   $('progress').style.setProperty('--answered', `${100 * (known + missed) / total}%`);  // the missed part is red
   $('direction').textContent = setting('name');
   $('last').textContent = lastText(w[card.dir]);
-  const behind = Boolean(document.querySelector('dialog[open]'));
-  if (!behind) card.byEar = card.byEar !== false && canHide(card, w, question);  // a word that has shown is not hidden again
+  card.byEar = card.byEar !== false && canHide(card, w, question);  // a word that has shown is not hidden again
   const hide = card.byEar && !card.shown;
   $('round').classList.toggle('listening', Boolean(hide));
   $('round').classList.toggle('opened', !hide && hidden === card);
@@ -86,7 +85,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
-  if (readsByItself() && !unread.every(waits) && !behind) speakAfter(soundLeft(), unread, () => { if (card.byEar) showWord(card); });
+  if (readsByItself() && !unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread, () => { if (card.byEar) showWord(card); });
   $('undo').disabled = !canUndo;
   $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
   $('show').hidden = card.shown;
@@ -215,7 +214,7 @@ addEventListener('keydown', e => {
     z: undo, Z: undo,
   }[e.key];
   if (!act || !store.words.size) return;
-  if (e.key === ' ' && tabbed && e.target.matches('nav button, #between button')) return;  // someone who goes there with Tab wants to press it
+  if (e.key === ' ' && tabbed && e.target.matches('nav button, #between button, #card button')) return;  // someone who goes there with Tab wants to press it
   e.preventDefault();
   if (!e.repeat) act();
 });

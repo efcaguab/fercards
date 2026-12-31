@@ -16,8 +16,7 @@ async function listening(t, words = one, options) {
   await phone.listenFirst();
   await phone.heard();
   await phone.reopen();
-  await phone.press('Menu');
-  await phone.key('Escape');
+  await phone.key('Shift');
   return phone;
 }
 // The first card after opening the app shows its text, so this puts another one before it.
@@ -168,4 +167,49 @@ test('by ear counts like any other answer, and the setting syncs', async t => {
   await phone.answer(true);
   await phone.sync();
   assert.deepEqual(asWords(github.files['decks/czech.json'])[0].f.log.map(([, knew]) => knew), [1, 1]);
+});
+
+test('a word that comes up behind a window is hidden there too, and read when the window closes', async t => {
+  const github = new GitHub(), phone = await device(t, { date: DATE, github }), settings = { front: { value: 'cs', at: 1 }, listen: { value: true, at: 1 } };
+  const files = cards => { github.files['decks/czech.json'] = deckFile({ id: 'czech', settings, cards }); };
+  files([]);
+  await phone.connect();
+  await phone.go('Review');
+  await phone.press('Add a card');
+  files([card('a', 'ten hrad', 'castle', hrad)]);
+  await phone.comeBack();
+  await eventually(() => phone.isHidden(), true);
+  await phone.heard();
+  await phone.press('Close');
+  await eventually(() => phone.heard(), ['ten hrad']);
+  assert(await phone.isHidden());
+});
+
+test('with Tab and Space you can press “Show word” and the speaker', async t => {
+  const computer = await listening(t, two(), { computer: true });
+  await computer.answer(true);
+  await computer.heardAfterSound();
+  const goTo = async name => { for (let i = 0; i < 40 && !await computer.button(name).evaluate(el => el === document.activeElement); i++) await computer.key('Tab'); };
+  await goTo('Hear the Czech');
+  await computer.key('Space');
+  assert.deepEqual(await computer.heard(), ['ten hrad']);
+  await goTo('Show word');
+  await computer.key('Space');
+  const { question, answer } = await computer.card();
+  assert.deepEqual([question, answer], ['ten hrad', null]);
+  await computer.key('Space');
+  assert.equal((await computer.card()).answer, 'castle');
+});
+
+test('an iPhone also reads a later card when the first one has no voice', async t => {
+  const phone = await device(t, { date: DATE, iphone: true, words: two({ f: later, r: known }), voices: [{ lang: 'en-US', voiceURI: 'Samantha', localService: true }] });
+  await phone.readAloud('back', 'English');
+  await phone.listenFirst();
+  await phone.go('Review');
+  await phone.reopen();
+  await phone.press('Menu');
+  await phone.page.touchscreen.tap(380, 700);  // beside the menu, because a key would let it speak too
+  await phone.drag(150);
+  await eventually(() => phone.isHidden(), true);
+  assert.deepEqual(await phone.heardAfterSound(), ['castle']);
 });

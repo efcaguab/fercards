@@ -28,7 +28,8 @@ synth?.addEventListener?.('voiceschanged', () => { voicesChanged(); if (!synth.s
 for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
   tapped = true;
   if (!synth || synth.speaking) return;
-  if (early) early(); else if (readsByItself()) synth.speak(new SpeechSynthesisUtterance(''));
+  early?.();
+  if (readsByItself() && !synth.speaking && !synth.pending) synth.speak(new SpeechSynthesisUtterance(''));  // also when there is no voice for what was waiting
 }, { once: true });
 
 // "(na)psat" is read as one word. "už (už ne)" and "no..." are read with a pause.
