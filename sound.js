@@ -6,6 +6,10 @@ const NOTES = [[784, 0], [1175, 0.085]];  // pitch in Hz (G5, then D6), and when
 const WAVES = [[1, 0.34, 0.26], [3.93, 0.095, 0.07], [9.2, 0.027, 0.03]];
 const LENGTH = 345;  // milliseconds until the last note has faded
 
+// Asks an iPhone to play this app's sounds together with music or a podcast from another app, instead of stopping that.
+// It is set as the app opens, because already the first tap gets the sound and the voice ready. Other browsers don't have it.
+if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+
 let audio = null, end = 0;
 
 function drop() {
