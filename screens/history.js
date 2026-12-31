@@ -1,6 +1,6 @@
 // The History screen.
 import * as store from '../store.js';
-import { DIRECTIONS, level, today } from '../schedule.js';
+import { DIRECTIONS, isArchived, level, today } from '../schedule.js';
 import { asked, setting } from '../settings.js';
 import { $, count } from './shared.js';
 
@@ -8,10 +8,10 @@ const WEEKS = 26;
 
 export function draw() {
   const day = today(), perDay = new Map();
-  let recent = 0, recentKnown = 0;
+  let recent = 0, recentKnown = 0, archived = 0;
   const levels = { known: 0, learning: 0, new: 0 };
   for (const w of store.words.values()) {
-    levels[level(w, asked())]++;
+    if (isArchived(w)) archived++; else levels[level(w, asked())]++;
     for (const dir of DIRECTIONS) for (const [d, ok] of w[dir]?.log ?? []) {
       perDay.set(d, (perDay.get(d) ?? 0) + 1);
       if (d > day - 30) { recent++; recentKnown += ok > 0; }
@@ -37,5 +37,5 @@ export function draw() {
   $('calendar-text').textContent = `Last ${WEEKS} weeks, this week on the right: ${count(total, 'review')} on ${count(active, 'day')}.`;
   $('calendar').setAttribute('aria-label', $('calendar-text').textContent);
   $('levels').innerHTML = Object.entries(levels).filter(([, n]) => n).map(([k, n]) => `<i class="${k}" style="flex:${n}"></i>`).join('');
-  $('levels-text').textContent = `${levels.known} well known, ${levels.learning} learning, ${levels.new} not reviewed yet`;
+  $('levels-text').textContent = `${levels.known} well known, ${levels.learning} learning, ${levels.new} not reviewed yet${archived ? `, ${archived} archived` : ''}`;
 }

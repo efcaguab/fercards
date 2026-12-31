@@ -50,9 +50,15 @@ The app stores your answers, and works out every due date again from them when i
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
+## Archiving
+
+Archive a word that you know already, or don't want to be asked any more. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. A word without any answers yet has “Archive” above its card, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other words, it is in the window to edit the card.
+
+An archived word stays on the Cards screen, in grey. Open it and tap “Unarchive” to have it asked again. This syncs like a setting: the newest choice wins, apart from changes to the text.
+
 ## Difficult words
 
-“Most missed”, in the list of cards, puts the words first that may need a sentence or a better note. It counts how often you forgot a word in its last 10 answers in each direction that you practise, and every answer counts, also a second one on the same day. Older answers don’t count, so a word that you have learned since moves down by itself.
+“Most missed”, in the list of cards, puts the words first that may need a sentence or a better note. It counts how often you forgot a word in its last 10 answers in each direction that you practise, and every answer counts, also a second one on the same day. Older answers don’t count, so a word that you have learned since moves down by itself. Archived words come last.
 
 ## The voice
 
