@@ -113,6 +113,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 /* A question that you only hear. The card is one face then, and opens into its two sides */
 .listening #card { grid-template-rows: auto 1fr 0fr }
 .listening #reply { display: none }
+#question { outline: 0 } /* only gets the focus from “Show word”, so that the keyboard goes on from here */
 #card .unseen [data-speak] { position: static; width: auto; height: auto; padding: 16px }
 #card .unseen svg { width: 96px; height: 96px }
 #card .unseen .link { left: 4px; right: auto; bottom: 7px; width: auto; height: auto; padding: 0 10px; font-size: 16px }

@@ -226,7 +226,9 @@ test('with Tab and Space you can press “Show word” and the speaker', async t
   await computer.key('Space');
   const { question, answer } = await computer.card();
   assert.deepEqual([question, answer], ['ten hrad', null]);
-  assert.equal(await computer.page.evaluate(() => document.activeElement.id), 'show');
+  assert.equal(await computer.page.evaluate(() => document.activeElement.id), 'question');
+  await computer.key('Enter');  // as when the key is held down
+  assert.equal((await computer.card()).answer, null);
   await computer.key('Space');
   assert.equal((await computer.card()).answer, 'castle');
 });

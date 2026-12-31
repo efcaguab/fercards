@@ -189,7 +189,7 @@ function hear(face) {
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else if (e.target.closest('[data-word]')) {
   showWord(round.card);
-  if (!e.detail) $('show').focus();  // pressed with a key, and the button that had the focus is gone
+  if (!e.detail) $('question').focus();  // pressed with a key, and the button that had the focus is gone
 } else show(); });
 click('show', show);
 click('forgot', () => answer(false));
