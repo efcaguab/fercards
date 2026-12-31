@@ -104,22 +104,24 @@ export function chooseFile(what = store.deck().id) {
   $('file').click();
 }
 
-let reading;  // the file that is being read for a new deck, or for its own decks. Closing the message about it forgets that
+let reading;  // the last file for a new deck, or with decks of its own. The window “Reading the file…” is about that one
 
 async function fileChosen() {
   const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
+  const wanted = () => id || (reading === file && $('reading').open);  // not after Cancel, Escape or Back
+  const say = text => { if (!id && $('new-deck').open) $('new-hint').textContent = text; else toast(text); };  // a message lies behind the window
   $('file').value = '';
   // A file can come late, such as from a cloud drive. Someone who has opened or closed a window by then has moved on.
-  if (!file || (!id && (reading || document.querySelector('dialog[open]') !== into))) return;
+  if (!file || (!id && ($('reading').open || document.querySelector('dialog[open]') !== into))) return;
   if (id) toast('Reading the file…');
   else { reading = file; $('reading').showModal(); }
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (!id && reading !== file) return;
+    if (!wanted()) return;
     if (decks) {
       const text = await restore(decks);
-      if (reading === file) openNew(decks[0].id);
-      toast(text);
+      if (!id && wanted()) openNew(decks[0].id);
+      say(text);
     } else if (!id) {
       if (!inWindow) openWindow();
       fill(file, cards, skipped);
@@ -128,9 +130,8 @@ async function fileChosen() {
       toast(report(await bringIn([withKnownIds({ id, cards })]), skipped));
     }
   } catch (e) {
-    const text = e.message || 'This file could not be read.';
-    if (!id && reading !== file && text !== NOT_STORED) return;
-    if (inWindow && reading === file) $('new-hint').textContent = text; else toast(text);
+    if (!wanted() && e.message !== NOT_STORED) return;
+    say(e.message || 'This file could not be read.');
   }
   if (reading === file) $('reading').close();
 }
@@ -159,7 +160,6 @@ $('new-name').addEventListener('input', drawCreate);
 click('new-file', () => chooseFile($('new-deck')));
 click('new-close', () => $('new-deck').close());
 click('reading-stop', () => $('reading').close());
-$('reading').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);
 click('ask-yes', deleteDeck);

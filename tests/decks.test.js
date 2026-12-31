@@ -228,13 +228,13 @@ test('Cancel while a file is being stored opens nothing, but still tells how it 
       }
       if (full) IDBObjectStore.prototype.put = function () { return this.add({ deck: 'x', id: 'x' }); };  // fails the second time
     }, full);
-    await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
-    await eventually(() => phone.page.evaluate(() => window.storing), true);
-    await phone.press('Cancel');
     await phone.inMenu('New deck');
     await phone.nameDeck('Bones');
+    await phone.choose(text, 'fercards.json', () => phone.press('Fill it from a file'));
+    await eventually(() => phone.page.evaluate(() => window.storing), true);
+    await phone.press('Cancel');
     await phone.page.evaluate(() => window.goOn());
-    await eventually(() => phone.message(), full ? 'This change could not be stored on the device. Is it full?' : '3 cards added, 0 updated.');
+    await eventually(async () => /3 cards added, 0 updated|could not be stored/.exec(await phone.form())?.[0], full ? 'could not be stored' : '3 cards added, 0 updated');
     assert(await phone.canPress('Create'), 'the window is still there, with its name');
   }
 });
