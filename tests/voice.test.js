@@ -174,6 +174,30 @@ test('an iPhone is silent until the first tap, wherever that is. Then the card i
   await eventually(() => phone.heard(), [(await phone.card()).question]);
 });
 
+test('a device can read only after a tap on the speaker, so that music goes on until then', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('Czech', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  const { question } = await phone.card(), voiceUsed = () => phone.page.evaluate(() => window.spoke);
+  await phone.tapCard();
+  await phone.answer(true);
+  await phone.press('Undo');
+  assert.deepEqual([await phone.heardAfterSound(), await voiceUsed()], [[], 0], 'also not an empty text');
+  await phone.press('Hear the Czech');
+  assert.deepEqual(await phone.heard(), [question]);
+});
+
+test('when a device reads by itself again, it starts with the card on the screen', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('Czech', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  const { question } = await phone.card();
+  assert.equal(await phone.switchReading(), true);
+  await eventually(() => phone.heard(), [question]);
+});
+
 // ---------- The sound ----------
 
 const sounds = phone => phone.page.evaluate(() => window.sounds.splice(0).length > 0);

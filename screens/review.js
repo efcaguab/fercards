@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import * as round from '../round.js';
 import { isNew } from '../schedule.js';
-import { canSpeak, speak, speakAfter, stop, waits } from '../speech.js';
+import { canSpeak, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { cardsADay, setting } from '../settings.js';
@@ -54,9 +54,9 @@ function drawCard(card, { known, missed, left, canUndo }) {
     $('reply').lang = 'en';
     $('reply').textContent = 'What’s on the other side?';
   }
-  // Read each side aloud once, as soon as it shows. The question may still be waiting then, and goes first.
+  // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
-  if (!unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread);
+  if (readsByItself() && !unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread);
   $('undo').disabled = !canUndo;
   $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
   $('show').hidden = card.shown;

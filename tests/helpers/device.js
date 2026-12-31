@@ -236,6 +236,12 @@ class Device {
     await this.tap(this.button(name, this.page.locator('nav')));
   }
   openDeck = name => this.inMenu(name);
+  // The switch in the menu. Returns whether it is on now.
+  async switchReading() {
+    if (await this.sees('Menu')) await this.press('Menu');
+    await this.tap(this.page.getByRole('switch', { name: 'Read aloud' }));
+    return await this.page.locator('#read-aloud').getAttribute('aria-checked') === 'true';
+  }
   // Makes a deck, maybe from a file: { file, called }. Returns what the window says if it stays open.
   async newDeck(name, { file, called = 'cards.zip' } = {}) {
     await this.inMenu('New deck');

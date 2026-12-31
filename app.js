@@ -1,9 +1,9 @@
 // Starts the app, and switches between the screens. What is on a screen is in the folder screens.
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { stop } from './speech.js';
+import { readByItself, readsByItself, stop } from './speech.js';
 import { openEditor } from './screens/form.js';
-import { $, click } from './screens/shared.js';
+import { $, click, toast } from './screens/shared.js';
 import * as decks from './screens/decks.js';
 import * as review from './screens/review.js';
 import * as words from './screens/words.js';
@@ -17,6 +17,7 @@ function draw() {
   if (!store.deck() && open !== 'settings') open = 'review';  // the others are about a deck
   for (const name in screens) $(name).hidden = name !== open;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === open);
+  $('read-aloud').setAttribute('aria-checked', readsByItself());
   decks.draw();
   screens[open].draw();
 }
@@ -32,6 +33,13 @@ document.addEventListener('click', e => {
   else if ('new' in button.dataset) decks.newDeck();
   else if ('add' in button.dataset) openEditor(null);
   else decks.chooseFile();
+});
+// Switched on, it reads the card on the screen at once.
+click('read-aloud', () => {
+  const on = !readsByItself();
+  readByItself(on);
+  toast(on ? 'Words are read as they appear.' : 'Tap the speaker to hear a word.');
+  draw();
 });
 // On a phone the open menu covers the whole screen, mostly see-through. So a tap next to it only closes it.
 click('tabs', () => $('tabs').hidePopover());
