@@ -1,8 +1,9 @@
 // The menu: one button on a phone, a row of tabs on a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device, eventually } from './helpers/device.js';
-import { answered, nouns, word } from './helpers/words.js';
+import { readFile } from 'node:fs/promises';
+import { device, eventually, website } from './helpers/device.js';
+import { answered, card, deckFile, nouns, word } from './helpers/words.js';
 
 test('on a phone, every screen has a menu button, which stays in sight', async t => {
   const phone = await device(t);
@@ -46,6 +47,35 @@ test('a tap next to the menu, its button or Escape closes it, and does nothing e
   assert(!await phone.keyboardIsUp());
 });
 
+// Chrome on an iPhone was seen without popovers. An element that relies on them then always shows.
+test('in a browser without popovers, the menu stays closed until you open it', async t => {
+  const site = await website(), html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  site.changed['index.html'] = html.replace(/ popover(target)?(="\w+")?(?=[ >])/g, '');  // such a browser ignores these
+  const phone = await device(t, { site, words: nouns(4) });
+  assert(!await phone.menuIsOpen());
+  const { height } = await phone.page.locator('main:visible').boundingBox();
+  assert.equal(height, phone.page.viewportSize().height, 'the card has the whole screen');
+  await phone.go('Cards');
+  assert.match(await phone.text(), /4 cards/);
+  assert(!await phone.menuIsOpen());
+  await phone.go('Review');
+  await phone.answer(true);
+  assert.equal(await phone.position(), '2 of 4');
+});
+
+test('with a keyboard, the open menu is the only thing that Tab reaches, and Escape goes back to its button', async t => {
+  const phone = await device(t, { words: nouns(4) }), focus = () => phone.page.evaluate(() => [document.activeElement.closest('nav, main')?.localName, document.activeElement.getAttribute('aria-label') ?? '']);
+  await phone.press('Menu');
+  for (let i = 0; i < 3; i++) {
+    await phone.key('Tab');
+    assert.equal((await focus())[0], 'nav');
+  }
+  await phone.key('Escape');
+  assert.deepEqual(await focus(), ['main', 'Menu']);
+  await phone.answer(true);
+  assert.equal(await phone.position(), '2 of 4');
+});
+
 test('turning the phone closes the menu, and shows the tabs above everything else', async t => {
   const phone = await device(t, { words: nouns(4) });
   await phone.press('Menu');
@@ -53,6 +83,19 @@ test('turning the phone closes the menu, and shows the tabs above everything els
   await eventually(() => phone.sees('Menu'), false);
   const tabs = await phone.button('Cards').boundingBox(), top = await phone.button('Edit').boundingBox();
   assert(tabs.y >= 0 && tabs.y + tabs.height <= top.y);
+});
+
+test('a file that comes late closes the menu', async t => {
+  const phone = await device(t, { words: nouns(4) });
+  await phone.go('Settings');
+  const chooser = phone.page.waitForEvent('filechooser');
+  await phone.press('Open a file');
+  await phone.press('Menu');
+  await (await chooser).setFiles({ name: 'deck.json', mimeType: 'application/json', buffer: Buffer.from(deckFile({ id: 'bones', settings: { name: { value: 'Bones', at: 1 } }, cards: [card('a', 'os', 'bone')] })) });
+  await eventually(async () => (await phone.card())?.deck, 'Bones');
+  assert(!await phone.menuIsOpen());
+  await phone.tapCard();
+  assert.notEqual((await phone.card()).answer, null, 'the first tap reaches the card');
 });
 
 test('a look at another screen leaves the card as it was', async t => {
