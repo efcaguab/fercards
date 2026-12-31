@@ -96,10 +96,12 @@ function answer(knew) {
   });
 }
 
+const ARCHIVED = 'Archived. It won’t be asked again.';
+
 // For a word that you know already. Undo brings it back.
 function archive() {
   return leave('gone', () => {
-    toast('Archived. It won’t be asked again.');
+    toast(ARCHIVED);
     return round.archive();
   });
 }
@@ -120,7 +122,7 @@ async function leave(how, change) {
 function undo() {
   if (moving || !round.canUndo()) return;
   stop();
-  untoast();  // it may say that the word is archived
+  untoast(ARCHIVED);
   save(round.undo());
 }
 

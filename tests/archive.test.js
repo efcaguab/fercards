@@ -115,7 +115,18 @@ test('Undo on the Review screen leaves alone what was archived or brought back i
   await phone.go('Review');
   await phone.key('z');  // the message has an Undo too
   assert.equal((await phone.card()).name, second.name);
-  assert(await phone.button('Undo').isDisabled());
+  await phone.key('z');
+  assert.equal((await phone.card()).name, second.name, 'nothing is left to take back');
+  assert.deepEqual(await archived(phone), []);
+});
+
+test('Undo on the Review screen leaves the message about a deleted card, with its own Undo', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.answer(true);
+  await phone.press('Edit');
+  await phone.inForm('Delete');
+  await phone.key('z');
+  assert.match(await phone.message(), /^Deleted/);
 });
 
 test('when all cards are archived, the app says so', async t => {
@@ -160,7 +171,7 @@ test('a file keeps what is archived, and a damaged mark is refused', async t => 
 });
 
 test('the buttons fit on the smallest phones', async t => {
-  for (const width of [320, 360]) {
+  for (const width of [320, 360, 375, 390]) {
     const phone = await device(t, { words: nouns(150), viewport: { width, height: 568 } });
     await phone.cardsADay(100);
     await phone.go('Review');
@@ -173,8 +184,8 @@ test('the buttons fit on the smallest phones', async t => {
     assert.deepEqual(await outside(), []);
     await phone.inForm('Archive');
     await phone.go('Cards');
-    await phone.sort('due');
-    await phone.tap(phone.page.locator('#rows button').last());
+    await phone.openWord('Archived');
+    assert.match(await phone.form(), /Unarchive/);
     assert.deepEqual(await outside(), []);
   }
 });

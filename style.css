@@ -160,7 +160,7 @@ dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
 dialog .plain { border-color: transparent; padding: 0 8px }
 #delete { margin-right: auto }
-@media (max-width: 359px) { #editor .buttons { gap: 4px } #editor .plain { padding: 0 4px } }
+@media (max-width: 389px) { #editor .buttons { gap: 4px } #editor .buttons button { font-size: 15px } #editor .plain { padding: 0 4px } }
 #new-deck h2, #ask h2, #new-file { overflow-wrap: anywhere }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }

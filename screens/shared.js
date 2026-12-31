@@ -33,7 +33,8 @@ export function toast(text, undoIt) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
 
-export const untoast = () => { $('toast').hidden = true; };
+// Hides that message, if it is the one that shows.
+export const untoast = text => { if ($('toast').firstElementChild.textContent === text) $('toast').hidden = true; };
 
 export const NOT_STORED = 'This change could not be stored on the device. Is it full?';
 export const save = promise => promise.catch(() => toast(NOT_STORED));
