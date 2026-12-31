@@ -140,6 +140,18 @@ test('an extra round goes on after a look at another deck', async t => {
   await phone.openDeck('Czech');
   assert.equal(await phone.left(), 4);
   assert(await phone.card());
+  // The same when the app is closed meanwhile, and each deck has its own.
+  await phone.openDeck('Bones');
+  await phone.importFile(mochi(...nouns(12).map(w => `${w.cs}|${w.en}`)));
+  await phone.cardsADay(5);
+  await phone.go('Review');
+  await phone.finish();
+  await phone.press('5 more cards');
+  for (let i = 0; i < 2; i++) await phone.answer(true);
+  await phone.reopen();
+  assert.deepEqual((await phone.decks()).map(d => d.left), [4, 3]);
+  await phone.openDeck('Czech');
+  assert.equal(await phone.position(), '7 of 10');
 });
 
 test('every screen opens at the top', async t => {

@@ -464,3 +464,27 @@ test('the file from before there were decks is left alone', async t => {
   assert.deepEqual([(await phone.stored()).length, github.words.length, github.writes], [3, 3, ['decks/czech.json']]);
   assert.equal(github.files['fercards.json'], older);
 });
+
+test('answers from another device take places in an extra round, also after closing the app', async t => {
+  const github = new GitHub(), phone = await device(t, { github, words: nouns(12) }), computer = await device(t, { github, computer: true });
+  await phone.cardsADay(5);
+  await phone.connect();
+  await phone.go('Review');
+  await phone.finish();
+  await phone.sync();
+  await computer.connect();
+  await computer.go('Review');
+  assert.match(await computer.text(), /Done for today/);
+  await phone.go('Review');
+  await phone.press('5 more cards');
+  await phone.answer(true);
+  await computer.press('5 more cards');
+  for (let i = 0; i < 2; i++) await computer.answer(true);
+  await computer.sync();
+  await phone.sync();
+  const answers = Object.keys(await phone.answers()).length;
+  await phone.go('Review');
+  assert.equal(await phone.position(), `${answers + 1} of 10`);
+  await phone.reopen();
+  assert.equal(await phone.position(), `${answers + 1} of 10`);
+});

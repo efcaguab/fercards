@@ -4,6 +4,7 @@
 // Which cards are left follows from the answers, see makeRound in schedule.js. That is worked out
 // again every time, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
+// Of that, only where an extra round began outlives closing the app.
 import * as store from './store.js';
 import { answer as stateAfter, answeredOn, available, cardKey, isArchived, makeRound, today } from './schedule.js';
 import { asked, cardsADay } from './settings.js';
@@ -14,30 +15,36 @@ import { asked, cardsADay } from './settings.js';
 //   read    the sides that were read aloud: { front: true, back: true }
 export let card;
 let day, deck;  // the day and the id of the deck that all of this is about
-const others = new Map();  // id → the same for the other decks that were open: { card, day, earlier, undos }
-let earlier;  // the cards that were answered that day before this round. A word comes only once in a round
-let undos;    // what can be taken back: [{ card, before }] for an answer, [{ card, archived: true }] for a word that was archived
+const others = new Map();  // id → the same for the other decks that were open: { card, day, undos }
+let undos;  // what can be taken back: [{ card, before }] for an answer, [{ card, archived: true }] for a word that was archived
 
 function start() {
   day = today();
   deck = store.deck()?.id;
-  earlier = new Set();
   card = null;
   undos = [];
 }
 start();
+
+// The extra rounds of a day, in every deck: { day, decks: { id: the cards that were answered that day before its round, by cardKey } }.
+// The answers don't tell where one round ended and the next began, so this is kept on the device.
+// It is only read when the app opens. A window that is open keeps its own round, because it may not have the answers from before another window's.
+const EXTRA = 'fercards-extra-rounds';
+const readExtra = () => JSON.parse(localStorage.getItem(EXTRA)) ?? { day: null, decks: {} };
+let extra = readExtra();
+const earlierIn = id => new Set(extra.day === today() ? extra.decks[id] : []);
 
 // How the round stands now, in numbers of cards: `known`, `missed` (still to be recalled), and `left`
 // (still to be asked). A card that was forgotten and is no longer asked, because its direction was switched
 // off or the word was archived, counts as done, because it took one of the day's places. Also brings up the next card, unless the one on the screen can stay.
 export function now() {
   if (deck !== store.deck()?.id) {
-    others.set(deck, { card, day, earlier, undos });
+    others.set(deck, { card, day, undos });
     deck = store.deck()?.id;
-    ({ card, day, earlier, undos } = others.get(deck) ?? {});
+    ({ card, day, undos } = others.get(deck) ?? {});
   }
   if (day !== today()) start();
-  const cards = makeRound(store.words, day, { size: cardsADay(), earlier, current: card, asked: asked() }), next = cards[0] ?? null;
+  const cards = makeRound(store.words, day, { size: cardsADay(), earlier: earlierIn(deck), current: card, asked: asked() }), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: {} };
   const missed = cards.filter(c => c.missed).length;
@@ -83,14 +90,19 @@ export function undo() {
 }
 
 export function another() {
-  earlier = new Set(answeredOn(store.words, today()).map(c => cardKey(c.id, c.dir)));
+  const now = today(), before = answeredOn(store.words, now).map(c => cardKey(c.id, c.dir));
+  extra = { day: now, decks: { ...(extra.day === now && extra.decks), [deck]: before } };
+  // Another window may have stored more meanwhile, for this deck or for others.
+  const stored = readExtra(), decks = stored.day === now ? stored.decks : {};
+  const both = [...new Set([...(decks[deck] ?? []), ...before])];
+  try { localStorage.setItem(EXTRA, JSON.stringify({ day: now, decks: { ...decks, [deck]: both } })); } catch {}  // on a full device, it lasts until the app closes
   undos = [];
 }
 
 // How many cards are left today in a deck, which may be another one.
 export function left(d) {
-  const its = d.id === deck ? { card, day, earlier } : others.get(d.id);
-  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), ...(its?.day === today() && { earlier: its.earlier, current: its.card }) }).length;
+  const its = d.id === deck ? { card, day } : others.get(d.id);
+  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), earlier: earlierIn(d.id), current: its?.day === today() ? its.card : null }).length;
 }
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.

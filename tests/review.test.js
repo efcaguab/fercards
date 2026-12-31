@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { answered, nouns, word } from './helpers/words.js';
+import { zip } from './helpers/zip.js';
+
+const mochi = (...lines) => zip(Object.fromEntries(lines.map((line, i) => [`Deck/id${i} - x.md`, line.replace('|', '\n---\n')])));
 
 // The text on the Czech or the English side of a card.
 const side = (card, language) => card.direction.startsWith(language) ? card.question : card.answer;
@@ -287,6 +290,72 @@ test('closing the app in the middle of a round changes nothing', async t => {
   assert.deepEqual(await phone.card(), next);
   const rest = await phone.finish();
   assert.deepEqual([rest.length, rest.at(-1).name, rest.at(-1).position], [5, forgotten.name, 'Missed: 1 left']);
+});
+
+test('closing the app in the middle of an extra round changes nothing', async t => {
+  const phone = await device(t, { words: nouns(45) });
+  for (const [first, half] of [['21 of 40', '31 of 40'], ['41 of 60', '51 of 60']]) {  // two extra rounds on one day
+    await phone.finish();
+    await phone.press('20 more cards');
+    await phone.reopen();
+    assert.equal(await phone.position(), first, 'also before its first answer');
+    const cards = [], forgotten = (await phone.card()).name;
+    for (let i = 0; i < 10; i++) {
+      cards.push(await phone.card());
+      await phone.answer(i > 0);
+    }
+    const next = await phone.card(), left = await phone.left();
+    assert.deepEqual([next.position, left], [half, 11], 'ten more, and the one that was forgotten');
+    await phone.reopen();
+    assert.deepEqual([await phone.card(), await phone.left()], [next, left]);
+    const rest = await phone.finish();
+    assert.deepEqual([rest.length, rest.at(-1).name], [11, forgotten]);
+    assert.equal(new Set([...cards, ...rest].map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice, apart from the forgotten one');
+    await phone.reopen();
+    assert.match(await phone.text(), /Done for today/);
+  }
+});
+
+test('an extra round that was begun yesterday doesn’t count today, also when the app was closed', async t => {
+  const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' });
+  await phone.finish();
+  await phone.press('20 more cards');
+  await phone.answer(true);
+  await phone.setDate('2027-01-11T00:10+01:00');
+  await phone.reopen();
+  assert.equal(await phone.position(), '1 of 20');
+  await phone.finish();
+  assert.match(await phone.text(), /Done for today/);
+});
+
+test('two windows side by side don’t disturb each other’s round, and both are right after opening again', async t => {
+  const one = await device(t, { computer: true, words: nouns(20) });
+  await one.newDeck('Bones', { file: mochi(...nouns(8).map(w => `${w.cs}|${w.en}`)) });
+  await one.cardsADay(5);
+  await one.openDeck('Czech');
+  await one.cardsADay(5);
+  await one.go('Review');
+  for (let i = 0; i < 2; i++) await one.answer(true);
+  await one.stored();
+  const two = await one.anotherWindow();
+  await two.finish();
+  await two.press('5 more cards');
+  assert.equal(await two.position(), '6 of 10');
+  for (let i = 0; i < 2; i++) await two.answer(true);
+  await two.stored();
+  // The first window doesn't know the answers from the second one yet. An extra round in another deck doesn't change that.
+  await one.openDeck('Bones');
+  await one.finish();
+  await one.press('5 more cards');
+  assert.deepEqual((await one.decks()).map(deck => deck.left), [3, 5]);
+  await one.openDeck('Czech');
+  assert.equal(await one.position(), '3 of 5');
+  await one.finish();
+  await one.press('5 more cards');
+  assert.equal(await one.position(), '6 of 10');
+  await one.reopen();
+  await two.reopen();
+  for (const window of [one, two]) assert.deepEqual((await window.decks()).map(deck => deck.left), [3, 5]);
 });
 
 test('a new day starts at midnight, also when the app stays open', async t => {
