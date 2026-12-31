@@ -40,7 +40,7 @@ kbd { display: none; font: 500 13px/1 system-ui, sans-serif; margin-left: 10px; 
 .menu { flex: none; width: 44px; padding: 8.5px; margin: 0 -8px 0 -10px; border: 0 }
 nav svg, .menu svg { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 nav { display: none }
-@media (max-width: 799px) {
+@media (max-width: 799.98px) {
   nav.open { display: block; position: fixed; inset: 0; z-index: 2; padding: calc(max(12px, env(safe-area-inset-top)) + 48px) 12px 12px; background: #0006; cursor: pointer; -webkit-tap-highlight-color: transparent }
   nav > div { width: 232px; max-height: 100%; overflow-y: auto; cursor: default; padding: 6px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 12px 40px #0003; transform-origin: 20px 0 }
   nav button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; font-size: 18px; text-align: left }
@@ -48,7 +48,7 @@ nav { display: none }
   nav b { margin-left: auto; font-weight: 500; color: var(--soft) }
   nav hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line) }
 }
-@media (max-width: 799px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 799.98px) and (prefers-reduced-motion: no-preference) {
   nav > div { animation: open .14s ease-out }
   @keyframes open { from { transform: scale(.92); opacity: 0 } }
 }
@@ -146,7 +146,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 /* History and settings */
 #history, #settings { max-width: 640px }
 #history > * + *, #settings > * + *, #deck-settings > * + * { margin-top: 14px }
-@media (max-width: 799px) {
+@media (max-width: 799.98px) {
   #history header, #settings header { position: sticky; z-index: 1; top: calc(-1 * max(12px, env(safe-area-inset-top))); display: flex; align-items: center; gap: 6px; margin-top: calc(-1 * max(12px, env(safe-area-inset-top))); padding: max(12px, env(safe-area-inset-top)) 0 8px; background: var(--bg) }
   #history h1, #settings h1 { font-size: 28px }
 }
