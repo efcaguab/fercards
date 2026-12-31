@@ -31,7 +31,9 @@ async function call(path, options = {}) {
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${settings.token}` },
   }).catch(offline);
   if (reply.ok) return reply.json().catch(offline);  // the connection can also drop halfway
-  throw problem(reply.status);
+  // After too many requests GitHub refuses for a while, often with the same number as for a wrong token. That passes by itself.
+  const text = await reply.text().catch(() => '');
+  throw problem(reply.status === 429 || reply.status === 403 && /rate limit/i.test(text) ? 'wait' : reply.status);
 }
 
 const pathOf = id => `decks/${id}.json`;
@@ -95,6 +97,7 @@ const REASONS = {
   404: 'Repository not found. Check its name, and that the token can reach it.',
   409: 'Another device was writing at the same time. Try again.',
   offline: 'No connection. Your changes are safe on this device and will sync later.',
+  wait: 'GitHub asks to wait for a while. Your changes are safe on this device and will sync later.',
   public: 'That repository is public, so anyone could read your cards. Make it private first.',
 };
 
@@ -137,16 +140,22 @@ export function soon() {
 
 const nameOf = repo => repo.toLowerCase();  // for GitHub, capitals make no difference
 
-export async function connect(repo, token) {
-  const before = settings;
-  await running;
+// From now on, or again, the sync is with this repository, about which nothing is known yet.
+function use(repository, isNew = false) {
+  settings = repository;
+  meeting = isNew;
   checked = false;
   seen = new Map();
-  settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
+}
+
+export async function connect(repo, token) {
+  await running;
+  const before = settings, now = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   // Connecting again, such as with a new token, is no first meeting.
-  meeting = nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '');
+  use(now, nameOf(now.repo) !== nameOf(localStorage.getItem(JOINED) ?? ''));
   await sync();
-  if (refused) { settings = before; return false; }
+  if (settings !== now) return false;  // disconnected meanwhile
+  if (refused) { use(before); return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
   localStorage.setItem(JOINED, nameOf(settings.repo));
   Object.assign(status, { on: true, repo: settings.repo });
@@ -154,9 +163,9 @@ export async function connect(repo, token) {
 }
 
 export function disconnect() {
-  if (settings) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
+  if (status.on) localStorage.setItem(JOINED, nameOf(status.repo));  // it may have been connected by an older version
   clearTimeout(timer);
-  settings = null;
+  use(null);
   localStorage.removeItem(KEY);
   Object.assign(status, { on: false, problem: '', stopped: false });
   onStatus();

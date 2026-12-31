@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
 import { answersIn, card, deckFile, file, nouns } from './helpers/words.js';
+import { zip } from './helpers/zip.js';
 
 const date = '2027-01-10T12:00+01:00';
 
@@ -209,8 +210,10 @@ test('a sync has only stopped when GitHub refuses', async t => {
   github.online = false;
   assert.match(await computer.sync(), /^No connection/);
   assert(!await computer.hasDot(), 'it goes on by itself');
-  github.online = true;
-  github.private = false;
+  github.online = github.limited = true;
+  assert.match(await computer.sync(), /^GitHub asks to wait for a while/);
+  assert(!await computer.hasDot(), 'and so does this');
+  github.limited = github.private = false;
   await computer.reopen();
   await eventually(() => computer.hasDot(), true);
   github.online = false;
@@ -226,6 +229,53 @@ test('a sync has only stopped when GitHub refuses', async t => {
   await computer.press('Disconnect');
   assert(!await computer.hasDot());
   assert.match(await computer.text(), /Sync with GitHub, optional[^]*Create a private repository/);
+});
+
+test('a wrong repository when connecting again changes nothing', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) }), computer = await device(t, { github, date, computer: true });
+  const names = async device => (await device.decks()).map(deck => deck.name);
+  await phone.connect();
+  await phone.newDeck('Bones', { file: zip({ 'Deck/femur - x.md': 'Femur\n---\nThigh bone' }) });
+  await phone.sync();
+  await computer.connect();
+  await computer.openDeck('Bones');
+  await computer.deleteDeck();
+  await computer.sync();
+  // The phone has not heard of that yet, because its sync has stopped.
+  github.private = false;
+  await phone.reopen();
+  await eventually(() => phone.hasDot(), true);
+  assert.match(await phone.connect({ repository: 'me/wrods' }), /^Repository not found/);
+  assert.match(await phone.sync(), /public/, 'it goes on with the repository from before, and checks again whether that is private');
+  github.private = true;
+  assert.match(await phone.sync(), /^Connected to me\/words/);
+  await computer.sync();
+  assert.deepEqual([await names(phone), await names(computer)], [['Czech'], ['Czech']], 'the deleted deck doesn’t come back');
+});
+
+test('disconnecting while it is connecting again really disconnects', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) }), handle = github.handle;
+  await phone.connect();
+  github.token = 'new';
+  assert.match(await phone.sync(), /no longer accepts/);
+  let go;
+  github.handle = async route => { await new Promise(next => { go = next; }); return handle.call(github, route); };
+  await phone.page.getByLabel('Token').fill('new');
+  await phone.press('Connect');
+  await eventually(() => Boolean(go), true);
+  await phone.press('Disconnect');
+  github.handle = handle;
+  go();
+  await eventually(() => phone.text(), /^(?![^]*Syncing…)/);
+  github.token = 'good';  // also if the one from before works again
+  const { length } = github.writes;
+  await phone.go('Review');
+  await phone.answer(true);
+  await phone.wait(60);
+  await phone.comeBack();
+  await phone.go('Settings');
+  assert.match(await phone.text(), /Sync with GitHub, optional[^]*Create a private repository/);
+  assert.equal(github.writes.length, length);
 });
 
 test('without a connection the app says so, and syncs later', async t => {
