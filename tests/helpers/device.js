@@ -158,9 +158,23 @@ class Device {
   zoom = () => this.page.evaluate(() => visualViewport.scale);  // 1 is the normal size
 
   text = () => this.page.locator('main:visible').innerText();
+  // Whether a text is on the part of the page that shows, and not hidden behind the header.
+  isInSight = text => this.page.locator('main:visible').getByText(text, { exact: true }).evaluate(el => {
+    const { top, bottom } = el.getBoundingClientRect(), header = el.closest('main').querySelector('header').getBoundingClientRect();
+    return top >= header.bottom && bottom <= innerHeight;
+  });
   message = async () => await this.page.locator('#toast').isVisible() ? this.page.locator('#toast span').innerText() : '';
   sees = async button => await this.button(button).count() > 0;
   canPress = button => this.button(button).isEnabled();  // or whether it is grey
+  // What the menu says. A phone has to open it for that.
+  async menu() {
+    if (!this.computer) await this.press('Menu');
+    const text = await this.page.locator('nav').innerText();
+    if (!this.computer) await this.key('Escape');
+    return text;
+  }
+  // Whether there is a dot on the button of the menu, or on Settings on a computer, to say that the sync has stopped.
+  hasDot = () => this.page.locator(this.computer ? 'nav [data-tab=settings]' : '.menu:visible').evaluate(el => getComputedStyle(el, '::after').content !== 'none');
   menuIsOpen = () => this.page.locator('nav').isVisible();
   openScreen = async () => (await this.page.locator('nav [aria-current]').textContent()).match(/[a-z]+/i)[0];  // as marked in the menu
 
@@ -292,7 +306,7 @@ class Device {
   }
   async deleteDeck() {
     await this.go('Settings');
-    await this.press('Delete deck');
+    await this.press('Delete this deck');
     await this.tap(this.page.getByRole('dialog').getByRole('button', { name: 'Delete' }));
   }
 
@@ -300,6 +314,16 @@ class Device {
     const chooser = this.page.waitForEvent('filechooser');
     await press();
     await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
+  }
+  // The same with a file that takes long to read. Returns what lets the app go on with it.
+  async slowFile(...how) {
+    await this.page.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = async function () { Blob.prototype.arrayBuffer = read; await new Promise(go => { window.goOn = go; }); return read.call(this); };
+    });
+    await this.choose(...how);
+    await eventually(() => this.page.evaluate(() => Boolean(window.goOn)), true);
+    return () => this.page.evaluate(() => { window.goOn(); delete window.goOn; });
   }
   // Reads a file with the Import button of the deck that is open. Without one, it makes a new deck with the file.
   // Returns the message about it.
@@ -333,10 +357,11 @@ class Device {
 
   // ---------- Sync ----------
 
-  // Fills in the form on the Settings screen. Returns what the screen says then.
+  // Fills in the form on the Settings screen, or only the token. Returns what the screen says then.
   async connect({ repository = 'me/words', token = 'good' } = {}) {
     await this.go('Settings');
-    await this.page.getByLabel('Repository').fill(repository);
+    if (await this.sees('Set it up')) await this.press('Set it up');
+    if (repository) await this.page.getByLabel('Repository').fill(repository);
     await this.page.getByLabel('Token').fill(token);
     await this.press('Connect');
     return this.syncResult();

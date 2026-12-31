@@ -39,8 +39,8 @@ What the app decides itself, all in `schedule.js`:
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
 - Each deck has its own rounds. The menu shows how many cards are left today in each.
-- A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. “Next round” gives as many again.
-- Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for “Next round”, and a new card can take that place.
+- A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. After “Done for today”, a button such as “20 more cards” gives another round.
+- Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for the next round, and a new card can take that place.
 - Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice belongs to the deck, so it syncs too.
 - Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.
 
@@ -83,6 +83,16 @@ The colours belong to the language that is chosen for a side, so a side without 
 ## The sound
 
 “Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with a side that is read aloud, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
+
+## Files
+
+“Save a file” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a file”, there and on the first screen, brings them back, on this device or another one. A Mochi export becomes a new deck that way, while “Import a file” adds its cards to the deck that is open. If a card is there already, the newest answers count, so opening a file twice does no harm.
+
+## The sync
+
+Connect the app to a private GitHub repository of your own on the Settings screen, and all your devices get the same decks, answers and settings. The app syncs when it opens, when you come back to it, and a quarter of a minute after your last change.
+
+When GitHub refuses, for example because the token has expired, the sync stops. The menu button gets a dot then, the menu says “Sync has stopped”, and the Settings screen asks for a new token. Your changes wait on the device until the sync works again. Without a connection there is no dot, because that solves itself.
 
 ## Put it online
 

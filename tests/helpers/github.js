@@ -1,4 +1,4 @@
-// Stands in for api.github.com. It has one repository, me/words, and one token that works: "good".
+// Stands in for api.github.com. It has one repository, me/words, and one token that works.
 import { createHash } from 'node:crypto';
 import { answered, asWords } from './words.js';
 
@@ -9,8 +9,10 @@ export class GitHub {
   files = {};          // path → text
   writes = [];         // the paths that devices wrote, in order
   reads = [];          // and the ones they read
+  token = 'good';
   private = true;
   online = true;
+  limited = false;     // whether there were too many requests
   beforeWrite = null;  // runs once, just before a device writes
 
   // The words of the first deck.
@@ -35,7 +37,8 @@ export class GitHub {
       headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
 
     if (request.method() === 'OPTIONS') return reply(200);
-    if (request.headers().authorization !== 'Bearer good') return reply(401);
+    if (this.limited) return reply(403, { message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' });
+    if (request.headers().authorization !== `Bearer ${this.token}`) return reply(401);
     if (path === 'me/words') return reply(200, { private: this.private });
     const paths = Object.keys(this.files), blob = path.match(/^me\/words\/git\/blobs\/(\w+)$/)?.[1];
     if (blob) {
