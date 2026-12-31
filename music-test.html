@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- A temporary page, not part of the app: which ways of reading aloud stop the music when a page runs from the home screen? -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Music test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<style>
+:root { color-scheme: light dark; }
+body { max-width: 520px; margin: auto; padding: 60px 16px 40px; font: 17px/1.45 system-ui, sans-serif; display: grid; gap: 12px; }
+h1 { font-size: 26px; margin: 0; } p { margin: 0; }
+button { font: inherit; min-height: 52px; padding: 8px 14px; border: 1.5px solid gray; border-radius: 10px; text-align: left; }
+.done { border-color: currentColor; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Does the voice stop the music?</h1>
+<p id="where"></p>
+<p>Turn silent mode off and play music in another app. Tap one button at a time. If the music stops, start it again before the next one.</p>
+<button data-type="auto">1. Voice only</button>
+<button data-type="ambient">2. Voice only, asking to share</button>
+<button data-type="transient">3. Voice only, asking as a short alert</button>
+<button data-type="ambient" data-sound="on">4. Sound first, then voice (the app today)</button>
+<button data-type="ambient" data-sound="off">5. Sound first, switched off, then voice</button>
+<p id="status" role="status"></p>
+<script>
+const $ = id => document.getElementById(id), synth = window.speechSynthesis, session = navigator.audioSession;
+synth?.getVoices();
+let audio = null, timer;
+
+function read() {
+  if (!synth) { $('status').textContent = 'This browser has no voice.'; return; }
+  const words = new SpeechSynthesisUtterance('Dobrý den, jak se máte?'), czech = synth.getVoices().find(v => v.localService && /^cs/i.test(v.lang));
+  words.lang = 'cs-CZ';
+  if (czech) words.voice = czech;
+  words.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) $('status').textContent = `The voice failed: ${e.error}`; };
+  synth.speak(words);
+}
+
+function beep() {
+  audio = new AudioContext();
+  audio.resume().catch(() => {});
+  const wave = audio.createOscillator(), volume = audio.createGain(), at = audio.currentTime;
+  wave.frequency.value = 784;
+  volume.gain.setValueAtTime(0.3, at);
+  volume.gain.exponentialRampToValueAtTime(0.0005, at + 0.3);
+  wave.connect(volume).connect(audio.destination);
+  wave.start(at);
+  wave.stop(at + 0.3);
+}
+
+const silence = async () => { const old = audio; audio = null; try { await old?.close(); } catch {} };
+
+for (const button of document.querySelectorAll('button')) button.onclick = () => {
+  clearTimeout(timer);
+  synth?.cancel();
+  silence();  // so that an earlier button can't change the result
+  if (session) session.type = button.dataset.type;
+  button.classList.add('done');
+  $('status').textContent = `Number ${button.textContent[0]}: is the music still playing?`;
+  if (!button.dataset.sound) return read();
+  synth?.speak(new SpeechSynthesisUtterance(''));  // during the tap, so that the voice may speak after it, as the app does
+  beep();
+  timer = setTimeout(async () => { if (button.dataset.sound === 'off') await silence(); read(); }, 500);
+};
+
+const version = navigator.userAgent.match(/Version\/([\d.]+)/)?.[1];
+$('where').textContent = (navigator.standalone ? 'Running from the home screen. ' : 'Not from the home screen yet: tap Share, then Add to Home Screen, and open it there. ')
+  + (version ? `Version ${version}. ` : '') + (session ? '' : 'This browser can’t ask to share.');
+</script>
+</body>
+</html>
