@@ -210,9 +210,23 @@ test('switched on with nothing to read, a later card is still read, also after a
 
 test('a browser without a voice has no switch for it', async t => {
   const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined })) });
-  await phone.press('Menu');
-  assert(await phone.sees('Settings'));
-  assert.equal(await phone.page.getByRole('switch').count(), 0);
+  const noSwitch = async () => {
+    await phone.press('Menu');
+    assert(await phone.sees('Settings'));
+    assert.equal(await phone.page.getByRole('switch').count(), 0);
+    await phone.key('Escape');
+  };
+  await noSwitch();
+  await phone.finish();
+  await phone.press('Next round');
+  await noSwitch();
+});
+
+test('a switch that can’t be stored says so, and stays as it was', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  assert.equal(await phone.switchReading(), true);
+  assert.match(await phone.message(), /could not be stored/);
 });
 
 // ---------- The sound ----------

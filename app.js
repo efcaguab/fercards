@@ -1,9 +1,9 @@
 // Starts the app, and switches between the screens. What is on a screen is in the folder screens.
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { canSpeak, readByItself, readsByItself, stop } from './speech.js';
+import { readByItself, readsByItself, stop } from './speech.js';
 import { openEditor } from './screens/form.js';
-import { $, click, toast } from './screens/shared.js';
+import { $, click, NOT_STORED, toast } from './screens/shared.js';
 import * as decks from './screens/decks.js';
 import * as review from './screens/review.js';
 import * as words from './screens/words.js';
@@ -19,7 +19,6 @@ function draw() {
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === open);
   $('read-aloud').setAttribute('aria-checked', readsByItself());
   decks.draw();
-  if (!canSpeak) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;  // with the line above it
   screens[open].draw();
 }
 
@@ -38,7 +37,7 @@ document.addEventListener('click', e => {
 // Switched on, it reads the card on the screen at once.
 click('read-aloud', () => {
   const on = !readsByItself();
-  readByItself(on);
+  try { readByItself(on); } catch { return toast(NOT_STORED); }
   toast(on ? 'Words are read as they appear.' : 'Tap the speaker to hear a word.');
   draw();
 });
