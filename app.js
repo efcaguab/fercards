@@ -25,6 +25,7 @@ function draw() {
 function go(to) {
   stop();
   open = to;
+  if (to === 'words') words.reset();
   draw();
   if (to === 'settings' && sync.status.stopped) $('sync-title').scrollIntoView(); else $(to).scrollTop = 0;
 }
