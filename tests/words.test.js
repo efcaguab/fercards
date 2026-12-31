@@ -169,7 +169,7 @@ for (const [way, close] of Object.entries(WAYS)) test(`closing the form with ${w
 
   await phone.openWord('ahoj');
   await phone.fill({ en: 'hello' });
-  for (let i = 0; i < 2; i++) {  // the second time matters for Escape
+  for (let i = 0; i < 2; i++) {
     await close(phone);
     assert.equal(await phone.question(), 'Save your changes?');
     await phone.key('Escape');  // back to the form
@@ -182,6 +182,27 @@ for (const [way, close] of Object.entries(WAYS)) test(`closing the form with ${w
   await phone.openWord('ahoj');
   await phone.fill({ en: 'hello' });
   await close(phone);
+  await phone.answerQuestion('Save');
+  assert.deepEqual([await phone.formIsOpen(), (await phone.rows())[0].en], [false, 'hello']);
+});
+
+test('in the question about a change, Enter saves it', async t => {
+  const computer = await device(t, { computer: true, words: [word('a', 'ahoj', 'hi')] });
+  await computer.go('Cards');
+  await computer.openWord('ahoj');
+  await computer.fill({ en: 'hello' });
+  await computer.key('Escape');
+  await computer.key('Enter');
+  assert.deepEqual([await computer.formIsOpen(), (await computer.rows())[0].en], [false, 'hello']);
+});
+
+test('when the browser closes the form by itself, a change is still asked about', async t => {
+  const phone = await device(t, { words: [word('a', 'ahoj', 'hi')] });
+  await phone.go('Cards');
+  await phone.openWord('ahoj');
+  await phone.fill({ en: 'hello' });
+  await phone.forceFormClosed();
+  await eventually(() => phone.question(), 'Save your changes?');
   await phone.answerQuestion('Save');
   assert.deepEqual([await phone.formIsOpen(), (await phone.rows())[0].en], [false, 'hello']);
 });

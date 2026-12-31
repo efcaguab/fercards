@@ -209,6 +209,7 @@ class Device {
   form = () => this.page.getByRole('dialog').innerText();
   formIsOpen = () => this.page.locator('#editor').isVisible();
   inField = field => this.page.getByRole('dialog').getByLabel(FIELDS[field]).inputValue();
+  forceFormClosed = () => this.page.evaluate(() => document.getElementById('editor').close());  // as Android may do when Back is pressed twice
   tapBesideForm = async () => { const { width, height } = this.page.viewportSize(); await this.page.mouse.click(width / 2, height - 3); };
   // The question about a change that isn't saved, or '' when there is none. It lies over the form.
   question = async () => await this.page.locator('#unsaved').isVisible() ? this.page.locator('#unsaved h2').innerText() : '';

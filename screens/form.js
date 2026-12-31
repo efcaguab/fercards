@@ -28,6 +28,7 @@ export function openEditor(id) {
     return `<p><strong>${DIRECTION[dir]}</strong><br>${past}</p>`;
   }).join('');
   drawSave();
+  closing = false;
   $('editor').showModal();
   $('editor').scrollTop = 0;
   if (!w) $('front').focus(); else document.activeElement.blur();
@@ -50,7 +51,7 @@ function saveWord() {
   const text = typed();
   if (!text) return false;
   if (editing) {
-    $('editor').close();
+    close();
     save(store.edit(editing, text));
     return true;
   }
@@ -62,18 +63,25 @@ function saveWord() {
   return true;
 }
 
+let closing = false;  // true when the app closes the window itself
+function close() {
+  closing = true;
+  $('editor').close();
+}
+
 // Every way to close the window goes through here, so that a change is never lost without a question.
 function leave() {
-  if (!changed()) return $('editor').close();
+  if (!changed()) return close();
   $('unsaved-title').textContent = editing ? 'Save your changes?' : 'Add this card?';
   $('unsaved-yes').textContent = editing ? 'Save' : 'Add';
   $('unsaved-no').textContent = editing ? 'Don’t save' : 'Don’t add';
   $('unsaved').showModal();
+  $('unsaved-yes').focus();  // so that Enter keeps the change
 }
 
 function answerUnsaved(yes) {
   $('unsaved').close();
-  if (!yes || saveWord()) $('editor').close();
+  if (!yes || saveWord()) close();
 }
 
 // Calls act() after a tap next to a window. It has to begin there too, so that selecting text can't do it.
@@ -92,7 +100,7 @@ function archiveWord() {
   const text = typed(), word = editing, value = !isArchived(word);
   if (!text) return;
   const isChanged = changed();
-  $('editor').close();
+  close();
   if (isChanged) save(store.edit(word, text));
   save(store.archive(word, value));
   toast(value ? `Archived “${text.front}”. It won’t be asked again.` : `“${text.front}” will be asked again`, () => save(store.archive(word, !value)));
@@ -100,7 +108,7 @@ function archiveWord() {
 
 function deleteWord() {
   const word = store.cardsIn(deck).get(editing.id) ?? editing;  // a sync may have brought news
-  $('editor').close();
+  close();
   save(store.remove(word));
   toast(`Deleted “${word.front}”`, () => save(store.restore(word)));
 }
@@ -122,6 +130,11 @@ click('unsaved-yes', () => answerUnsaved(true));
 click('unsaved-no', () => answerUnsaved(false));
 besideIt($('editor'), leave);
 besideIt($('unsaved'), () => $('unsaved').close());
-// The Escape key. A browser can close the window without a `cancel` event when Escape is pressed again, so stop the key itself.
-$('editor').addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); leave(); } });
-$('editor').addEventListener('cancel', e => { e.preventDefault(); leave(); });  // such as the Back button on Android
+// The Escape key, and the Back button on Android. When one is used again, a browser may close the window without
+// asking the app first. What was typed is still in the boxes then, so open it again with the question.
+$('editor').addEventListener('cancel', e => { e.preventDefault(); leave(); });
+$('editor').addEventListener('close', () => {
+  if (closing || $('editor').open || !changed()) return;
+  $('editor').showModal();
+  leave();
+});
