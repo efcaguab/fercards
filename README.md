@@ -56,6 +56,10 @@ Archive a word that you know already, or don't want to be asked any more. It is 
 
 An archived word stays on the Cards screen, in grey. Open it and tap “Unarchive” to have it asked again. This syncs like a setting: the newest choice wins, apart from changes to the text.
 
+## Difficult words
+
+“Most missed”, in the list of cards, puts the words first that may need a sentence or a better note. It counts how often you forgot a word in its last 10 answers in each direction that you practise, and every answer counts, also a second one on the same day. Older answers don’t count, so a word that you have learned since moves down by itself. Archived words come last.
+
 ## The voice
 
 On the Settings screen you choose a language for the front and one for the back, or none. A side with a language is read aloud as soon as it shows, and its speaker button repeats that. An iPhone stays silent until the first tap after the app opens, so the question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a voice for the language the app stays silent, and the speaker button says so.

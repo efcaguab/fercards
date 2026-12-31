@@ -46,6 +46,8 @@ test('the number of cards left, the list, the form and History are about the dir
   assert.equal(await computer.left(), 2);
   await computer.go('Cards');
   assert.deepEqual((await computer.rows()).map(row => row.when), ['Last reviewed 3 months ago, due now', 'Not reviewed yet']);
+  await computer.sort('Most missed');
+  assert.deepEqual((await computer.rows()).map(row => row.when), ['Missed 0 of the last 3, due now', 'Not reviewed yet']);
   await computer.openWord('ano');
   assert.match(await computer.form(), /Front first\s+Knew it 9 days ago, switched off now. 1 review[^]*Back first\s+Not reviewed yet/);
   await computer.press('Close');

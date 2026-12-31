@@ -89,6 +89,15 @@ test('an archived word stays in the list, and can be brought back with its answe
   assert.equal((await phone.card()).name, 'a f');
 });
 
+test('archived words come last in “Most missed”', async t => {
+  const phone = await device(t, { date, words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-01': false, '2027-01-02': false }) }), word('b', 'ano', 'yes', { f: answered({ '2027-01-01': true }) }), word('c', 'ne', 'no')] });
+  await phone.go('Cards');
+  await phone.sort('Most missed');
+  assert.deepEqual(await phone.list(), ['ahoj', 'ano', 'ne']);
+  await archiveInForm(phone, 'ahoj');
+  assert.deepEqual((await phone.rows()).map(({ cs, when }) => [cs, when.split(',')[0]]), [['ano', 'Missed 0 of the last 1'], ['ne', 'Not reviewed yet'], ['ahoj', 'Archived']]);
+});
+
 test('Undo in the message takes archiving back, and typed changes are saved', async t => {
   const phone = await device(t, { words: nouns(2) });
   await phone.go('Cards');
