@@ -194,7 +194,7 @@ addEventListener('keydown', e => {
     z: undo, Z: undo,
   }[e.key];
   if (!act || !store.words.size) return;
-  if (e.key === ' ' && tabbed && e.target.matches('nav button, .more')) return;  // someone who goes there with Tab wants to press it
+  if (e.key === ' ' && tabbed && e.target.matches('nav button, #between button')) return;  // someone who goes there with Tab wants to press it
   e.preventDefault();
   if (!e.repeat) act();
 });

@@ -151,6 +151,21 @@ test('when all cards are archived, the app says so, and shows the way to them', 
   assert(await phone.card());
 });
 
+test('with Tab and Space, a button after a round does what it says', async t => {
+  const computer = await device(t, { computer: true, words: nouns(2) }), tabTo = async name => {
+    for (let i = 0; i < 20 && !await computer.button(name).evaluate(el => el === document.activeElement); i++) await computer.key('Tab');
+  };
+  await computer.press('Archive');
+  await computer.press('Archive');
+  await tabTo('Undo last');
+  await computer.key(' ');
+  await eventually(async () => (await archived(computer)).length, 1);
+  await computer.press('Archive');
+  await tabTo('See the cards');
+  await computer.key(' ');
+  assert.equal(await computer.openScreen(), 'Cards');
+});
+
 test('archiving syncs, and a change of the text on another device doesn’t undo it', async t => {
   const github = new GitHub(), phone = await device(t, { github, words: nouns(3) }), computer = await device(t, { github, computer: true });
   await phone.connect();

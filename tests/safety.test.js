@@ -115,6 +115,28 @@ test('when a change has to be stored a second time, a newer one stays', async t 
   assert.equal((await phone.stored())[0].note, 'newer');
 });
 
+test('what you type in a card that could not be stored is not lost when the app reads its cards again', async t => {
+  for (const button of ['Save', 'Archive']) {
+    const phone = await device(t, { words: nouns(1) });
+    await phone.page.evaluate(() => { const { put } = IDBObjectStore.prototype; window.makeRoom = () => { IDBObjectStore.prototype.put = put; }; IDBObjectStore.prototype.put = function () { return this.add({ deck: 'czech', id: 'w0' }); }; });
+    await phone.go('Add a card');
+    await phone.fill({ cs: 'pes', en: 'dog' });
+    await phone.inForm('Add');
+    await phone.press('Close');
+    await eventually(() => phone.message(), /could not be stored/);
+    await phone.go('Cards');
+    await phone.openWord('pes');
+    await phone.fill({ en: 'hound' });
+    await phone.leave();
+    await phone.page.evaluate(() => window.makeRoom());
+    await phone.comeBack();
+    await eventually(() => phone.list(), ['ten hrad']);
+    await phone.inForm(button);
+    await eventually(async () => (await phone.stored()).find(w => w.cs === 'pes')?.en, 'hound');
+    assert.deepEqual(await phone.list(), ['ten hrad', 'pes'], button);
+  }
+});
+
 test('when a file can’t be stored, the app says so', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.page.evaluate(() => { IDBObjectStore.prototype.put = function () { return this.add({ deck: 'czech', id: 'w0' }); }; });  // fails, because w0 is there

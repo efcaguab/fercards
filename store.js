@@ -183,19 +183,20 @@ export function add(deck, text) {
 }
 // These take a card, which may have changed meanwhile, or at least its `deck` and `id`.
 const current = w => cardsOf(w.deck).get(w.id);
-// If the card was deleted meanwhile, on another device, it comes back as it was in `w`. The new time is later than that one,
-// also when the clocks differ.
+// The time for a new text: later than the one it replaces, also when the clocks of two devices differ.
+const textTime = w => Math.max(Date.now(), (current(w)?.changed ?? 0) + 1);
+// A card that is gone by now, because another device deleted it or this one couldn't store it, comes back as it is in `w`.
 export function edit(w, text) {
   const now = current(w);
-  return put([{ ...(now.deleted ? w : now), ...text, changed: Math.max(Date.now(), (now.changed ?? 0) + 1) }], 'user');
+  return put([{ ...(now && !now.deleted ? now : w), ...text, changed: textTime(w) }], 'user');
 }
 export const setState = (w, dir, state) => put([{ ...current(w), [dir]: state }], 'user');
 export function archive(w, value) {
   const now = current(w);
   return put([{ ...now, archived: { value, at: Math.max(Date.now(), (now.archived?.at ?? 0) + 1) } }], 'user');
 }
-export const remove = ({ deck, id }) => put([{ deck, id, deleted: true, changed: Date.now() }], 'user');
-export const restore = w => put([{ ...w, changed: Date.now() }], 'user');
+export const remove = w => put([{ deck: w.deck, id: w.id, deleted: true, changed: textTime(w) }], 'user');
+export const restore = w => put([{ ...w, changed: textTime(w) }], 'user');
 
 // Two copies of the same card: the newest text wins, and separately for each
 // direction the newest answer wins, and the newest choice to archive it or not. Answers from before the winner's first one
