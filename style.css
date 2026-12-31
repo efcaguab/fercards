@@ -159,8 +159,15 @@ dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); 
 dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
 dialog .plain { border-color: transparent; padding: 0 8px }
-#delete { margin-right: auto }
-@media (max-width: 389px) { #editor .buttons { gap: 4px } #editor .buttons button { font-size: 15px } #editor .plain { padding: 0 4px } }
+/* Close and Save stay in sight above the keyboard, also when the window scrolls */
+#editor { padding: 0 20px 12px; scroll-padding-top: 76px }
+#editor header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 8px; margin: 0 -20px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line) }
+#editor h2 { font-size: 18px; text-align: center; overflow-wrap: anywhere }
+#editor .plain { display: flex; align-items: center; gap: 8px }
+#editor svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#close { justify-self: start } #save { justify-self: end }
+#rare { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
+#rare button { margin: 0 -8px }
 #new-deck h2, #ask h2, #new-file { overflow-wrap: anywhere }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }

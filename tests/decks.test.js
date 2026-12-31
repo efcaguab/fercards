@@ -18,10 +18,10 @@ test('a new deck only needs a name, and reads nothing aloud', async t => {
   assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Bones', left: 0, open: true }]);
   assert.match(await phone.text(), /Bones\s+This deck has no cards yet/);
   await phone.press('Add a card');
-  assert.match(await phone.form(), /^Add to Bones/);
+  assert.match(await phone.form(), /Add to Bones/);
   await phone.fill({ cs: 'ten femur', en: 'thigh bone' });
   await phone.heard();
-  await phone.press('Save');
+  await phone.inForm('Add');
   await phone.press('Close');
   assert.equal((await phone.card()).deck, 'Bones');
   assert.match((await phone.card()).question, /femur|thigh/);
@@ -239,9 +239,10 @@ test('when the open deck is deleted elsewhere, another one shows, and the form s
   github.files[path] = JSON.stringify(gone);
   await phone.comeBack();
   await eventually(() => names(phone), ['Czech']);
-  await phone.press('Save');
+  await phone.inForm('Add');
   assert.match(await phone.form(), /deleted on another device/);
   await phone.press('Close');
+  await phone.answerQuestion('Don’t add');
   assert.equal((await phone.card()).deck, 'Czech');
   assert.equal((await phone.cards()).length, 3);
 });

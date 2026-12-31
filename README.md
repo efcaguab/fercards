@@ -50,6 +50,10 @@ The app stores your answers, and works out every due date again from them when i
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. The border turns green or red once letting go counts; before that the card goes back. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
+## Changing a card
+
+“Edit” above a card, or a tap on a row in Cards, opens a window with its text and history. Close and Save are at the top, where the keyboard of a phone doesn’t cover them. Save is grey until something has changed. Closing with a change that isn’t saved asks what to do with it, also with a tap next to the window or the Escape key.
+
 ## Archiving
 
 Archive a word that you know already, or don't want to be asked any more. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. A word without any answers yet has “Archive” above its card, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other words, it is in the window to edit the card.
