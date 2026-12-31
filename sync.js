@@ -12,7 +12,8 @@ let meeting = false;  // whether this device still has to meet the others
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
-export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '' };
+// `stopped` is true when GitHub refuses, so that the sync only goes on once you do something about it.
+export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '', stopped: false };
 let onStatus = () => {};
 export const watch = fn => { onStatus = fn; };
 
@@ -24,7 +25,7 @@ const problem = code => Object.assign(new Error(), { code });
 const offline = () => { throw problem('offline'); };
 
 async function call(path, options = {}) {
-  if (!settings) throw problem('stopped');  // disconnected meanwhile
+  if (!settings) throw problem('disconnected');  // meanwhile
   const reply = await fetch(`https://api.github.com/repos/${settings.repo}${path && `/${path}`}`, {
     cache: 'no-store', ...options,
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${settings.token}` },
@@ -87,13 +88,14 @@ async function once() {
 }
 
 const BUSY = [409, 422];  // another device wrote in between: a file changed, or is new
+const REFUSED = [401, 403, 404, 'public'];
 const REASONS = {
-  401: 'GitHub no longer accepts the token. It may have expired. Make a new one and connect again.',
+  401: 'GitHub no longer accepts the token. It may have expired. Make a new one and paste it below.',
   403: 'GitHub refused. The token needs “Contents: read and write” for this repository.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   409: 'Another device was writing at the same time. Try again.',
   offline: 'No connection. Your changes are safe on this device and will sync later.',
-  public: 'That repository is public, so anyone could read your words. Make it private first.',
+  public: 'That repository is public, so anyone could read your cards. Make it private first.',
 };
 
 export function sync() {
@@ -109,14 +111,15 @@ export function sync() {
         problems = await once();
         if (![...problems.values()].some(e => BUSY.includes(e.code))) break;
       }
-      if (!settings) throw problem('stopped');
-      refused = false;
+      if (!settings) throw problem('disconnected');
+      refused = status.stopped = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
       if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
       refused = true;
-      status.problem = e.code === 'stopped' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
+      if (REFUSED.includes(e.code)) status.stopped = status.on;  // after another problem, such as no connection, it is as it was before
+      status.problem = e.code === 'disconnected' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
     }
     status.busy = false;
     running = null;
@@ -155,6 +158,6 @@ export function disconnect() {
   clearTimeout(timer);
   settings = null;
   localStorage.removeItem(KEY);
-  Object.assign(status, { on: false, problem: '' });
+  Object.assign(status, { on: false, problem: '', stopped: false });
   onStatus();
 }

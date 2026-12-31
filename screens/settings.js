@@ -57,13 +57,16 @@ export function draw() {
   drawGenders();
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
-  const { on, repo, busy, last, problem } = sync.status;
+  const { on, repo, busy, last, problem, stopped } = sync.status, when = new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  $('sync-title').textContent = stopped ? 'Sync has stopped' : 'Sync with GitHub, optional';
   $('sync-status').hidden = !on && !busy && !problem;
-  $('sync-status').textContent = busy ? 'Syncing…' : problem || `Connected to ${repo}. Last synced ${new Date(last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`;
-  $('sync-now').hidden = $('sync-off').hidden = !on;
-  $('sync-now').disabled = busy;
-  $('sync-form').hidden = on;
+  $('sync-status').textContent = busy ? 'Syncing…' : problem ? `${problem}${on && last ? ` The last sync was on ${when}.` : ''}` : `Connected to ${repo}. Last synced ${when}.`;
+  if (stopped && $('sync-form').hidden) $('sync-repo').value = repo;  // so that it only needs a new token
+  $('sync-form').hidden = on && !stopped;
+  $('sync-form').classList.toggle('again', on);
   $('connect').disabled = busy;
+  $('sync-now').parentElement.hidden = !on;
+  $('sync-now').disabled = busy;
 }
 
 async function connectSync(event) {

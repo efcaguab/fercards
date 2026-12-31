@@ -126,22 +126,22 @@
   <h2>All decks</h2>
   <p>Your cards, answers and settings are stored on this device only. Save a file now and then as a backup, or to move everything to another device. It has all your decks, with their settings.</p>
   <div class="buttons"><button id="export" type="button">Save a file</button></div>
-  <h2>Sync with GitHub, optional</h2>
+  <h2 id="sync-title"></h2>
   <p id="sync-status"></p>
-  <div class="buttons">
-    <button id="sync-now" type="button">Sync now</button>
-    <button id="sync-off" type="button">Disconnect</button>
-  </div>
-  <form id="sync-form">
-    <p>Keeps your phone and computer the same through a private repository on your GitHub. Connect each device once.</p>
+  <form id="sync-form" hidden>
+    <p class="first">Keeps your phone and computer the same through a private repository on your GitHub. Connect each device once.</p>
     <ol>
-      <li><a href="https://github.com/new?name=fercards-data&visibility=private" target="_blank" rel="noopener">Create a private repository</a> for the words, separate from the app’s.</li>
-      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Fercards&contents=write&expires_in=366" target="_blank" rel="noopener">Create a token</a>. Choose “Only select repositories” and pick only that one. “Contents” should say “Read and write”.</li>
+      <li class="first"><a href="https://github.com/new?name=fercards-data&visibility=private" target="_blank" rel="noopener">Create a private repository</a> for the words, separate from the app’s.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Fercards&contents=write&expires_in=366" target="_blank" rel="noopener">Create a token</a>. Choose “Only select repositories” and pick only the one for your cards. “Contents” should say “Read and write”.</li>
     </ol>
     <label>Repository <input id="sync-repo" placeholder="your-name/fercards-data" required autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <label>Token <input id="sync-token" type="password" placeholder="github_pat_…" required autocomplete="off"></label>
     <button id="connect" type="submit">Connect</button>
   </form>
+  <div class="buttons">
+    <button id="sync-now" type="button">Sync now</button>
+    <button id="sync-off" type="button">Disconnect</button>
+  </div>
 </main>
 
 <nav id="tabs" popover><div>
@@ -152,7 +152,7 @@
   <button type="button" data-tab="words" data-needs-deck><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Cards</button>
   <button type="button" data-add data-needs-deck><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a card</button>
   <button type="button" data-tab="history" data-needs-deck><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>History</button>
-  <button type="button" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5"/></svg>Settings</button>
+  <button type="button" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5"/></svg><span>Settings <small>Sync has stopped</small></span></button>
 </div></nav>
 
 <dialog id="editor" aria-labelledby="editor-title">

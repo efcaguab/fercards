@@ -23,6 +23,13 @@ export function draw() {
   for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
 }
 
+// When the sync has stopped, the button of the menu has a dot, and there is a line under Settings.
+export function drawSync() {
+  const { stopped } = sync.status;
+  document.body.classList.toggle('sync-stopped', stopped);
+  for (const button of document.querySelectorAll('.menu')) button.setAttribute('aria-label', stopped ? 'Menu, sync has stopped' : 'Menu');
+}
+
 // ---------- A new deck ----------
 
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }

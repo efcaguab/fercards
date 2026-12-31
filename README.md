@@ -84,6 +84,12 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 “Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with a side that is read aloud, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
 
+## The sync
+
+Connect the app to a private GitHub repository of your own on the Settings screen, and all your devices get the same decks, answers and settings. The app syncs when it opens, when you come back to it, and a quarter of a minute after your last change.
+
+When GitHub refuses, for example because the token has expired, the sync stops. The menu button gets a dot then, the menu says “Sync has stopped”, and the Settings screen asks for a new token. Your changes wait on the device until the sync works again. Without a connection there is no dot, because that solves itself.
+
 ## Put it online
 
 Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari and follow the steps on the screen.

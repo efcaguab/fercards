@@ -21,7 +21,12 @@ function draw() {
   screens[open].draw();
 }
 
-function go(to) { stop(); open = to; draw(); $(to).scrollTop = 0; }
+function go(to) {
+  stop();
+  open = to;
+  draw();
+  if (to === 'settings' && sync.status.stopped) $('sync-title').scrollIntoView(); else $(to).scrollTop = 0;
+}
 
 // These buttons are in the menu, and some also on a screen.
 document.addEventListener('click', e => {
@@ -42,7 +47,7 @@ store.onChange(by => {
   if (by === 'open') go('review'); else draw();
   if (by === 'user') sync.soon();
 });
-sync.watch(() => { if (open === 'settings') settingsScreen.draw(); });
+sync.watch(() => { decks.drawSync(); if (open === 'settings') settingsScreen.draw(); });
 
 let failed = false;  // the words couldn't be opened
 

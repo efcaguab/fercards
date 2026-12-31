@@ -161,14 +161,71 @@ test('connecting says what is wrong, and then nothing is sent or remembered', as
   assert.match(await phone.connect({ token: 'wrong' }), /no longer accepts the token/);
   assert.match(await phone.connect({ repository: 'me/other' }), /Repository not found/);
   github.private = false;
-  assert.match(await phone.connect(), /public, so anyone could read your words/);
+  assert.match(await phone.connect(), /public, so anyone could read your cards/);
   assert.deepEqual(github.files, {});
   github.files['decks/cards.json'] = '{}';
-  assert.match(await phone.connect(), /public, so anyone could read your words/);
+  assert.match(await phone.connect(), /public, so anyone could read your cards/);
   assert.equal(github.writes.length, 0);
   await phone.reopen();
   await phone.go('Settings');
   assert(await phone.sees('Connect') && !await phone.sees('Sync now'));
+});
+
+test('when the token has expired, every screen has a sign, and a new one goes on where it was', async t => {
+  const github = new GitHub(), phone = await device(t, { github, date, words: nouns(3) });
+  await phone.connect();
+  assert.doesNotMatch(await phone.text(), /Create a token/);
+  github.token = 'new';
+  await phone.go('Review');
+  assert(!await phone.hasDot());
+  const { name } = await phone.card();
+  await phone.answer(true);
+  await phone.comeBack();
+  await eventually(() => phone.hasDot(), true);
+  for (const screen of ['Cards', 'History']) {
+    await phone.go(screen);
+    assert(await phone.hasDot(), screen);
+  }
+  assert.match(await phone.menu(), /Settings\s+Sync has stopped/);
+
+  // Settings opens there, and only asks for the token.
+  await phone.go('Settings');
+  assert(await phone.isInSight('Sync has stopped'));
+  assert.match(await phone.text(), /Sync has stopped\s+GitHub no longer accepts the token. It may have expired. Make a new one and paste it below. The last sync was on 10 Jan 2027/);
+  assert.doesNotMatch(await phone.text(), /Create a private repository/);
+  assert.match(await phone.connect({ repository: '', token: 'wrong' }), /no longer accepts/);
+  assert.match(await phone.connect({ repository: '', token: 'new' }), /^Connected to me\/words/);
+  assert(!await phone.hasDot());
+  assert.doesNotMatch(await phone.menu(), /stopped/);
+  assert.deepEqual(answersIn(github.words), { [name]: [true] });
+});
+
+test('a sync has only stopped when GitHub refuses', async t => {
+  const github = new GitHub(), computer = await device(t, { github, computer: true, words: nouns(3) });
+  await computer.connect({ token: 'wrong' });
+  assert(!await computer.hasDot(), 'it hasn’t started yet');
+  assert.match(await computer.text(), /Create a private repository/);
+  await computer.connect();
+  github.online = false;
+  assert.match(await computer.sync(), /^No connection/);
+  assert(!await computer.hasDot(), 'it goes on by itself');
+  github.online = true;
+  github.private = false;
+  await computer.reopen();
+  await eventually(() => computer.hasDot(), true);
+  github.online = false;
+  assert.match(await computer.sync(), /^No connection/);
+  assert(await computer.hasDot(), 'without a connection, nothing has changed about that');
+  github.online = github.private = true;
+  assert.match(await computer.sync(), /^Connected/);
+  assert(!await computer.hasDot());
+
+  github.token = 'new';
+  await computer.sync();
+  assert(await computer.hasDot());
+  await computer.press('Disconnect');
+  assert(!await computer.hasDot());
+  assert.match(await computer.text(), /Sync with GitHub, optional[^]*Create a private repository/);
 });
 
 test('without a connection the app says so, and syncs later', async t => {
