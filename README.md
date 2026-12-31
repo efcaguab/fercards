@@ -60,9 +60,9 @@ A side with a language is read as soon as it shows. “Read aloud” in the menu
 
 ## Listen first
 
-With “Listen first” on the Settings screen, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one black face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
+With “Listen first” on the Settings screen, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
 
-Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: when “Read aloud” is off, without a voice, when the voice fails, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode.
+Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: when “Read aloud” is off, without a voice, when the voice fails or doesn't start within two seconds, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode. While a word is hidden, it is read again when you come back to its card.
 
 Knowing a word by ear counts the same as knowing it by sight. The setting belongs to the deck, and is off until you switch it on.
 

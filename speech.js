@@ -60,7 +60,7 @@ function byQuality(language) {
 // can't be read, so that nobody has to ask again. Until then it is waiting: for the one before it, a pause, or the first tap.
 // Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
 // of another language would teach the wrong sounds.
-let waiting = [];
+let waiting = [], turn = 0;  // `turn` is another number after every stop()
 // What is being read. The style sheet has to know that too, for the waves of the speaker.
 let reading = null;
 function setReading(words) {
@@ -72,6 +72,7 @@ export function speak(texts, failed = () => {}) {
   if (!synth) return failed();
   stop();
   waiting = texts;
+  const mine = turn;
   const settled = t => { waiting = waiting.filter(other => other !== t); t.done?.(); };
   const none = !synth.getVoices().length;
   if (!tapped) {
@@ -91,7 +92,7 @@ export function speak(texts, failed = () => {}) {
     words.onend = ended;
     words.onerror = ({ error }) => {
       ended();
-      if (['canceled', 'interrupted'].includes(error)) return;  // from stop()
+      if (mine !== turn || ['canceled', 'interrupted'].includes(error)) return;  // from stop()
       if (error !== 'not-allowed') settled(t);  // that one still waits for the first tap
       failed();
     };
@@ -112,6 +113,7 @@ export function stop() {
   early = null;
   waiting = [];
   setReading(null);
+  turn++;
   clearTimeout(pause);
   if (synth?.speaking || synth?.pending) synth.cancel();
 }

@@ -24,6 +24,7 @@ function draw() {
 
 function go(to) {
   stop();
+  review.comeBack();
   open = to;
   if (to === 'words') words.reset();
   draw();

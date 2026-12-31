@@ -72,13 +72,39 @@ test('the speaker reads it again, and moves while it does', async t => {
   assert.deepEqual(await phone.heard(), ['ten hrad']);
   assert(await phone.isHidden());
   assert(await phone.speakerMoves(), 'the end of the first time doesn’t stop it');
-  await phone.press('Show word');
-  await phone.tapCard();
-  await phone.press('Edit');
-  await phone.press('Close');
-  await phone.press('Knew it');
-  await phone.button('Knew it').waitFor({ state: 'hidden' });
-  assert(!await phone.page.evaluate(() => document.documentElement.hasAttribute('data-reading')));
+  await phone.page.evaluate(() => window.finishReading());
+  assert(!await phone.speakerMoves());
+});
+
+test('the late end of an earlier reading doesn’t stop the waves', async t => {
+  const phone = await second(t, hrad, { reducedMotion: 'no-preference' });
+  await phone.page.evaluate(() => { window.earlier = window.last; });
+  await phone.press('Hear the Czech');
+  await phone.page.evaluate(() => window.earlier.end());
+  assert(await phone.speakerMoves());
+});
+
+test('a voice that stays silent without an error shows the word after a while', async t => {
+  const phone = await listening(t, two());
+  await phone.page.evaluate(() => { window.voiceSilent = true; });
+  await phone.answer(true);
+  await eventually(() => phone.isHidden(), true);
+  await phone.wait(4);
+  assert.equal((await phone.card()).question, 'ten hrad');
+  const other = await second(t);  // and one that was read stays hidden
+  await other.wait(4);
+  assert(await other.isHidden());
+});
+
+test('a tap on “Show word” while the card slides away does nothing', async t => {
+  const phone = await second(t, hrad, { reducedMotion: 'no-preference' });
+  await phone.page.evaluate(() => {
+    const word = document.querySelector('[data-word]');
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    document.getElementById('knew').click();
+    word.click();
+  });
+  await eventually(() => phone.card(), null);
 });
 
 test('a new or forgotten word shows its text, also when it comes back the same day', async t => {
@@ -141,15 +167,18 @@ test('switching off “Read aloud” or “Listen first” shows the word, and i
   assert.equal((await other.card()).question, 'ten hrad');
 });
 
-test('it stays hidden after a look at another screen, and after Undo of a swipe', async t => {
+test('it stays hidden after a look at something else and after Undo, and is read again', async t => {
   const phone = await second(t);
-  await phone.go('Cards');
-  await phone.go('Review');
-  assert(await phone.isHidden());
-  await phone.drag(150);
-  await eventually(() => phone.card(), null);
-  await phone.press('Undo');
-  assert(await phone.isHidden());
+  for (const look of [
+    async () => { await phone.go('Cards'); await phone.go('Review'); },
+    async () => { await phone.press('Edit'); await phone.press('Close'); },
+    async () => { await phone.drag(150); await eventually(() => phone.card(), null); await phone.heard(); await phone.press('Undo'); },
+  ]) {
+    await phone.heard();
+    await look();
+    assert(await phone.isHidden());
+    assert.deepEqual(await phone.heardAfterSound(), ['ten hrad']);
+  }
 });
 
 test('by ear counts like any other answer, and the setting syncs', async t => {
@@ -197,6 +226,7 @@ test('with Tab and Space you can press “Show word” and the speaker', async t
   await computer.key('Space');
   const { question, answer } = await computer.card();
   assert.deepEqual([question, answer], ['ten hrad', null]);
+  assert.equal(await computer.page.evaluate(() => document.activeElement.id), 'show');
   await computer.key('Space');
   assert.equal((await computer.card()).answer, 'castle');
 });

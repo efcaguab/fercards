@@ -24,10 +24,12 @@ export function ears({ voices, iphone, soundFails }) {
       asked.push(session.type);
       if (!words.text) return;
       if (window.oneByOne && now) return queue.push(words);  // the others don't wait, so that a test needn't say when each ends
+      if (window.voiceSilent) return;  // no error either
       if (window.voiceFails) return words.onerror?.({ error: 'synthesis-failed' });
       now = { text: words.text, voice: words.voice?.voiceURI ?? words.lang, at: performance.now(), stopped: false };
+      now.end = () => words.onend?.();
       now.stop = () => { now = null; words.onerror?.({ error: 'interrupted' }); };
-      heard.push(now);
+      heard.push(window.last = now);
       words.onstart?.();
     },
     cancel() {
@@ -37,7 +39,7 @@ export function ears({ voices, iphone, soundFails }) {
       now.stop();
     },
   } });
-  window.finishReading = () => { now = null; if (queue.length) speechSynthesis.speak(queue.shift()); };
+  window.finishReading = () => { const ended = now; now = null; ended?.end(); if (queue.length) speechSynthesis.speak(queue.shift()); };
   window.giveVoices = list => { voices = list; voicesArrive(); };
 
   // Safari has this, and the browser of the tests doesn't. `asked` is how the app asks to share the loudspeaker, each time it uses it.

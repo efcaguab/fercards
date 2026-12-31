@@ -49,8 +49,12 @@ function unseen(el, face) {
 // when it can be read right now, so a card is never both hidden and silent.
 const canHide = (card, w, face) => setting('listen') && lastAnswer(w[card.dir]) > 0 && readsByItself() && canReadNow(setting(face));
 let hidden = null;  // the card on the screen, while its question is hidden
+let silence;
+// Its question is read again after a look at something else, or Undo, because nothing else tells what it is.
+export const comeBack = () => { hidden = null; };
 
 function showWord(card) {
+  if (!card) return;  // it is sliding away
   card.byEar = false;
   draw();
 }
@@ -75,6 +79,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   const hide = card.byEar && !card.shown;
   $('round').classList.toggle('listening', Boolean(hide));
   $('round').classList.toggle('opened', !hide && hidden === card);
+  if (hide && hidden !== card) delete card.read[question];
   hidden = hide ? card : null;
   if (hide) unseen($('question'), question); else side($('question'), w, question);
   if (card.shown) side($('reply'), w, reply);
@@ -85,7 +90,14 @@ function drawCard(card, { known, missed, left, canUndo }) {
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
-  if (readsByItself() && !unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread, () => { if (card.byEar) showWord(card); });
+  if (readsByItself() && !unread.every(waits) && !document.querySelector('dialog[open]')) {
+    speakAfter(soundLeft(), unread, () => { if (card.byEar) showWord(card); });
+    // An iPhone can also stay silent without an error.
+    clearTimeout(silence);
+    silence = setTimeout(() => {
+      if (hidden === card && !card.read[question] && !$('review').hidden && !document.querySelector('dialog[open]')) showWord(card);
+    }, soundLeft() + 2000);
+  }
   $('undo').disabled = !canUndo;
   $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
   $('show').hidden = card.shown;
@@ -141,6 +153,7 @@ function archive() {
 async function leave(how, change) {
   if (!round.card || moving) return;
   moving = true;
+  comeBack();
   stop();
   save(change());
   $('card').classList.add(how);
@@ -174,7 +187,10 @@ function hear(face) {
   });
 }
 
-click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else if (e.target.closest('[data-word]')) showWord(round.card); else show(); });
+click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else if (e.target.closest('[data-word]')) {
+  showWord(round.card);
+  if (!e.detail) $('show').focus();  // pressed with a key, and the button that had the focus is gone
+} else show(); });
 click('show', show);
 click('forgot', () => answer(false));
 click('knew', () => answer(true));
@@ -183,7 +199,7 @@ click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 click('undo', undo);
 click('undo-last', undo);
 click('next-round', another);
-for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { comeBack(); draw(); });  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
 swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
 
