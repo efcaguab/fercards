@@ -23,7 +23,7 @@ test('new words can be archived one after the other, and others take their place
   const rest = await phone.finish();
   assert.equal(rest.length, 20);
   assert(rest.every(card => !gone.includes(wordOf(card))));
-  await phone.press('Next round');
+  await phone.press('20 more cards');
   assert.deepEqual((await phone.finish()).filter(card => gone.includes(wordOf(card))), [], 'also not in the other direction');
 });
 
@@ -62,7 +62,7 @@ test('a word with answers can be archived from its card, also when it was forgot
   await phone.press('Edit');
   await phone.inForm('Archive');
   assert.match(await phone.message(), /^Archived “.*”\. It won’t be asked again\.$/);
-  assert.match(await phone.text(), /Round done[^]*You knew 2 and forgot 1 today/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 2 and forgot 1 today/);
   assert.equal(await phone.left(), 0);
 });
 
@@ -78,7 +78,7 @@ test('an archived word stays in the list, and can be brought back with its answe
   assert.match(await phone.text(), /0 not reviewed yet\s+1 archived/);
   assert.equal((await phone.numbers())['reviews in 30 days'], '3', 'its answers still count');
   await phone.reopen();
-  assert.match(await phone.text(), /Nothing due|Round done/);
+  assert.match(await phone.text(), /Done for today/);
   await phone.go('Cards');
   await phone.openWord('ahoj');
   assert.match(await phone.form(), /Archived card[^]*not asked now/);
@@ -138,11 +138,15 @@ test('Undo on the Review screen leaves the message about a deleted card, with it
   assert.match(await phone.message(), /^Deleted/);
 });
 
-test('when all cards are archived, the app says so', async t => {
+test('when all cards are archived, the app says so, and shows the way to them', async t => {
   const phone = await device(t, { words: nouns(2) });
   await phone.press('Archive');
+  assert(!await phone.sees('See the cards'));
   await phone.press('Archive');
-  assert.match(await phone.text(), /All cards in this deck are archived/);
+  assert.match(await phone.text(), /Nothing due[^]*All cards in this deck are archived/);
+  await phone.press('See the cards');
+  assert.deepEqual((await phone.rows()).map(row => row.when), ['Archived', 'Archived']);
+  await phone.go('Review');
   await phone.press('Undo last');
   assert(await phone.card());
 });

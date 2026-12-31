@@ -21,11 +21,26 @@ test('a day is 20 cards until you choose another number, and the choice stays. N
   await phone.go('Review');
   assert.deepEqual(kinds(await phone.finish()), [...Array(8).fill('due'), 'new', 'new']);
   assert.match(await phone.text(), /Done for today/);
-  await phone.press('Next round');
+  await phone.press('10 more cards');
   assert.equal(await phone.position(), '11 of 20');
 });
 
-test('“Next round” has the right size too when the clock of a device is wrong', async t => {
+test('the button for more cards says how many the next round really has', async t => {
+  const phone = await device(t, { words: nouns(8) }), rounds = [];  // each in two directions, and a word comes once in a round
+  await phone.cardsADay(5);
+  await phone.go('Review');
+  while (true) {
+    rounds.push((await phone.finish()).length);
+    const [, more] = (await phone.text()).match(/(\d+) more card/) ?? [];
+    if (!more) break;
+    await phone.press(`${more} more card${more === '1' ? '' : 's'}`);
+    assert.equal(await phone.left(), Number(more));
+  }
+  assert.equal(rounds.reduce((a, b) => a + b), 16);
+  assert.match(await phone.text(), /Done for today[^]*You knew 16 and forgot 0 today. The next cards are due in \d+ days/);
+});
+
+test('another round has the right size too when the clock of a device is wrong', async t => {
   const github = new GitHub(), phone = await device(t, { date: DATE, github, words: fresh(30) });
   await phone.cardsADay(5);
   await phone.go('Review');
@@ -35,7 +50,7 @@ test('“Next round” has the right size too when the clock of a device is wron
   github.change(find => { for (const w of fresh(30).filter(w => !done.includes(w.id)).slice(0, 3)) find(w.id).f = answered({ [DATE.slice(0, 10)]: true }, fast); });
   await phone.sync();
   await phone.go('Review');
-  await phone.press('Next round');
+  await phone.press('5 more cards');
   assert.equal(await phone.position(), '9 of 13');
   await phone.setDate('2027-01-10T11:00+01:00');  // this one goes back an hour
   assert.equal((await phone.finish()).length, 5);
@@ -108,7 +123,7 @@ test('in another round, the new number is for that round', async t => {
   await phone.cardsADay(5);
   await phone.go('Review');
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('5 more cards');
   await answer(phone, 2);
   assert.equal(await phone.position(), '8 of 10');
   await phone.cardsADay(15);

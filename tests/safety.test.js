@@ -122,7 +122,7 @@ test('when a file can’t be stored, the app says so', async t => {
   assert.match(await phone.message(), /[a-z]/i);
 });
 
-test('when the words can’t be opened, the app says so, and tries again when you come back', async t => {
+test('when the cards can’t be opened, the app says so, and tries again when you come back', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.page.addInitScript(() => {
     if (sessionStorage.tried) return;
@@ -130,7 +130,7 @@ test('when the words can’t be opened, the app says so, and tries again when yo
     indexedDB.open = () => { const request = {}; setTimeout(() => { request.error = new Error('refused'); request.onerror?.(); }); return request; };
   });
   await phone.page.reload();
-  await eventually(() => phone.page.locator('body').innerText(), /words can’t be opened/);
+  await eventually(() => phone.page.locator('body').innerText(), /Your cards can’t be opened/);
   await phone.leave();
   await phone.comeBack();
   await phone.page.locator('#card').waitFor();

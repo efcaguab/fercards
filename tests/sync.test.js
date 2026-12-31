@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { answersIn, card, deckFile, file, nouns } from './helpers/words.js';
+import { answered, answersIn, card, deckFile, file, nouns, word } from './helpers/words.js';
 import { zip } from './helpers/zip.js';
 
 const date = '2027-01-10T12:00+01:00';
@@ -112,6 +112,32 @@ test('news that comes in while the missed cards come back leaves the card on the
     await eventually(async () => (await phone.stored())[0].note, `news ${i}`);
     assert.equal((await phone.card()).name, card.name);
     await phone.answer(false);
+  }
+});
+
+test('a card that is deleted on another device while its window is open stays, if you save or archive it', async t => {
+  for (const [button, english, archived] of [['Save', 'hound', undefined], ['Archive', 'dog', true]]) {
+    const github = new GitHub(), words = [word('a', 'pes', 'dog', { f: answered({ '2027-01-09': true }) }), word('b', 'les', 'forest')];
+    const phone = await device(t, { github, date, words }), computer = await device(t, { github, date: '2027-01-10T12:10+01:00', computer: true });  // its clock is ahead
+    const dog = async it => (await it.stored()).find(w => w.id === 'a');
+    await phone.connect();
+    await computer.connect();
+    await phone.go('Cards');
+    await phone.openWord('pes');
+    if (button === 'Save') await phone.fill({ en: english });
+    await computer.go('Cards');
+    await computer.openWord('pes');
+    await computer.inForm('Delete');
+    await computer.sync();
+    await phone.leave();
+    await phone.comeBack();
+    await eventually(async () => (await dog(phone)).deleted, true);
+    await phone.inForm(button);
+    assert.deepEqual(await phone.list(), ['les', 'pes'], button);
+    await phone.sync();
+    await computer.sync();
+    const { en, f, archived: choice } = await dog(computer);
+    assert.deepEqual([en, f.log.length, choice?.value], [english, 1, archived], `${button}, also on the other device`);
   }
 });
 

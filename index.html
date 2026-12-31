@@ -46,8 +46,9 @@
     <h1 id="between-title"></h1>
     <p id="between-text"></p>
     <div id="more"></div>
-    <button id="next-round" type="button" class="main">Next round<kbd>Space</kbd></button>
+    <button id="next-round" type="button" class="main">More cards<kbd>Space</kbd></button>
     <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
+    <button id="between-cards" type="button" data-tab="words">See the cards</button>
     <button id="between-add" type="button" class="main" data-add>Add a card</button>
     <button id="between-import" type="button" data-import>Import a file</button>
   </div>
@@ -167,7 +168,7 @@
     </header>
     <label>Front <input id="front" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <label>Back <textarea id="back" rows="2" required autocapitalize="off"></textarea></label>
-    <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="perfective, adjective, informal…"></label>
+    <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="such as informal, or only plural"></label>
     <p id="form-hint" role="status"></p>
     <div id="card-history"></div>
     <div id="rare">

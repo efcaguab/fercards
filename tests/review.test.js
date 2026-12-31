@@ -108,7 +108,7 @@ test('forgotten cards come back at the end of the round, until you know them', a
     assert.deepEqual([card.name, card.position, card.last], [name, position, 'Forgot today']);
     await phone.answer(knew);
   }
-  assert.match(await phone.text(), /Round done[^]*You knew 3 and forgot 2 today/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 3 and forgot 2 today/);
 });
 
 test('the bar fills up with the cards you know, and is grey for the missed ones', async t => {
@@ -253,16 +253,16 @@ test('Undo leaves a word alone that was deleted after its answer', async t => {
 
 // ---------- The day ----------
 
-test('a day is 20 cards, and “Next round” gives 20 more', async t => {
+test('a day is 20 cards, and a button gives 20 more', async t => {
   const phone = await device(t, { words: nouns(45) }), cards = await phone.finish();
   assert.equal(cards.length, 20);
   assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
   assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
-  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today. 70 new cards are waiting/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today. If you want more: 70 cards are new./);
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
   assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
-  await phone.press('Next round');
+  await phone.press('20 more cards');
   assert.equal(await phone.position(), '21 of 40');
 });
 
@@ -306,7 +306,7 @@ test('a new day starts at midnight, also when the app stays open', async t => {
   assert.equal(await phone.position(), '2 of 20');
   // An extra round ends at midnight too.
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('20 more cards');
   assert.equal(await phone.position(), '21 of 40');
   await phone.leave();
   await phone.setDate('2027-01-13T00:10+01:00');
@@ -338,7 +338,7 @@ test('on a computer, a double click selects a word on the card', async t => {
 test('when nothing is due, the app says when the next cards come', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-10': true }) })] });
   assert.match(await phone.text(), /The next cards are due in 2 days/);
-  assert(!await phone.sees('Next round'));
+  assert(!await phone.sees('\\d+ more card'));
   await phone.setDate('2027-01-11T12:00+01:00');
   await phone.comeBack();
   await eventually(() => phone.text(), /Nothing due[^]*The next cards are due tomorrow/);

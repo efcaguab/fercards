@@ -99,7 +99,7 @@ function besideIt(dialog, act) {
 function archiveWord() {
   const text = typed(), word = editing, value = !isArchived(word);
   if (!text) return;
-  const isChanged = changed();
+  const isChanged = changed() || !store.cardsIn(deck).has(word.id);  // deleted meanwhile, on another device: this brings it back
   close();
   if (isChanged) save(store.edit(word, text));
   save(store.archive(word, value));

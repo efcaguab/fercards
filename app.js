@@ -64,5 +64,5 @@ navigator.serviceWorker?.register('sw.js');
 if (await store.load()) sync.sync();
 else {
   failed = true;
-  document.body.innerHTML = '<main><h1>Your words can’t be opened</h1><p>Close the app and open it again.</p></main>';
+  document.body.innerHTML = '<main><h1>Your cards can’t be opened</h1><p>Close the app and open it again.</p></main>';
 }

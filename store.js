@@ -183,7 +183,12 @@ export function add(deck, text) {
 }
 // These take a card, which may have changed meanwhile, or at least its `deck` and `id`.
 const current = w => cardsOf(w.deck).get(w.id);
-export const edit = (w, text) => put([{ ...current(w), ...text, changed: Date.now() }], 'user');
+// If the card was deleted meanwhile, on another device, it comes back as it was in `w`. The new time is later than that one,
+// also when the clocks differ.
+export function edit(w, text) {
+  const now = current(w);
+  return put([{ ...(now.deleted ? w : now), ...text, changed: Math.max(Date.now(), (now.changed ?? 0) + 1) }], 'user');
+}
 export const setState = (w, dir, state) => put([{ ...current(w), [dir]: state }], 'user');
 export function archive(w, value) {
   const now = current(w);
