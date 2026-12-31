@@ -324,6 +324,13 @@ class Device {
   // Closes the app and opens it again. Storing an answer takes a few milliseconds, and reading the words waits for that.
   reopen = async () => { await this.stored(); await this.reload(); };
   reload = async () => { await this.page.reload(); await this.ready(); };
+  // Opens the app in a second window of the same browser.
+  async anotherWindow() {
+    const page = await this.context.newPage(), it = new Device(page, this.context, this.computer);
+    await page.goto(this.page.url());
+    await it.ready();
+    return it;
+  }
   leave = () => this.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   comeBack = () => this.page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
   setDate = date => this.page.clock.setSystemTime(new Date(date));

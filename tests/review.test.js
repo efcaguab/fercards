@@ -263,6 +263,56 @@ test('closing the app in the middle of a round changes nothing', async t => {
   assert.deepEqual([rest.length, rest.at(-1).name, rest.at(-1).position], [5, forgotten.name, 'Missed: 1 left']);
 });
 
+test('closing the app in the middle of an extra round changes nothing', async t => {
+  const phone = await device(t, { words: nouns(45) });
+  for (const [first, half] of [['21 of 40', '31 of 40'], ['41 of 60', '51 of 60']]) {  // two extra rounds on one day
+    await phone.finish();
+    await phone.press('Next round');
+    await phone.reopen();
+    assert.equal(await phone.position(), first, 'also before its first answer');
+    const cards = [], forgotten = (await phone.card()).name;
+    for (let i = 0; i < 10; i++) {
+      cards.push(await phone.card());
+      await phone.answer(i > 0);
+    }
+    const next = await phone.card(), left = await phone.left();
+    assert.deepEqual([next.position, left], [half, 11], 'ten more, and the one that was forgotten');
+    await phone.reopen();
+    assert.deepEqual([await phone.card(), await phone.left()], [next, left]);
+    const rest = await phone.finish();
+    assert.deepEqual([rest.length, rest.at(-1).name], [11, forgotten]);
+    assert.equal(new Set([...cards, ...rest].map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice, apart from the forgotten one');
+    await phone.reopen();
+    assert.match(await phone.text(), /Done for today/);
+  }
+});
+
+test('an extra round that was begun yesterday doesn’t count today, also when the app was closed', async t => {
+  const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' });
+  await phone.finish();
+  await phone.press('Next round');
+  await phone.answer(true);
+  await phone.setDate('2027-01-11T00:10+01:00');
+  await phone.reopen();
+  assert.equal(await phone.position(), '1 of 20');
+  await phone.finish();
+  assert.match(await phone.text(), /Done for today/);
+});
+
+test('an extra round that begins in one window goes on in another', async t => {
+  const computer = await device(t, { computer: true, words: nouns(12) });
+  await computer.cardsADay(5);
+  await computer.go('Review');
+  await computer.finish();
+  const other = await computer.anotherWindow();
+  assert.match(await other.text(), /Done for today/);
+  await computer.press('Next round');
+  await computer.answer(true);
+  await computer.stored();
+  await other.comeBack();
+  await eventually(() => other.position(), '7 of 10');
+});
+
 test('a new day starts at midnight, also when the app stays open', async t => {
   const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' });
   for (let i = 0; i < 3; i++) await phone.answer(true);
