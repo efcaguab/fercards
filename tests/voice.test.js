@@ -239,3 +239,13 @@ test('a sound that fails doesn’t get in the way of the answer', async t => {
   await phone.answer(true);
   await eventually(() => phone.answers(), { [name]: [true] });
 });
+
+// Whether an iPhone does what it is asked can only be tried on one.
+test('from the first tap on, the sound and the voice ask to leave music from other apps playing', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  for (let i = 0; i < 4; i++) await phone.answer(true);
+  await phone.heardAfterSound();
+  const asked = await phone.page.evaluate(() => window.asked);
+  assert(asked.length > 2);
+  assert.deepEqual([...new Set(asked)], ['ambient']);
+});

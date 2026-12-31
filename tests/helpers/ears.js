@@ -19,6 +19,7 @@ export function ears({ voices, iphone, soundFails }) {
     speak(words) {
       if (!maySpeak && !inTap) return;
       maySpeak = true;
+      asked.push(session.type);
       if (!words.text) return;
       if (window.oneByOne && now) return queue.push(words);  // the others don't wait, so that a test needn't say when each ends
       if (window.voiceFails) return words.onerror?.({ error: 'synthesis-failed' });
@@ -37,12 +38,17 @@ export function ears({ voices, iphone, soundFails }) {
   window.finishReading = () => { now = null; if (queue.length) speechSynthesis.speak(queue.shift()); };
   window.giveVoices = list => { voices = list; voicesArrive(); };
 
+  // Safari has this, and the browser of the tests doesn't. `asked` is how the app asks to share the loudspeaker, each time it uses it.
+  const session = { type: 'auto' }, asked = window.asked = [];
+  Object.defineProperty(navigator, 'audioSession', { value: session });
+
   // After switching apps, or during a phone call, an iPhone can leave a sound output stuck. Notes that go there are not heard.
   const outputs = new Set(), stop = OscillatorNode.prototype.stop;
   window.AudioContext = class extends AudioContext {
     constructor() {
       if (soundFails) throw new Error('no sound');
       super();
+      asked.push(session.type);
       outputs.add(this);
     }
   };
