@@ -46,7 +46,7 @@ test('the card follows the finger, and a stamp says what letting go will do', as
 });
 
 test('the card says that you can swipe it, until you have given five answers or have swiped once', async t => {
-  const tip = /You can swipe the card too/, before = answered({ '2026-11-01': true, '2026-11-02': true, '2026-11-03': true });
+  const tip = /Swipe right if you knew it/, before = answered({ '2026-11-01': true, '2026-11-02': true, '2026-11-03': true });
   const phone = await device(t, { words: nouns(8) });
   for (let i = 0; i < 5; i++) {
     assert.match(await phone.text(), tip);

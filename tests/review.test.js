@@ -54,8 +54,8 @@ test('the card says how its last answer was', async t => {
     word('b', 'starý', 'old', { f: answered({ '2027-01-01': true }), r: answered({ '2027-01-01': true }) }),
     word('c', 'malý', 'small', { f: answered({ '2027-01-09': false }), r: answered({ '2027-01-09': false }) }),
   ] }), last = {};
-  for (let card; card = await phone.card(); await phone.answer(card.name[0] !== 'a' || card.last !== 'New card')) (last[card.name[0]] ??= []).push(card.last);
-  assert.deepEqual(last, { a: ['New card', 'Forgot today'], b: ['Knew it 9 days ago'], c: ['Forgot yesterday'] });
+  for (let card; card = await phone.card(); await phone.answer(card.name[0] !== 'a' || card.last !== 'New')) (last[card.name[0]] ??= []).push(card.last);
+  assert.deepEqual(last, { a: ['New', 'Forgot today'], b: ['Knew it 9 days ago'], c: ['Forgot yesterday'] });
 });
 
 test('a word can be corrected or deleted from its card', async t => {
@@ -111,7 +111,7 @@ test('forgotten cards come back at the end of the round, until you know them', a
     assert.deepEqual([card.name, card.position, card.last], [name, position, 'Forgot today']);
     await phone.answer(knew);
   }
-  assert.match(await phone.text(), /Done for today[^]*You knew 3 and forgot 2 today/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 3 of 5/);
 });
 
 test('the bar fills up with the cards you know, and is grey for the missed ones', async t => {
@@ -173,7 +173,7 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.finish();
   await computer.reopen();
   for (const key of ['Space', 'ArrowRight', 'z']) await computer.key(key);
-  assert.match(await computer.text(), /You knew 5 and forgot 1 today/, 'with nothing left, the keys do nothing');
+  assert.match(await computer.text(), /You knew 5 of 6/, 'with nothing left, the keys do nothing');
 });
 
 test('the second half of a double tap on “Show answer” is no answer', async t => {
@@ -261,7 +261,7 @@ test('a day is 20 cards, and a button gives 20 more', async t => {
   assert.equal(cards.length, 20);
   assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
   assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
-  assert.match(await phone.text(), /Done for today[^]*You knew 20 and forgot 0 today. If you want more: 70 cards are new./);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20\.\s+20 more cards/);
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
   assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
@@ -276,7 +276,7 @@ test('a word that you delete during a round is not counted as an answer', async 
   await phone.press('Delete');
   assert.equal(await phone.position(), '2 of 20');
   await phone.finish();
-  assert.match(await phone.text(), /Done for today[^]*You knew 20/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20/);
 });
 
 test('closing the app in the middle of a round changes nothing', async t => {
@@ -406,29 +406,27 @@ test('on a computer, a double click selects a word on the card', async t => {
 
 test('when nothing is due, the app says when the next cards come', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('a', 'ahoj', 'hi', { f: answered({ '2027-01-09': true }), r: answered({ '2027-01-10': true }) })] });
-  assert.match(await phone.text(), /The next cards are due in 2 days/);
+  assert.match(await phone.text(), /Next cards in 2 days/);
   assert(!await phone.sees('\\d+ more card'));
   await phone.setDate('2027-01-11T12:00+01:00');
   await phone.comeBack();
-  await eventually(() => phone.text(), /Nothing due[^]*The next cards are due tomorrow/);
+  await eventually(() => phone.text(), /Nothing to review today[^]*Next cards tomorrow/);
   await phone.setDate('2027-01-12T12:00+01:00');
   await phone.comeBack();
   await eventually(() => phone.position(), '1 of 1');
 });
 
-test('in a browser on an iPhone, the app first asks to go on the Home Screen, where it has its own decks', async t => {
+test('in a browser on an iPhone, a tip says to put the app on the Home Screen before the first deck', async t => {
   const where = standalone => ({ before: page => page.addInitScript(standalone => { navigator.standalone = standalone; }, standalone) });
   const browser = await device(t, where(false));
-  assert.match(await browser.text(), /Put Fercards on your Home Screen[^]*Share[^]*Add to Home Screen[^]*Decks that you make here in the browser don’t move along/);
-  assert(!await browser.sees('Open a file'), 'one thing at a time');
-  await browser.press('Stay in the browser');
-  assert.match(await browser.text(), /^\s*Make your first deck/);
+  assert.match(await browser.text(), /^\s*Make your first deck[^]*Want Fercards on your Home Screen\? Add it before you make a deck/);
   await browser.newDeck('Czech');
-  await browser.deleteDeck();
-  assert.match(await browser.text(), /^\s*Make your first deck/, 'it asks only once');
+  assert.doesNotMatch(await browser.text(), /Home Screen/);
 
   for (const options of [where(true), { computer: true, ...where(false) }]) {
-    assert.match(await (await device(t, options)).text(), /^\s*Make your first deck/, 'from the Home Screen, and in Safari on a Mac');
+    const text = await (await device(t, options)).text();
+    assert.match(text, /^\s*Make your first deck/);
+    assert.doesNotMatch(text, /Home Screen/, 'not from the Home Screen, and not in Safari on a Mac');
   }
 });
 
@@ -437,7 +435,7 @@ test('without decks, the app helps you to start', async t => {
   await phone.press('New deck');
   await phone.nameDeck('Czech');
   await phone.press('Create');
-  assert.match(await phone.text(), /Czech\s+This deck has no cards yet/);
+  assert.match(await phone.text(), /Czech\s+No cards yet/);
   await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });
   await phone.inForm('Add');

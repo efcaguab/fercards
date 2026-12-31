@@ -6,7 +6,7 @@
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 // Of that, only where an extra round began outlives closing the app.
 import * as store from './store.js';
-import { answer as stateAfter, answeredOn, available, cardKey, isArchived, makeRound, today } from './schedule.js';
+import { answer as stateAfter, answeredOn, cardKey, isArchived, makeRound, today } from './schedule.js';
 import { asked, cardsADay } from './settings.js';
 
 // The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
@@ -107,9 +107,9 @@ export function left(d) {
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.
 export function summary() {
-  const { due, fresh } = available(store.words, today(), asked()), done = answeredOn(store.words, today());
+  const done = answeredOn(store.words, today());
   return {
-    answered: done.length, knew: done.filter(c => c.knew).length, due: due.length, fresh: fresh.length,
+    answered: done.length, knew: done.filter(c => c.knew).length,
     more: makeRound(store.words, today(), { size: cardsADay(), earlier: new Set(done.map(c => cardKey(c.id, c.dir))), asked: asked() }).length,  // in another round
     next: Math.min(...[...store.words.values()].filter(w => !isArchived(w)).flatMap(w => asked().map(dir => w[dir]?.d ?? Infinity))),
   };

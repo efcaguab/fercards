@@ -48,7 +48,7 @@ The app stores your answers, and works out every due date again from them when i
 
 ## The first time
 
-In a browser on an iPhone or iPad, the app first says how to put it on the Home Screen. The app there keeps its own decks, so what you make in the browser would stay behind. “Stay in the browser” goes on without. Then you make your first deck, which only needs a name, open a file, or connect to the sync.
+Make your first deck, which only needs a name, open a file, or connect to the sync. In a browser on an iPhone or iPad, a tip below that says how to put the app on the Home Screen. It comes before the first deck, because the app there keeps its own decks, and what you make in the browser stays behind.
 
 ## Answering
 
@@ -90,7 +90,7 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 ## Files
 
-“Save a file” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a file”, there and on the first screen, brings them back, on this device or another one. A Mochi export becomes a new deck that way, while “Import a file” adds its cards to the deck that is open. If a card is there already, the newest answers count, so opening a file twice does no harm.
+“Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open backup”, or “Open a Fercards or Mochi file” on the first screen, brings them back, on this device or another one. A Mochi export becomes a new deck that way, while “Import from Mochi” adds its cards to the deck that is open. If a card is there already, the newest answers count, so opening a file twice does no harm.
 
 ## The sync
 

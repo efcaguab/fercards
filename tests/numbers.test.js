@@ -37,7 +37,7 @@ test('the button for more cards says how many the next round really has', async 
     assert.equal(await phone.left(), Number(more));
   }
   assert.equal(rounds.reduce((a, b) => a + b), 16);
-  assert.match(await phone.text(), /Done for today[^]*You knew 16 and forgot 0 today. The next cards are due in \d+ days/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 16 of 16. Next cards in \d+ days/);
 });
 
 test('another round has the right size too when the clock of a device is wrong', async t => {
@@ -115,7 +115,7 @@ test('a shorter day ends after the card on the screen and the missed ones, and U
   await phone.answer(true);
   assert.equal((await phone.card()).name, first.name);
   await phone.answer(true);
-  assert.match(await phone.text(), /Done for today[^]*You knew 7 and forgot 1 today/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 7 of 8/);
 });
 
 test('in another round, the new number is for that round', async t => {

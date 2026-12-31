@@ -123,7 +123,7 @@ test('what you type in a card that could not be stored is not lost when the app 
     await phone.fill({ cs: 'pes', en: 'dog' });
     await phone.inForm('Add');
     await phone.press('Close');
-    await eventually(() => phone.message(), /could not be stored/);
+    await eventually(() => phone.message(), /Couldn’t save/);
     await phone.go('Cards');
     await phone.openWord('pes');
     await phone.fill({ en: 'hound' });

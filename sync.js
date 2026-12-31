@@ -93,12 +93,12 @@ const BUSY = [409, 422];  // another device wrote in between: a file changed, or
 const REFUSED = [401, 403, 404, 'public'];
 const PASSES = ['offline', 'wait'];  // by itself
 const REASONS = {
-  401: 'GitHub no longer accepts the token. It may have expired. Make a new one and paste it below.',
-  403: 'GitHub refused. The token needs “Contents: read and write” for this repository.',
+  401: 'GitHub didn’t accept the token. Make a new one and paste it below.',
+  403: 'The token can’t write to this repository. Set its “Contents” to “Read and write”.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   409: 'Another device was writing at the same time. Try again.',
   offline: 'No connection.',
-  wait: 'GitHub asks to wait for a while.',
+  wait: 'Too many requests to GitHub.',
   public: 'That repository is public, so anyone could read your cards. Make it private first.',
 };
 
@@ -123,8 +123,8 @@ export function sync() {
     } catch (e) {
       refused = true;
       if (REFUSED.includes(e.code)) status.stopped = status.on;  // after another problem, such as no connection, it is as it was before
-      status.problem = e.code === 'disconnected' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
-      if (PASSES.includes(e.code)) status.problem += status.on && !status.stopped ? ' Your changes are safe on this device and will sync later.' : ' Try again later.';
+      status.problem = e.code === 'disconnected' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub error ${e.code})` : `. ${e.message}`}`;
+      if (PASSES.includes(e.code)) status.problem += status.on && !status.stopped ? ' Your changes will sync later.' : ' Try again later.';
     }
     status.busy = false;
     running = null;

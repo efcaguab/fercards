@@ -23,8 +23,8 @@ function span(days) {
   return count(Math.round(days / 365), 'year');
 }
 export const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
-export const until = day => { const n = day - today(); return n <= 0 ? 'due now' : n === 1 ? 'due tomorrow' : `due in ${span(n)}`; };
-export const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New card';
+export const from = day => { const n = day - today(); return n <= 0 ? 'now' : n === 1 ? 'tomorrow' : `in ${span(n)}`; };
+export const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New';
 
 // ---------- Messages ----------
 
@@ -41,5 +41,5 @@ export function toast(text, undoIt) {
 // Hides that message, if it is the one that shows.
 export const untoast = text => { if ($('toast').firstElementChild.textContent === text) $('toast').hidden = true; };
 
-export const NOT_STORED = 'This change could not be stored on the device. Is it full?';
+export const NOT_STORED = 'Couldn’t save. Your device may be full.';
 export const save = promise => promise.catch(() => toast(NOT_STORED));

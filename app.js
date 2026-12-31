@@ -44,7 +44,7 @@ document.addEventListener('click', e => {
 click('read-aloud', () => {
   const on = !readsByItself();
   try { readByItself(on); } catch { return toast(NOT_STORED); }
-  toast(on ? 'Words are read as they appear.' : 'Tap the speaker to hear a word.');
+  toast(on ? 'Read aloud is on' : 'Read aloud is off');
   draw();
 });
 // The menu on a phone. This doesn't use the browser's own popovers: Chrome on an iPhone was seen without them, and then the menu

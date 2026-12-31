@@ -11,8 +11,8 @@ test('History counts the reviews of both directions, and how many you remembered
     word('c', 'tři', 'three', { r: answered({ '2026-12-14': false, '2027-01-02': true }) }),
   ] });
   await phone.go('History');
-  assert.deepEqual(await phone.numbers(), { 'reviews today': '2', 'reviews in 30 days': '5', 'remembered in 30 days': '80%' });
-  assert.match(await phone.text(), /6 reviews on 4 days/);
+  assert.deepEqual(await phone.numbers(), { 'reviews today': '2', 'last 30 days': '5', remembered: '80%' });
+  assert.equal(await phone.page.locator('#calendar').getAttribute('aria-label'), 'Last 26 weeks: 6 reviews on 4 days.');
 });
 
 test('the calendar shows 26 weeks from Monday to Sunday, darker for more reviews', async t => {
@@ -30,7 +30,7 @@ test('the calendar shows 26 weeks from Monday to Sunday, darker for more reviews
 const busyWeek = [word('a', 'jeden', 'one', { f: answered({ '2027-01-11': true, '2027-01-12': true, '2027-01-13': true }), r: answered({ '2027-01-13': true }) })];
 
 test('touching a day in the calendar says how many reviews it had', async t => {
-  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: busyWeek, viewport: { width: 320, height: 480 } });
+  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: busyWeek, viewport: { width: 320, height: 380 } });
   await phone.go('History');
   assert.equal(await phone.chosenDay(), '');
   const [x, y] = await phone.whereIs('13 Jan'), monday = await phone.whereIs('11 Jan'), december = await phone.whereIs('2 Dec');
@@ -69,5 +69,5 @@ test('a word is well known when both directions wait a month or more', async t =
   const long = answered({ '2026-10-01': true, '2026-10-04': true, '2026-10-18': true }), short = answered({ '2027-01-01': true });
   const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: [word('a', 'jeden', 'one', { f: long, r: long }), word('b', 'dva', 'two', { f: long, r: short }), word('c', 'tři', 'three', { f: long }), word('d', 'čtyři', 'four')] });
   await phone.go('History');
-  assert.match(await phone.text(), /1 well known\s+2 learning\s+1 not reviewed yet/);
+  assert.match(await phone.text(), /1 well known\s+2 learning\s+1 new/);
 });

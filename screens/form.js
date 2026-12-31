@@ -3,12 +3,12 @@ import * as store from '../store.js';
 import { DIRECTIONS, isArchived, seen } from '../schedule.js';
 import { asked, setting } from '../settings.js';
 import { stop } from '../speech.js';
-import { $, click, count, lastText, plain, save, toast, until } from './shared.js';
+import { $, click, from, lastText, plain, save, toast } from './shared.js';
 
 let editing = null, deck;  // the card in the form, or null when adding, and the id of the deck. A sync can open another deck meanwhile
 let before;  // the text in the form when it opened. A box can show it a bit differently than the card has it, such as without a line break
 
-const SIDES = ['front', 'back', 'note'], DIRECTION = { f: 'Front first', r: 'Back first' };
+const SIDES = ['front', 'back', 'note'], DIRECTION = { f: 'Front to back', r: 'Back to front' };
 
 export function openEditor(id) {
   stop();
@@ -22,9 +22,9 @@ export function openEditor(id) {
   $('save').textContent = w ? 'Save' : 'Add';
   $('archive').lastElementChild.textContent = w && isArchived(w) ? 'Unarchive' : 'Archive';
   $('form-hint').textContent = '';
-  $('card-history').innerHTML = !w ? '' : DIRECTIONS.map(dir => {
+  $('card-history').innerHTML = !w || !DIRECTIONS.some(dir => seen(w[dir])) ? '' : DIRECTIONS.map(dir => {
     const s = w[dir];
-    const past = seen(s) ? `${lastText(s)}, ${isArchived(w) ? 'not asked now' : asked().includes(dir) ? until(s.d) : 'switched off now'}. ${count(s.log.length, 'review')}, remembered ${s.log.filter(([, ok]) => ok).length}.` : 'Not reviewed yet.';
+    const past = seen(s) ? `${lastText(s)}${isArchived(w) ? '' : `, ${asked().includes(dir) ? `due ${from(s.d)}` : 'switched off'}`}.${s.log.length > 1 ? ` Knew it ${s.log.filter(([, ok]) => ok).length} of ${s.log.length} times.` : ''}` : 'New';
     return `<p><strong>${DIRECTION[dir]}</strong><br>${past}</p>`;
   }).join('');
   drawSave();
@@ -41,7 +41,7 @@ const drawSave = () => { $('save').disabled = !changed(); };  // grey while ther
 // The text in the form. If it can't be saved, this says why, and returns nothing.
 function typed() {
   const text = inForm();
-  if (!text.front || !text.back) return void ($('form-hint').textContent = 'Fill in both the front and the back.');
+  if (!text.front || !text.back) return void ($('form-hint').textContent = 'Fill in the front and the back.');
   if (store.wasDeleted(deck)) return void ($('form-hint').textContent = 'This deck was deleted on another device, so the card can’t be saved.');
   return text;
 }
@@ -103,7 +103,7 @@ function archiveWord() {
   close();
   if (isChanged) save(store.edit(word, text));
   save(store.archive(word, value));
-  toast(value ? `Archived “${text.front}”. It won’t be asked again.` : `“${text.front}” will be asked again`, () => save(store.archive(word, !value)));
+  toast(value ? `Archived “${text.front}”` : `Unarchived “${text.front}”`, () => save(store.archive(word, !value)));
 }
 
 function deleteWord() {

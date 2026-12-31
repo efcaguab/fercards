@@ -40,10 +40,11 @@ export function draw() {
     }
   }
   $('history-deck').textContent = setting('name');
+  // The second and the third number are both about the last 30 days.
   $('numbers').innerHTML = [
     [perDay.get(day) ?? 0, 'reviews today'],
-    [recent, 'reviews in 30 days'],
-    [recent ? `${Math.round(100 * recentKnown / recent)}%` : '–', 'remembered in 30 days'],
+    [recent, 'last 30 days'],
+    [recent ? `${Math.round(100 * recentKnown / recent)}%` : '–', 'remembered'],
   ].map(([n, label]) => `<div><dt>${label}</dt><dd>${n}</dd></div>`).join('');
 
   // One column per week from Monday to Sunday, this week last. Day 4 was a Monday.
@@ -57,9 +58,8 @@ export function draw() {
   }
   calendar.innerHTML = cells;
   choose(null);
-  $('calendar-text').textContent = `Last ${WEEKS} weeks, this week on the right: ${count(total, 'review')} on ${count(active, 'day')}.`;
-  calendar.setAttribute('aria-label', $('calendar-text').textContent);
+  calendar.setAttribute('aria-label', `Last ${WEEKS} weeks: ${count(total, 'review')} on ${count(active, 'day')}.`);
   $('levels').innerHTML = Object.entries(levels).filter(([, n]) => n).map(([k, n]) => `<i class="${k}" style="flex:${n}"></i>`).join('');
-  $('levels-text').innerHTML = [['known', 'well known'], ['learning', 'learning'], ['new', 'not reviewed yet']]
+  $('levels-text').innerHTML = [['known', 'well known'], ['learning', 'learning'], ['new', 'new']]
     .map(([k, words]) => `<span><i class="${k}"></i>${levels[k]} ${words}</span>`).join('') + (archived ? `<span>${archived} archived</span>` : '');
 }

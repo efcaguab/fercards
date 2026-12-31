@@ -19,7 +19,7 @@ test('new words can be archived one after the other, and others take their place
     await phone.press('Archive');
     await eventually(() => archived(phone), [...gone].sort());
   }
-  assert.equal(await phone.message(), 'Archived. It won’t be asked again.');
+  assert.equal(await phone.message(), 'Archived');
   const rest = await phone.finish();
   assert.equal(rest.length, 20);
   assert(rest.every(card => !gone.includes(wordOf(card))));
@@ -61,8 +61,8 @@ test('a word with answers can be archived from its card, also when it was forgot
   assert.deepEqual([(await phone.card()).name, await phone.position()], [first.name, 'Missed: 1 left']);
   await phone.press('Edit');
   await phone.inForm('Archive');
-  assert.match(await phone.message(), /^Archived “.*”\. It won’t be asked again\.$/);
-  assert.match(await phone.text(), /Done for today[^]*You knew 2 and forgot 1 today/);
+  assert.match(await phone.message(), /^Archived “.*”$/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 2 of 3/);
   assert.equal(await phone.left(), 0);
 });
 
@@ -70,20 +70,20 @@ test('an archived word stays in the list, and can be brought back with its answe
   const phone = await device(t, { date, words: [word('a', 'ahoj', 'hi', { from: 'me', f: answered({ '2027-01-01': true }) }), word('b', 'ano', 'yes', { f: answered({ '2027-01-10': true }), r: answered({ '2027-01-10': true }) })] });
   await phone.go('Cards');
   await archiveInForm(phone, 'ahoj');
-  assert.deepEqual((await phone.rows()).map(row => row.when.split(',')[0]), ['Archived', 'Last reviewed today']);
+  assert.deepEqual((await phone.rows()).map(row => row.when.split(',')[0]), ['Archived', 'Due in 3 days']);
   assert.match(await phone.text(), /2 cards, 1 archived/);
   await phone.sort('due');
   assert.deepEqual(await phone.list(), ['ano', 'ahoj']);
   await phone.go('History');
-  assert.match(await phone.text(), /0 not reviewed yet\s+1 archived/);
-  assert.equal((await phone.numbers())['reviews in 30 days'], '3', 'its answers still count');
+  assert.match(await phone.text(), /0 new\s+1 archived/);
+  assert.equal((await phone.numbers())['last 30 days'], '3', 'its answers still count');
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
   await phone.go('Cards');
   await phone.openWord('ahoj');
-  assert.match(await phone.form(), /Archived card[^]*not asked now/);
+  assert.match(await phone.form(), /Archived card[^]*Knew it 9 days ago\./);
   await phone.inForm('Unarchive');
-  assert.equal(await phone.message(), '“ahoj” will be asked again');
+  assert.equal(await phone.message(), 'Unarchived “ahoj”');
   assert.deepEqual(await archived(phone), []);
   await phone.go('Review');
   assert.equal((await phone.card()).name, 'a f');
@@ -95,7 +95,7 @@ test('archived words come last in “Most missed”', async t => {
   await phone.sort('Most missed');
   assert.deepEqual(await phone.list(), ['ahoj', 'ano', 'ne']);
   await archiveInForm(phone, 'ahoj');
-  assert.deepEqual((await phone.rows()).map(({ cs, when }) => [cs, when.split(',')[0]]), [['ano', 'Missed 0 of the last 1'], ['ne', 'Not reviewed yet'], ['ahoj', 'Archived']]);
+  assert.deepEqual((await phone.rows()).map(({ cs, when }) => [cs, when.split(',')[0]]), [['ano', 'Missed 0 of the last 1'], ['ne', 'New'], ['ahoj', 'Archived']]);
 });
 
 test('Undo in the message takes archiving back, and typed changes are saved', async t => {
@@ -111,7 +111,7 @@ test('Undo in the message takes archiving back, and typed changes are saved', as
   await phone.openWord('ten hrad');
   await phone.fill({ en: '' });
   await phone.inForm('Archive');
-  assert.match(await phone.form(), /Fill in both/);
+  assert.match(await phone.form(), /Fill in the front/);
 });
 
 test('Undo on the Review screen leaves alone what was archived or brought back in the list since', async t => {
@@ -143,7 +143,7 @@ test('when all cards are archived, the app says so, and shows the way to them', 
   await phone.press('Archive');
   assert(!await phone.sees('See the cards'));
   await phone.press('Archive');
-  assert.match(await phone.text(), /Nothing due[^]*All cards in this deck are archived/);
+  assert.match(await phone.text(), /Nothing to review today[^]*All cards are archived/);
   await phone.press('See the cards');
   assert.deepEqual((await phone.rows()).map(row => row.when), ['Archived', 'Archived']);
   await phone.go('Review');
