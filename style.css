@@ -9,7 +9,7 @@
   --line: light-dark(#dcdcdf, #38383d);
   --blank: light-dark(#ededee, #242428);
   --mid: light-dark(#77777d, #85858d); /* stands out from the ink and from the lines */
-  --black: light-dark(#161618, #3a3a41);
+  --black: light-dark(#161618, #55555f);
   /* Colour is only for genders, and for Delete. A darker green looks like the red to many colour-blind people */
   --masculine: #2454c6; --feminine: #cf3323; --neuter: #74d14c;
 }
@@ -44,7 +44,7 @@ nav svg, .menu svg { display: block; flex: none; width: 24px; height: 24px; fill
   nav > div { width: 232px; max-height: 100%; overflow-y: auto; cursor: default; padding: 6px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 12px 40px #0003; transform-origin: 20px 0 }
   nav button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; font-size: 18px; text-align: left }
   nav [aria-current] { background: var(--blank); font-weight: 600 }
-  nav b { margin-left: auto; font-weight: 500; color: var(--soft) }
+  nav b { flex: none; margin-left: auto; font-weight: 500; color: var(--soft) }
   nav hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line) }
 }
 @media (max-width: 799px) and (prefers-reduced-motion: no-preference) {
@@ -167,7 +167,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 #genders { display: grid; gap: 4px }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px }
 .key i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 3px; vertical-align: -2px }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px } /* “Both directions” has to fit */
 .pair select { padding: 10px 6px 10px 10px }
 #numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
 #numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end }
@@ -196,7 +196,7 @@ form input, form textarea { display: block; margin-top: 4px; color: var(--ink); 
 .again .first { display: none } .again ol { padding: 0; list-style: none }
 
 /* Add and edit */
-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: max(12px, env(safe-area-inset-top)) auto auto; border: 0; border-radius: 18px; padding: 20px; background: var(--bg); color: var(--ink) }
+dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: max(12px, env(safe-area-inset-top)) auto auto; border: 1.5px solid light-dark(transparent, var(--line)); border-radius: 18px; padding: 20px; background: var(--bg); color: var(--ink) }
 @media (min-width: 700px) { dialog { margin-top: 10vh } }
 dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
@@ -225,7 +225,8 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 #card-history p { color: var(--soft) }
 
 #toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 12px; line-height: 1.25; pointer-events: none }
-#review:not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) } /* the header stays free, so that Archive can be used several times in a row */
+/* The header stays free: the search, and Archive, which can be used several times in a row. Not at the bottom, because a keyboard can be there */
+:is(#review, #words):not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) }
 #toast button { flex: none; pointer-events: auto; font-weight: 600; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px }
 
 /* On a computer the tabs sit on top */
@@ -242,5 +243,5 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
   .sync-stopped nav [data-tab=settings]::after { top: 5px; right: auto; left: calc(50% + 8px) }
   main { padding-top: 20px }
   #toast { top: 72px }
-  #review:not([hidden]) ~ #toast { top: 130px }
+  :is(#review, #words):not([hidden]) ~ #toast { top: 130px }
 }

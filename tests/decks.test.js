@@ -132,7 +132,7 @@ test('an extra round goes on after a look at another deck', async t => {
   await phone.newDeck('Bones');
   await phone.openDeck('Czech');
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('5 more cards');
   await phone.answer(true);
   assert.equal(await phone.left(), 4);
   await phone.openDeck('Bones');

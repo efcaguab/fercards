@@ -10,7 +10,9 @@ test('search finds a word by its Czech, English or note, also without accents or
   for (const [text, found] of [['cist', ['číst', 'přečíst']], ['PŘEČ', ['přečíst']], ['christ', ['Vánoce']], ['imperf', ['číst']], ['', ['číst', 'přečíst', 'Vánoce']]]) {
     await phone.search(text);
     assert.deepEqual(await phone.list(), found, text);
+    assert.match(await phone.text(), text ? new RegExp(`Czech: ${found.length} of 3 cards`) : /Czech: 3 cards/);
   }
+  assert.equal((await phone.rows())[0].en, 'to read · imperfective', 'the note stands apart');
   await phone.search('xyz');
   assert.match(await phone.text(), /No card matches/);
 });
@@ -79,8 +81,22 @@ test('a tap on a word opens it, with its history, to edit it', async t => {
   await phone.fill({ cs: 'ten dům', en: 'house', note: 'also: home' });
   await phone.press('Save');
   const [{ cs, en }] = await phone.rows();
-  assert.deepEqual([cs, en], ['ten dům', 'house, also: home']);
+  assert.deepEqual([cs, en], ['ten dům', 'house · also: home']);
   assert.deepEqual(await phone.answers(), { 'a r': [false, true] }, 'its answers stay');
+});
+
+test('a message on the Cards screen leaves the search free', async t => {
+  for (const computer of [false, true]) {
+    const it = await device(t, { computer, words: nouns(6) });
+    await it.go('Cards');
+    await it.openWord('ten hrad');
+    await it.inForm('Delete');
+    assert.match(await it.message(), /^Deleted/);
+    const search = await it.page.getByRole('searchbox').boundingBox(), undo = await it.button('Undo').boundingBox();
+    assert(undo.y > search.y + search.height, `${undo.y} is below ${search.y}`);
+    await it.press('Undo');
+    assert.equal((await it.list()).length, 6);
+  }
 });
 
 test('a deleted word can be brought back, with its answers', async t => {
