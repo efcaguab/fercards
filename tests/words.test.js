@@ -112,17 +112,18 @@ test('after adding a word, the form is ready for the next one', async t => {
   const phone = await device(t, { words: nouns(2) });
   await phone.go('Add a card');
   const form = await phone.form();
-  assert(form.startsWith('Add to Czech') && !form.includes('Delete'));
+  assert(form.includes('Add to Czech') && !form.includes('Delete'));
   for (const [cs, en] of [['nový', 'new'], ['starý', 'old']]) {
     await phone.page.keyboard.type(cs);  // the cursor is already in the box
     await phone.fill({ en });
-    await phone.press('Save');
+    await phone.inForm('Add');
     assert.match(await phone.form(), new RegExp(`Added “${cs}”`));
   }
   await phone.fill({ cs: '  ', en: 'nothing' });
-  await phone.press('Save');
+  await phone.inForm('Add');
   assert.match(await phone.form(), /Fill in both the front and the back/);
   await phone.press('Close');
+  await phone.answerQuestion('Don’t add');
   await phone.go('Add a card');
   assert.equal(await phone.form(), form, 'the next time, those messages are gone');
   await phone.press('Close');
@@ -153,4 +154,68 @@ test('texts show as they are, also when they look like code, and fit the screen'
   await phone.go('Review');
   const texts = (await phone.finish()).map(card => card.question);
   assert(texts.includes(cs) || texts.includes(en));
+});
+
+// ---------- Closing the form ----------
+
+const WAYS = { 'the Close button': phone => phone.press('Close'), 'a tap beside it': phone => phone.tapBesideForm(), Escape: phone => phone.key('Escape') };
+
+for (const [way, close] of Object.entries(WAYS)) test(`closing the form with ${way} asks about a change that isn’t saved`, async t => {
+  const phone = await device(t, { words: [word('a', 'ahoj', 'hi')] });
+  await phone.go('Cards');
+  await phone.openWord('ahoj');
+  await close(phone);
+  assert(!await phone.formIsOpen(), 'without a change there is no question');
+
+  await phone.openWord('ahoj');
+  await phone.fill({ en: 'hello' });
+  for (let i = 0; i < 2; i++) {  // the second time matters for Escape
+    await close(phone);
+    assert.equal(await phone.question(), 'Save your changes?');
+    await phone.key('Escape');  // back to the form
+    assert.deepEqual([await phone.question(), await phone.formIsOpen(), await phone.inField('en')], ['', true, 'hello']);
+  }
+  await close(phone);
+  await phone.answerQuestion('Don’t save');
+  assert.deepEqual([await phone.formIsOpen(), (await phone.rows())[0].en], [false, 'hi']);
+
+  await phone.openWord('ahoj');
+  await phone.fill({ en: 'hello' });
+  await close(phone);
+  await phone.answerQuestion('Save');
+  assert.deepEqual([await phone.formIsOpen(), (await phone.rows())[0].en], [false, 'hello']);
+});
+
+test('a card that is half filled in is not lost by closing the form', async t => {
+  const phone = await device(t, { words: nouns(1) });
+  await phone.go('Add a card');
+  await phone.fill({ cs: 'nový' });
+  await phone.press('Close');
+  assert.equal(await phone.question(), 'Add this card?');
+  await phone.answerQuestion('Add');
+  assert.match(await phone.form(), /Fill in both the front and the back/);
+  await phone.fill({ en: 'new' });
+  await phone.press('Close');
+  await phone.answerQuestion('Add');
+  assert(!await phone.formIsOpen());
+  await eventually(async () => (await phone.stored()).filter(w => w.cs === 'nový').length, 1);
+});
+
+test('Save is grey until something has changed', async t => {
+  const phone = await device(t, { words: [word('a', 'ahoj', 'hi')] }), save = phone.button('Save');
+  await phone.go('Cards');
+  await phone.openWord('ahoj');
+  assert(await save.isDisabled());
+  await phone.fill({ en: 'hello' });
+  assert(await save.isEnabled());
+  await phone.fill({ en: 'hi' });
+  assert(await save.isDisabled());
+});
+
+test('Close and Save stay at the top when the form scrolls', async t => {
+  const phone = await device(t, { viewport: { width: 375, height: 400 }, words: [word('a', 'ahoj', 'hi')] });
+  await phone.go('Cards');
+  await phone.openWord('ahoj');
+  await phone.button('Delete').scrollIntoViewIfNeeded();
+  for (const name of ['Close', 'Save']) assert((await phone.button(name).boundingBox()).y < 60, name);
 });

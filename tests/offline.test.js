@@ -18,7 +18,7 @@ test('without a connection the app opens, works, and keeps what you do', async t
   await phone.answer(true);
   await phone.go('Add a card');
   await phone.fill({ cs: 'nový', en: 'new' });
-  await phone.press('Save');
+  await phone.inForm('Add');
   await eventually(async () => (await phone.stored()).length, 5);
   await phone.reopen();
   assert.equal(await phone.position(), '2 of 5');

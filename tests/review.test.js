@@ -309,7 +309,7 @@ test('without decks, the app helps you to start', async t => {
   assert.match(await phone.text(), /Czech\s+This deck has no cards yet/);
   await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });
-  await phone.press('Save');
+  await phone.inForm('Add');
   await phone.press('Close');
   assert.equal(await phone.position(), '1 of 1');
 });

@@ -17,7 +17,7 @@ test('a saved file brings everything to another device, and importing it twice d
   await phone.press('Delete');
   await phone.go('Add a card');
   await phone.fill({ cs: 'nový', en: 'new', note: 'own' });
-  await phone.press('Save');
+  await phone.inForm('Add');
   await phone.press('Close');
   const { name, text } = await phone.saveFile();
   assert.match(name, /^fercards-\d{4}-\d\d-\d\d\.json$/);

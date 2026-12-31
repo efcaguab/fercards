@@ -139,17 +139,29 @@
 
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form">
-    <h2 id="editor-title"></h2>
+    <header>
+      <button id="close" type="button" class="plain"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button>
+      <h2 id="editor-title"></h2>
+      <button id="save" type="submit" class="main"></button>
+    </header>
     <label>Front <input id="front" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <label>Back <textarea id="back" rows="2" required autocapitalize="off"></textarea></label>
     <label>Note, optional <input id="note" autocomplete="off" autocapitalize="off" placeholder="perfective, adjective, informal…"></label>
     <p id="form-hint" role="status"></p>
     <div id="card-history"></div>
+    <div id="rare">
+      <button id="archive" type="button" class="plain"><svg viewBox="0 0 24 24"><path d="M3.500 4.500h17v4h-17zM5 8.500v11h14v-11M10 12.500h4"/></svg><span></span></button>
+      <button id="delete" type="button" class="plain danger"><svg viewBox="0 0 24 24"><path d="M4.500 6.500h15M9.500 6.500v-3h5v3M6.500 6.500l1 14h9l1-14M10.500 10.500v6M13.500 10.500v6"/></svg>Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="unsaved" aria-labelledby="unsaved-title">
+  <form>
+    <h2 id="unsaved-title"></h2>
     <div class="buttons">
-      <button id="delete" type="button" class="plain danger">Delete</button>
-      <button id="archive" type="button" class="plain">Archive</button>
-      <button id="cancel" type="button" class="plain">Close</button>
-      <button type="submit" class="main">Save</button>
+      <button id="unsaved-no" type="button" class="plain"></button>
+      <button id="unsaved-yes" type="button" class="main"></button>
     </div>
   </form>
 </dialog>
