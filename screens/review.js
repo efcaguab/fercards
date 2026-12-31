@@ -38,6 +38,11 @@ function side(el, w, face) {
 
 const aloud = (card, face) => ({ card, text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
 
+// The card says that you can swipe it, until you have done that once or have given five answers on this device.
+const TIPS = 'fercards-tips';
+const tipsLeft = () => Number(localStorage.getItem(TIPS) ?? 5);
+const setTips = n => { try { localStorage.setItem(TIPS, n); } catch {} };  // on a full device, the answer still counts
+
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
@@ -52,7 +57,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').textContent = 'What’s on the other side?';
+    $('reply').innerHTML = `What’s on the other side?${tipsLeft() > 0 ? '<p>You can swipe the card too:<br>right if you knew it, left if you forgot.</p>' : ''}`;
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
@@ -93,6 +98,7 @@ function show() {
 function answer(knew) {
   return leave(knew ? 'gone-right' : 'gone-left', () => {
     if (knew) try { playKnew(); } catch {}  // without the sound, the answer still counts
+    if (tipsLeft() > 0) setTips(tipsLeft() - 1);
     return round.answer(knew);
   });
 }
@@ -141,9 +147,12 @@ function hear(face) {
 }
 
 click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
-click('show', show);
-click('forgot', () => answer(false));
-click('knew', () => answer(true));
+// “Forgot” and “Knew it” come where “Show answer” was, so the second half of a double tap would answer the card unseen.
+let pressed = -Infinity;
+const onPurpose = () => performance.now() - pressed > 350;
+click('show', () => { show(); pressed = performance.now(); });
+click('forgot', () => { if (onPurpose()) answer(false); });
+click('knew', () => { if (onPurpose()) answer(true); });
 click('archive-card', archive);
 click('undo', undo);
 click('undo-last', undo);
@@ -151,7 +160,7 @@ click('next-round', another);
 click('edit-card', () => { if (round.card) openEditor(round.card.id); });
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', draw);  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
-swipeable($('card'), () => moving ? null : round.card, answer);
+swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
 let tabbed = false;

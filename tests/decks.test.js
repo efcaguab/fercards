@@ -26,7 +26,7 @@ test('a new deck only needs a name, and reads nothing aloud', async t => {
   assert.equal((await phone.card()).deck, 'Bones');
   assert.match((await phone.card()).question, /femur|thigh/);
   await phone.tapCard();
-  assert.equal(await phone.colour('czech'), 'black', 'no colours for a gender either');
+  assert.equal(await phone.colour(), 'black', 'no colours for a gender either');
   assert.deepEqual(await phone.heard(), []);
   await phone.reopen();
   assert.equal((await phone.card()).deck, 'Bones', 'the same deck is open the next time');
