@@ -104,22 +104,23 @@ export function chooseFile(what = store.deck().id) {
   $('file').click();
 }
 
-let reading;  // the file that is being read. Escape or Back closes the message about it, and forgets it
+// The file that is being read for a new deck, or for its own decks. Nothing else can be pressed meanwhile. Escape or Back
+// closes the message about it, and forgets the file.
+let reading;
 
 async function fileChosen() {
   const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
   $('file').value = '';
   // A file can come late, such as from a cloud drive. Someone who has opened or closed a window by then has moved on.
-  if (!file || reading || (!id && document.querySelector('dialog[open]') !== into)) return;
-  reading = file;
-  $('toast').hidden = true;  // it may be about an earlier file
-  $('reading').showModal();  // nothing else can be pressed until it is done
+  if (!file || (!id && (reading || document.querySelector('dialog[open]') !== into))) return;
+  if (id) toast('Reading the file…');
+  else { reading = file; $('reading').showModal(); }
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (reading !== file) return;
+    if (!id && reading !== file) return;
     if (decks) {
       const text = await restore(decks);
-      if (!id) openNew(decks[0].id);
+      if (reading === file) openNew(decks[0].id);
       toast(text);
     } else if (!id) {
       if (!inWindow) openWindow();
@@ -130,10 +131,9 @@ async function fileChosen() {
     }
   } catch (e) {
     const text = e.message || 'This file could not be read.';
-    if (reading !== file) return;
-    if (inWindow) $('new-hint').textContent = text; else toast(text);
+    if (inWindow && reading === file) $('new-hint').textContent = text; else toast(text);
   }
-  $('reading').close();
+  if (reading === file) $('reading').close();
 }
 
 // ---------- Deleting ----------

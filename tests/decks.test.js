@@ -166,7 +166,6 @@ test('“Open a file” on the Settings screen leaves the deck that is open alon
   const phone = await device(t, { words: nouns(3) }), { text } = await phone.saveFile();
   await phone.choose(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press('Open a file'));
   await eventually(() => phone.canPress('Create'), true);
-  assert.equal(await phone.message(), '');
   await phone.press('Create');
   assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Capitals', left: 2, open: true }]);
   // A Fercards file has its own decks, and opens the first.
@@ -178,27 +177,23 @@ test('“Open a file” on the Settings screen leaves the deck that is open alon
   assert.equal(await phone.openScreen(), 'Review');
 });
 
-test('nothing else can be pressed while a file is being read', async t => {
-  const phone = await device(t, { words: nouns(3) }), capitals = mochi('Peru|Lima', 'Kenya|Nairobi');
-  for (const [button, press] of [['Fill it from a file', 'Close'], ['Open a file', 'Delete this deck'], ['Import a file', 'Delete this deck']]) {
-    if (button.startsWith('Fill')) await phone.inMenu('New deck'); else await phone.go('Settings');
-    const goOn = await phone.slowFile(capitals, 'Capitals.zip', () => phone.press(button));
-    // Another file that comes just now doesn't get in the way.
-    await phone.page.locator('#file').setInputFiles({ name: 'More.zip', mimeType: 'application/zip', buffer: Buffer.from(mochi('Norway|Oslo')) });
+test('nothing else can be pressed while a file for a new deck is being read', async t => {
+  const phone = await device(t, { words: nouns(3) }), other = { name: 'More.zip', mimeType: 'application/zip', buffer: Buffer.from(mochi('Norway|Oslo')) };
+  for (const [button, press] of [['Fill it from a file', 'Close'], ['Open a file', 'Delete this deck']]) {
+    if (press === 'Close') await phone.inMenu('New deck'); else await phone.go('Settings');
+    const goOn = await phone.slowFile(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press(button));
     const { x, y, width, height } = await phone.button(press).boundingBox();
     await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
-    assert.equal(await phone.sees('Close'), button.startsWith('Fill'), `${press} does nothing`);
+    await phone.page.locator('#file').setInputFiles(other);  // even if it was chosen before
+    assert.equal(await phone.sees('Close'), press === 'Close', `“${press}” does nothing`);
     assert(!await phone.sees('Cancel'));
     await goOn();
-    if (button.startsWith('Import')) await eventually(() => phone.message(), '2 cards added, 0 updated.');
-    else {
-      await eventually(() => phone.canPress('Create'), true);
-      assert.match(await phone.form(), /Capitals.zip, 2 cards/);
-      await phone.press('Create');
-      await phone.openDeck('Czech');
-    }
+    await eventually(() => phone.canPress('Create'), true);
+    assert.match(await phone.form(), /Capitals.zip, 2 cards/);
+    await phone.press('Create');
+    await phone.openDeck('Czech');
   }
-  assert.deepEqual((await phone.decks()).map(deck => [deck.name, deck.left]), [['Czech', 5], ['Capitals', 2], ['Capitals', 2]]);
+  assert.deepEqual((await phone.decks()).map(deck => [deck.name, deck.left]), [['Czech', 3], ['Capitals', 2], ['Capitals', 2]]);
 });
 
 test('Escape forgets a file that is being read', async t => {
@@ -217,6 +212,23 @@ test('Escape forgets a file that is being read', async t => {
   assert(await phone.sees('Fill it from a file'), 'the window is still there, without the file');
   await phone.press('Create');
   assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
+});
+
+test('Escape while a file is being stored keeps its decks, but opens none', async t => {
+  const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile(), phone = await device(t);
+  await phone.page.evaluate(() => {
+    const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { configurable: true, set(done) { set.call(this, async e => { await new Promise(go => { window.goOn = go; }); done(e); }); } });
+  });
+  await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
+  await eventually(() => phone.page.evaluate(() => Boolean(window.goOn)), true);
+  await phone.key('Escape');
+  await phone.inMenu('New deck');
+  await phone.nameDeck('Bones');
+  await phone.page.evaluate(() => window.goOn());
+  await eventually(() => phone.message(), '3 cards added, 0 updated.');
+  assert.equal(await phone.page.getByLabel('Name').last().inputValue(), 'Bones', 'the window is still there');
+  assert.deepEqual((await phone.decks()).map(deck => deck.name), ['Czech']);
 });
 
 test('a file that comes late keeps away from what you do by then', async t => {

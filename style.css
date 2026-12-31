@@ -212,7 +212,7 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 #rare { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
 #rare button { margin: 0 -8px }
 #ask h2, #new-file { overflow-wrap: anywhere }
-/* Looks like a message, but nothing else can be pressed. Most files are read before it shows */
+/* Looks like a message, but nothing else can be pressed. Most files are read before it even shows */
 #reading { width: max-content; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); animation: appear .2s .3s backwards }
 #reading::backdrop { background: none }
 @keyframes appear { from { opacity: 0 } }
