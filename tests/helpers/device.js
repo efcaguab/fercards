@@ -82,6 +82,15 @@ export async function device(t, { computer = false, words, date, github, voices 
   return it;
 }
 
+// A colour of the page, such as 'rgb(36, 84, 198)', as a person would call it.
+function colourName(rgb) {
+  const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
+  if (!visible) return 'none';
+  if (range < 40) return high < 128 ? 'black' : 'grey';
+  const hue = (60 * (high === r ? (g - b) / range : high === g ? 2 + (b - r) / range : 4 + (r - g) / range) + 360) % 360;
+  return hue < 20 || hue > 340 ? 'red' : hue < 70 ? 'yellow' : hue < 170 ? 'green' : 'blue';
+}
+
 const FIELDS = { cs: 'Front', en: 'Back', note: 'Note' };  // the boxes in the form for a card
 
 class Device {
@@ -116,16 +125,16 @@ class Device {
     return { known, missed: parseFloat(bar.style.getPropertyValue('--answered')) / 100 - known };
   });
 
-  // The colour of the Czech side or the edge of the card, as a person would call it.
+  // The colour of the Czech side or the edge of the card.
   async colour(part) {
     const [selector, property] = { czech: ['#card .front', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
-    const rgb = await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
-    const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
-    if (!visible) return 'none';
-    if (range < 40) return high < 128 ? 'black' : 'grey';
-    const hue = (60 * (high === r ? (g - b) / range : high === g ? 2 + (b - r) / range : 4 + (r - g) / range) + 360) % 360;
-    return hue < 20 || hue > 340 ? 'red' : hue < 70 ? 'yellow' : hue < 170 ? 'green' : 'blue';
+    return colourName(await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property));
   }
+  // The gender that the card names, or '' when it names none.
+  gender = async () => (await this.page.locator('#card em').allInnerTexts()).join();
+  // What the Settings screen says about the colours: { masculine: 'blue', ... }.
+  colourKey = async () => Object.fromEntries((await this.page.locator('#genders-key:visible span').evaluateAll(all => all.map(el => (
+    [el.innerText, getComputedStyle(el.querySelector('i')).backgroundColor])))).map(([name, rgb]) => [name, colourName(rgb)]));
   // How far the card is from its place, in pixels.
   offset = () => this.page.locator('#card').evaluate(card => Math.round(card.getBoundingClientRect().x - card.parentElement.getBoundingClientRect().x));
 
