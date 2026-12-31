@@ -133,13 +133,14 @@ test('a card that is deleted on another device while its window is open stays, i
     await phone.comeBack();
     await eventually(async () => (await dog(phone)).deleted, true);
     await phone.inForm(button);
-    assert.deepEqual(await phone.list(), ['les', 'pes'], button);
+    assert.deepEqual(await phone.list(), archived ? ['les'] : ['les', 'pes'], button);
     await phone.sync();
     await computer.sync();
     const { en, f, archived: choice } = await dog(computer);
     assert.deepEqual([en, f.log.length, choice?.value], [english, 1, archived], `${button}, also on the other device`);
     // Deleting it here counts too, although the clock here is behind.
     await phone.go('Cards');
+    if (archived) await phone.press('1 archived');
     await phone.openWord('pes');
     await phone.inForm('Delete');
     await phone.sync();

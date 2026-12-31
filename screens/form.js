@@ -29,6 +29,7 @@ export function openEditor(id) {
   }).join('');
   drawSave();
   closing = false;
+  $('search').blur();  // or its keyboard comes back afterwards, and covers the message
   $('editor').showModal();
   $('editor').scrollTop = 0;
   if (!w) $('front').focus(); else document.activeElement.blur();
