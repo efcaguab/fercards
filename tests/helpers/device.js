@@ -125,18 +125,22 @@ class Device {
     return { known, missed: parseFloat(bar.style.getPropertyValue('--answered')) / 100 - known };
   });
 
-  // The colour of the Czech side or the edge of the card.
-  async colour(part) {
-    const [selector, property] = { czech: ['#card .front', 'background-color'], edge: ['#card', 'border-top-color'] }[part];
-    return colourName(await this.page.locator(selector).evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property));
-  }
+  // The colour of the Czech side.
+  colour = async () => colourName(await this.page.locator('#card .front').evaluate(el => getComputedStyle(el).backgroundColor));
   // The gender that the card names, or '' when it names none.
   gender = async () => (await this.page.locator('#card em').allInnerTexts()).join();
   // What the Settings screen says about the colours: { masculine: 'blue', ... }.
   colourKey = async () => Object.fromEntries((await this.page.locator('#genders-key:visible span').evaluateAll(all => all.map(el => (
     [el.innerText, getComputedStyle(el.querySelector('i')).backgroundColor])))).map(([name, rgb]) => [name, colourName(rgb)]));
+  // The stamp on a card that is being swiped: { says, counts }, or null. It is solid when letting go counts.
+  async stamp() {
+    const [stamp] = await this.page.locator('.stamp').evaluateAll(all => all.map(el => ({ text: el.innerText, ...(({ opacity, backgroundColor }) => ({ opacity, backgroundColor }))(getComputedStyle(el)) })).filter(el => Number(el.opacity)));
+    return stamp ? { says: stamp.text, counts: colourName(stamp.backgroundColor) === 'black' } : null;
+  }
   // How far the card is from its place, in pixels.
   offset = () => this.page.locator('#card').evaluate(card => Math.round(card.getBoundingClientRect().x - card.parentElement.getBoundingClientRect().x));
+
+  zoom = () => this.page.evaluate(() => visualViewport.scale);  // 1 is the normal size
 
   text = () => this.page.locator('main:visible').innerText();
   message = async () => await this.page.locator('#toast').isVisible() ? this.page.locator('#toast span').innerText() : '';
@@ -169,9 +173,9 @@ class Device {
 
   go = screen => this.inMenu(screen);  // Review, Cards, Add a card, History or Settings
 
-  // Answers the card on the screen, and waits until it is gone.
+  // Answers the card on the screen, and waits until it is gone. It doesn't use “Show answer”, because the app ignores a tap right after that.
   async answer(knew) {
-    if (await this.sees('Show answer')) await this.press('Show answer');
+    if (await this.sees('Show answer')) await this.tapCard();
     await this.press(knew ? 'Knew it' : 'Forgot');
     await this.button('Knew it').waitFor({ state: 'hidden' });
   }
@@ -197,11 +201,25 @@ class Device {
     }
     if (end) await this.finger(end);
   }
-  async finger(type, x, y) {
+  finger = (type, x, y) => this.fingers(type, ...(x === undefined ? [] : [[x, y]]));
+  async fingers(type, ...places) {
     this.touchscreen ??= await this.context.newCDPSession(this.page);
     // The app sees these times, so a slow computer doesn't make the finger slower.
     if (type === 'touchStart') this.touchTime = Date.now() / 1000;
-    await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: x === undefined ? [] : [{ x, y }] });
+    await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: places.map(([x, y], id) => ({ x, y, id })) });
+  }
+  // Puts a finger on the card and a second one beside it, `gap` away, or on `other`, and moves them `apart`.
+  // Before the second one comes, the first one moves `alone`. All in pixels.
+  async spread({ gap = 20, apart = 200, alone = 0, other } = {}) {
+    const middle = async what => { const box = await this.page.locator(what).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+    const [x, y] = await middle('#question'), [x2, y2] = other ? await middle(other) : [x + gap, y];
+    await this.finger('touchStart', x, y);
+    for (let dx = 10; dx <= alone; dx += 10) await this.finger('touchMove', x - dx, y);
+    for (let i = 0; i <= 10; i++) {
+      await this.fingers(i ? 'touchMove' : 'touchStart', [x - alone - apart * i / 20, y], [x2 + apart * i / 20, y2]);
+      await this.page.waitForTimeout(16);
+    }
+    await this.finger('touchEnd');
   }
 
   practise = async directions => { await this.go('Settings'); await this.page.getByLabel('Practise').selectOption(directions); };

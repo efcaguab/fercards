@@ -16,7 +16,7 @@ test('a tap on the card or the button shows the answer', async t => {
     assert(!(await phone.text()).includes(answer), 'before that, the answer is nowhere on the screen');
     await show();
     assert.equal((await phone.card()).answer, answer);
-    await phone.answer(true);
+    await phone.drag(150);
   }
 });
 
@@ -28,7 +28,7 @@ test('the Czech side has the colour and the name of its gender, and a sentence h
   const phone = await device(t, { words: Object.keys(genders).map((cs, i) => word(`w${i}`, cs, `word ${i}`)) }), seen = {};
   while (await phone.card()) {
     await phone.tapCard();
-    seen[side(await phone.card(), 'Czech')] = `${await phone.colour('czech')} ${await phone.gender()}`;
+    seen[side(await phone.card(), 'Czech')] = `${await phone.colour()} ${await phone.gender()}`;
     await phone.answer(true);
   }
   assert.deepEqual(seen, genders);
@@ -171,6 +171,22 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.reopen();
   for (const key of ['Space', 'ArrowRight', 'z']) await computer.key(key);
   assert.match(await computer.text(), /You knew 5 and forgot 1 today/, 'with nothing left, the keys do nothing');
+});
+
+test('the second half of a double tap on “Show answer” is no answer', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
+  for (const part of [.25, .75]) {  // where “Forgot” comes, and “Knew it”
+    const { x, y, width, height } = await phone.button('Show answer').boundingBox();
+    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
+    const card = await phone.card();
+    assert.deepEqual([card.name, card.answer !== null, await phone.answers()], [name, true, {}]);
+    await phone.reopen();
+  }
+  await phone.press('Show answer');
+  await phone.wait(.4);
+  await phone.press('Knew it');
+  await eventually(() => phone.answers(), { [name]: [true] });
 });
 
 test('a double tap on “Knew it” counts once, and so do quick keys', async t => {

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
-import { nouns } from './helpers/words.js';
+import { answered, nouns } from './helpers/words.js';
 
 test('a swipe to the right means that you knew it, and to the left that you forgot, also without looking first', async t => {
   const phone = await device(t, { words: nouns(6) });
@@ -35,14 +35,57 @@ test('a short but quick flick is enough', async t => {
   await eventually(() => phone.answers(), { [name]: [true] });
 });
 
-test('the card follows the finger, and its edge says what letting go will do', async t => {
+test('the card follows the finger, and a stamp says what letting go will do', async t => {
   const phone = await device(t, { words: nouns(3) }), card = await phone.card();
-  for (const [dx, colour] of [[50, 'grey'], [150, 'green'], [-150, 'red']]) {
+  for (const [dx, says, counts] of [[50, 'Knew it', false], [150, 'Knew it', true], [-50, 'Forgot', false], [-150, 'Forgot', true]]) {
     await phone.drag(dx, { end: null });
-    assert.deepEqual([await phone.colour('edge'), Math.sign(await phone.offset())], [colour, Math.sign(dx)]);
+    assert.deepEqual([await phone.stamp(), Math.sign(await phone.offset())], [{ says, counts }, Math.sign(dx)]);
     await phone.finger('touchCancel');
   }
-  assert.deepEqual([await phone.card(), await phone.colour('edge'), await phone.offset()], [card, 'grey', 0]);
+  assert.deepEqual([await phone.card(), await phone.stamp(), await phone.offset()], [card, null, 0]);
+});
+
+test('the card says that you can swipe it, until you have given five answers or have swiped once', async t => {
+  const tip = /You can swipe the card too/, before = answered({ '2026-11-01': true, '2026-11-02': true, '2026-11-03': true });
+  const phone = await device(t, { words: nouns(8) });
+  for (let i = 0; i < 5; i++) {
+    assert.match(await phone.text(), tip);
+    await phone.answer(i > 1);
+  }
+  assert.doesNotMatch(await phone.text(), tip);
+  await phone.reopen();
+  assert.doesNotMatch(await phone.text(), tip);
+
+  const another = await device(t, { words: nouns(3, { f: before, r: before }) });
+  assert.match(await another.text(), tip, 'answers that come with a file don’t count');
+  await another.drag(150);
+  await eventually(() => another.position(), '2 of 3');
+  assert.doesNotMatch(await another.text(), tip);
+
+  const computer = await device(t, { computer: true, words: nouns(3) });
+  assert.doesNotMatch(await computer.text(), tip, 'a mouse can’t swipe');
+});
+
+test('two fingers zoom in and never answer, also when only one of them is on the card', async t => {
+  for (const how of [{}, { alone: 40 }, { other: '#position' }, { other: '#position', alone: 40 }]) {
+    const phone = await device(t, { words: nouns(3) }), card = await phone.card();
+    const nothing = async say => assert.deepEqual([await phone.card(), await phone.offset(), await phone.answers()], [card, 0, {}], `${say} ${JSON.stringify(how)}`);
+    await phone.spread(how);
+    await nothing('two fingers');
+    if (how.alone || how.other) continue;
+    assert(await phone.zoom() > 1.5);
+    await phone.drag(-150);
+    await nothing('then one finger moves the page');
+  }
+});
+
+test('a slight zoom, as you make by accident, doesn’t stop swiping', async t => {
+  const phone = await device(t, { words: nouns(3) }), { name } = await phone.card();
+  await phone.spread({ gap: 150, apart: 40 });
+  const zoom = await phone.zoom();
+  assert(zoom > 1 && zoom < 1.2, `${zoom}`);
+  await phone.drag(150);
+  await eventually(() => phone.answers(), { [name]: [true] });
 });
 
 test('Undo after a swipe without looking doesn’t give the answer away', async t => {
