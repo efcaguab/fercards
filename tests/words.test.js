@@ -15,7 +15,7 @@ test('search finds a word by its Czech, English or note, also without accents or
   assert.match(await phone.text(), /No card matches/);
 });
 
-test('the list has four orders', async t => {
+test('the list can be put in order in several ways', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [
     word('a', 'ten chléb', 'bread', { added: 1, f: answered({ '2027-01-09': true }) }),
     word('b', 'ta hora', 'mountain', { added: 4, r: answered({ '2027-01-01': true }) }),
@@ -34,6 +34,26 @@ test('the list has four orders', async t => {
     await phone.sort(order);
     assert.deepEqual(await phone.list(), list, order);
   }
+});
+
+test('the most missed words come first, counted over the last 10 answers in each direction', async t => {
+  const log = text => ({ at: 1, log: [...text].map((c, i) => [20800 + i, c === 'x' ? 0 : 1]) });  // x is forgotten
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [
+    word('a', 'learned', 'a', { f: log('xxxxxxxxx.........x') }),  // 10 misses, of which 1 in the last 10
+    word('b', 'both', 'b', { f: log('xx.'), r: log('x.x') }),
+    word('c', 'one', 'c', { r: log('xxx') }),
+    word('d', 'never', 'd', { f: log('..') }),
+    word('e', 'new', 'e'),
+    word('f', 'also three', 'f', { f: log('xxx.') }),
+  ] });
+  await phone.go('Cards');
+  await phone.sort('Most missed');
+  assert.deepEqual((await phone.rows()).map(({ cs, when }) => [cs, when.split(',')[0]]), [
+    ['both', 'Missed 4 of the last 6'], ['also three', 'Missed 3 of the last 4'], ['one', 'Missed 3 of the last 3'],
+    ['learned', 'Missed 1 of the last 10'], ['never', 'Missed 0 of the last 2'], ['new', 'Not reviewed yet'],
+  ]);
+  await phone.sort('A to Z');
+  assert.match((await phone.rows())[0].when, /^Last reviewed/);
 });
 
 test('the list says when a word was last reviewed, and when it is due', async t => {
