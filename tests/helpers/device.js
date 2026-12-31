@@ -208,14 +208,15 @@ class Device {
     if (type === 'touchStart') this.touchTime = Date.now() / 1000;
     await this.touchscreen.send('Input.dispatchTouchEvent', { type, timestamp: this.touchTime, touchPoints: places.map(([x, y], id) => ({ x, y, id })) });
   }
-  // Puts two fingers on the card, the second one a bit later, and moves them apart. `first` is how far the first one moves before the second one comes.
-  async spread({ first = 0 } = {}) {
-    const box = await this.page.locator('#question').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  // Puts a finger on the card and a second one beside it, `gap` away, or on `other`, and moves them `apart`.
+  // Before the second one comes, the first one moves `alone`. All in pixels.
+  async spread({ gap = 20, apart = 200, alone = 0, other } = {}) {
+    const middle = async what => { const box = await this.page.locator(what).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+    const [x, y] = await middle('#question'), [x2, y2] = other ? await middle(other) : [x + gap, y];
     await this.finger('touchStart', x, y);
-    for (let dx = 0; dx < first; dx += 10) await this.finger('touchMove', x - dx - 10, y);
-    await this.fingers('touchStart', [x - first, y], [x + 20, y]);
-    for (let i = 1; i <= 10; i++) {
-      await this.fingers('touchMove', [x - first - 10 * i, y], [x + 20 + 10 * i, y]);
+    for (let dx = 10; dx <= alone; dx += 10) await this.finger('touchMove', x - dx, y);
+    for (let i = 0; i <= 10; i++) {
+      await this.fingers(i ? 'touchMove' : 'touchStart', [x - alone - apart * i / 20, y], [x2 + apart * i / 20, y2]);
       await this.page.waitForTimeout(16);
     }
     await this.finger('touchEnd');

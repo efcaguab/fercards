@@ -6,7 +6,7 @@
 // class counts once letting go is enough. It has data-zoomed while the page is zoomed in.
 export function swipeable(el, current, swiped) {
   let swipe = null;  // { what, pointer, x, y, at, dx }; dx is 0 until the finger clearly goes sideways
-  const zoomed = () => visualViewport.scale > 1.01;
+  const zoomed = () => visualViewport.scale > 1.2;  // a bit of zoom, easily made by accident, doesn't stop swiping
 
   // Far enough, or a short quick flick.
   const counts = e => Math.abs(swipe.dx) > 90 || Math.abs(swipe.dx) > 30 && Math.abs(swipe.dx) / (e.timeStamp - swipe.at) > 0.4;
@@ -19,8 +19,10 @@ export function swipeable(el, current, swiped) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: from }, { transform: 'none' }], 150);
   }
 
+  // A second finger, anywhere on the page. Or the end of the last swipe got lost.
+  document.addEventListener('pointerdown', () => { if (swipe) back(); }, true);
+
   el.addEventListener('pointerdown', e => {
-    if (swipe) back();  // this is a second finger, or the end of the last swipe got lost
     if (e.pointerType === 'mouse' || !e.isPrimary || zoomed() || !current()) return;
     swipe = { what: current(), pointer: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dx: 0 };
   });

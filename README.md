@@ -48,7 +48,7 @@ The app stores your answers, and works out every due date again from them when i
 
 ## Answering
 
-Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have given five answers. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. A tap on “Forgot” or “Knew it” right after “Show answer” doesn’t count, because it can be the second half of a double tap. Two fingers on the card zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
+Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. A tap on “Forgot” or “Knew it” right after “Show answer” doesn’t count, because it can be the second half of a double tap. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
 ## Changing a card
 
