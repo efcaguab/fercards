@@ -28,11 +28,10 @@ start();
 
 // The extra rounds of a day, in every deck: { day, decks: { id: the cards that were answered that day before its round, by cardKey } }.
 // The answers don't tell where one round ended and the next began, so this is kept on the device.
+// It is only read when the app opens. A window that is open keeps its own round, because it may not have the answers from before another window's.
 const EXTRA = 'fercards-extra-rounds';
 const readExtra = () => JSON.parse(localStorage.getItem(EXTRA)) ?? { day: null, decks: {} };
 let extra = readExtra();
-// Another window may have begun one. That counts here from when its answers do, because without them this round would start over.
-store.onChange(by => { if (by === 'load') extra = readExtra(); });
 const earlierIn = id => new Set(extra.day === today() ? extra.decks[id] : []);
 
 // How the round stands now, in numbers of cards: `known`, `missed` (still to be recalled), and `left`
@@ -91,9 +90,12 @@ export function undo() {
 }
 
 export function another() {
-  const now = today(), stored = readExtra();
-  extra = { day: now, decks: { ...(stored.day === now && stored.decks), [deck]: answeredOn(store.words, now).map(c => cardKey(c.id, c.dir)) } };
-  try { localStorage.setItem(EXTRA, JSON.stringify(extra)); } catch {}  // on a full device, it is forgotten when the words are read again
+  const now = today(), before = answeredOn(store.words, now).map(c => cardKey(c.id, c.dir));
+  extra = { day: now, decks: { ...(extra.day === now && extra.decks), [deck]: before } };
+  // Another window may have stored more meanwhile, for this deck or for others.
+  const stored = readExtra(), decks = stored.day === now ? stored.decks : {};
+  const both = [...new Set([...(decks[deck] ?? []), ...before])];
+  try { localStorage.setItem(EXTRA, JSON.stringify({ day: now, decks: { ...decks, [deck]: both } })); } catch {}  // on a full device, it lasts until the app closes
   undos = [];
 }
 
