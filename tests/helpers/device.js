@@ -306,7 +306,7 @@ class Device {
   }
   async deleteDeck() {
     await this.go('Settings');
-    await this.press('Delete deck');
+    await this.press('Delete this deck');
     await this.tap(this.page.getByRole('dialog').getByRole('button', { name: 'Delete' }));
   }
 
@@ -314,6 +314,16 @@ class Device {
     const chooser = this.page.waitForEvent('filechooser');
     await press();
     await (await chooser).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
+  }
+  // The same with a file that takes long to read. Returns what lets the app go on with it.
+  async slowFile(...how) {
+    await this.page.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = async function () { Blob.prototype.arrayBuffer = read; await new Promise(go => { window.goOn = go; }); return read.call(this); };
+    });
+    await this.choose(...how);
+    await eventually(() => this.page.evaluate(() => Boolean(window.goOn)), true);
+    return () => this.page.evaluate(() => { window.goOn(); delete window.goOn; });
   }
   // Reads a file with the Import button of the deck that is open. Without one, it makes a new deck with the file.
   // Returns the message about it.
@@ -350,6 +360,7 @@ class Device {
   // Fills in the form on the Settings screen, or only the token. Returns what the screen says then.
   async connect({ repository = 'me/words', token = 'good' } = {}) {
     await this.go('Settings');
+    if (await this.sees('Set it up')) await this.press('Set it up');
     if (repository) await this.page.getByLabel('Repository').fill(repository);
     await this.page.getByLabel('Token').fill(token);
     await this.press('Connect');

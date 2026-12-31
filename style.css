@@ -161,6 +161,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 #settings > p, #deck-settings p { font-size: 15px; color: var(--soft) }
 #deck-title, #history-deck { overflow-wrap: anywhere }
 #history #history-deck, #settings #deck-title { margin-top: 10px; font-size: 24px }
+#delete-deck { margin-left: -8px }
 .danger { color: light-dark(#b32718, #ff8a7a) }
 /* What each colour or shade means */
 #genders { display: grid; gap: 4px }
@@ -199,18 +200,23 @@ dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); 
 @media (min-width: 700px) { dialog { margin-top: 10vh } }
 dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
-dialog .plain { border-color: transparent; padding: 0 8px }
+.plain { border-color: transparent; padding: 0 8px }
 /* The buttons at the top stay in sight above the keyboard, also when the window scrolls */
 #editor, #new-deck { padding: 0 20px 12px; scroll-padding-top: 76px }
 #new-deck { padding-bottom: 20px }
 dialog header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 8px; margin: 0 -20px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line) }
 dialog header h2 { font-size: 18px; text-align: center; overflow-wrap: anywhere }
-dialog .plain:has(svg) { display: flex; align-items: center; gap: 8px }
-dialog svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.plain:has(svg) { display: flex; align-items: center; gap: 8px }
+dialog svg, #delete-deck svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 dialog header .plain { justify-self: start } dialog header .main { justify-self: end }
 #rare { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
 #rare button { margin: 0 -8px }
 #ask h2, #new-file { overflow-wrap: anywhere }
+#reading { width: max-content; margin: auto; padding: 8px 12px 8px 20px }
+#reading[open] { display: flex; align-items: center; gap: 8px }
+/* Most files are read before this window even shows */
+#reading, #reading::backdrop { animation: appear .2s .3s backwards }
+@keyframes appear { from { opacity: 0 } }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }
 #form-hint:empty, #card-history:empty { display: none }
