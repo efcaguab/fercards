@@ -76,6 +76,8 @@ On the Settings screen you choose a language for the front and one for the back,
 
 Czech words have the colour of their gender: blue with “ten”, red with “ta” and green with “to”. The card also names the gender in a corner, and the Settings screen has a key. A word without any of the three has no colour, and neither has one with two genders, such as “ten host, ta hostka”, or a text that ends like a sentence, with “.”, “!”, “?” or “…”.
 
+Nothing else has a colour, so that blue, red and green can only mean a gender. The rest of the app is black, white and grey, apart from the word “Delete”, which is red.
+
 The colours belong to the language that is chosen for a side, so a side without a language has none. The list of cards leaves “ten”, “ta” and “to” out when it sorts. Another language can get the same in `languages.js`, and a gender that isn’t there yet needs a colour in `style.css`.
 
 ## The sound

@@ -27,9 +27,47 @@ test('the calendar shows 26 weeks from Monday to Sunday, darker for more reviews
   assert(shade('5 Jan') < shade('13 Jan') && shade('13 Jan') < shade('4 Jan'));
 });
 
+const busyWeek = [word('a', 'jeden', 'one', { f: answered({ '2027-01-11': true, '2027-01-12': true, '2027-01-13': true }), r: answered({ '2027-01-13': true }) })];
+
+test('touching a day in the calendar says how many reviews it had', async t => {
+  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: busyWeek, viewport: { width: 320, height: 480 } });
+  await phone.go('History');
+  assert.equal(await phone.chosenDay(), '');
+  const [x, y] = await phone.whereIs('13 Jan'), monday = await phone.whereIs('11 Jan'), december = await phone.whereIs('2 Dec');
+  await phone.finger('touchStart', x, y);
+  assert.equal(await phone.chosenDay(), 'Wed 13 Jan: 2');
+  assert.deepEqual(await phone.whereIs('13 Jan'), [x, y], 'the calendar stays under the finger');
+  await phone.finger('touchMove', ...december);
+  assert.equal(await phone.chosenDay(), 'Wed 2 Dec: 0', 'the finger can slide to another day');
+  await phone.finger('touchMove', ...monday);
+  await phone.finger('touchEnd');
+  assert.equal(await phone.chosenDay(), 'Mon 11 Jan: 1', 'and it stays when the finger lets go');
+  await phone.tap(phone.page.locator('#history-deck'));
+  assert.equal(await phone.chosenDay(), '');
+
+  await phone.drag(0, { from: '#calendar', dy: -100 });
+  assert.equal(await phone.chosenDay(), '', 'not after scrolling');
+  assert(await phone.page.locator('#history').evaluate(screen => screen.scrollTop) > 0, 'which works from the calendar too');
+
+  await phone.spread({ from: '#calendar' });
+  assert(await phone.zoom() > 1.5, 'and so does zooming in');
+  await phone.drag(-100, { from: '#calendar' });
+  assert.equal(await phone.chosenDay(), '', 'then a finger moves the page');
+});
+
+test('on a computer, the mouse does that without a click', async t => {
+  const computer = await device(t, { computer: true, date: '2027-01-13T12:00+01:00', words: busyWeek });
+  await computer.go('History');
+  const [x, y] = await computer.whereIs('12 Jan');
+  await computer.page.mouse.move(x, y);
+  assert.equal(await computer.chosenDay(), 'Tue 12 Jan: 1');
+  await computer.page.mouse.move(x, y - 200);
+  assert.equal(await computer.chosenDay(), '');
+});
+
 test('a word is well known when both directions wait a month or more', async t => {
   const long = answered({ '2026-10-01': true, '2026-10-04': true, '2026-10-18': true }), short = answered({ '2027-01-01': true });
   const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: [word('a', 'jeden', 'one', { f: long, r: long }), word('b', 'dva', 'two', { f: long, r: short }), word('c', 'tři', 'three', { f: long }), word('d', 'čtyři', 'four')] });
   await phone.go('History');
-  assert.match(await phone.text(), /1 well known, 2 learning, 1 not reviewed yet/);
+  assert.match(await phone.text(), /1 well known\s+2 learning\s+1 not reviewed yet/);
 });
