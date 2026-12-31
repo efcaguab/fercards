@@ -31,7 +31,8 @@ start();
 const EXTRA = 'fercards-extra-rounds';
 const readExtra = () => JSON.parse(localStorage.getItem(EXTRA)) ?? { day: null, decks: {} };
 let extra = readExtra();
-addEventListener('storage', e => { if (e.key === EXTRA) extra = readExtra(); });  // another window began one
+// Another window may have begun one. That counts here from when its answers do, because without them this round would start over.
+store.onChange(by => { if (by === 'load') extra = readExtra(); });
 const earlierIn = id => new Set(extra.day === today() ? extra.decks[id] : []);
 
 // How the round stands now, in numbers of cards: `known`, `missed` (still to be recalled), and `left`
@@ -90,9 +91,9 @@ export function undo() {
 }
 
 export function another() {
-  const now = today();
-  extra = { day: now, decks: { ...(extra.day === now && extra.decks), [deck]: answeredOn(store.words, now).map(c => cardKey(c.id, c.dir)) } };
-  try { localStorage.setItem(EXTRA, JSON.stringify(extra)); } catch {}  // on a full device, it lasts until the app closes
+  const now = today(), stored = readExtra();
+  extra = { day: now, decks: { ...(stored.day === now && stored.decks), [deck]: answeredOn(store.words, now).map(c => cardKey(c.id, c.dir)) } };
+  try { localStorage.setItem(EXTRA, JSON.stringify(extra)); } catch {}  // on a full device, it is forgotten when the words are read again
   undos = [];
 }
 

@@ -313,6 +313,21 @@ test('an extra round that begins in one window goes on in another', async t => {
   await eventually(() => other.position(), '7 of 10');
 });
 
+test('with two windows side by side, an extra round in one doesn’t make the round in the other start over', async t => {
+  const computer = await device(t, { computer: true, words: nouns(12) });
+  await computer.cardsADay(5);
+  await computer.go('Review');
+  for (let i = 0; i < 2; i++) await computer.answer(true);
+  await computer.stored();
+  const other = await computer.anotherWindow();
+  await other.finish();
+  await other.press('Next round');
+  assert.equal(await other.position(), '6 of 10');
+  assert.equal(await computer.position(), '3 of 5');
+  await computer.answer(true);
+  assert.equal(await computer.position(), '4 of 5');
+});
+
 test('a new day starts at midnight, also when the app stays open', async t => {
   const phone = await device(t, { words: nouns(45), date: '2027-01-10T23:50+01:00' });
   for (let i = 0; i < 3; i++) await phone.answer(true);
