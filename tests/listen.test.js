@@ -1,0 +1,171 @@
+// “Listen first”: you hear a word that you knew the last time before you see it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device, eventually } from './helpers/device.js';
+import { GitHub } from './helpers/github.js';
+import { answered, asWords, card, deckFile, word } from './helpers/words.js';
+
+const DATE = '2027-01-10T12:00+01:00';
+const later = answered({ '2027-01-09': true }), known = answered({ '2026-12-20': true }), missed = answered({ '2026-12-20': true, '2026-12-28': false });
+// A card that is due, with its question in Czech. The other direction isn't due.
+const hrad = { f: known, r: later }, one = [word('a', 'ten hrad', 'castle', hrad)];
+
+// A phone on the first card, after a tap somewhere, so that it can read.
+async function listening(t, words = one, options) {
+  const phone = await device(t, { date: DATE, words, ...options });
+  await phone.listenFirst();
+  await phone.heard();
+  await phone.reopen();
+  await phone.press('Menu');
+  await phone.key('Escape');
+  return phone;
+}
+// The first card after opening the app shows its text, so this puts another one before it.
+const two = (more = hrad) => [word('first', 'první', 'first', { f: answered({ '2026-12-10': true }), r: later }), word('a', 'ten hrad', 'castle', more)];
+async function second(t, more, options) {
+  const phone = await listening(t, two(more), options);
+  assert.equal((await phone.card()).question, 'první');
+  await phone.answer(true);
+  await phone.heardAfterSound();
+  return phone;
+}
+
+test('it is off at first, and only there in a deck that is read aloud', async t => {
+  const phone = await device(t, { date: DATE, words: two() }), setting = phone.page.getByLabel('Listen first');
+  await phone.answer(true);
+  assert.equal((await phone.card()).question, 'ten hrad');
+  await phone.go('Settings');
+  assert.equal(await setting.inputValue(), '');
+  await phone.readAloud('front');
+  assert(!await setting.isVisible());
+});
+
+test('a word that you knew is only heard. One tap shows it with its answer', async t => {
+  const phone = await listening(t, two());
+  await phone.answer(true);
+  assert.deepEqual(await phone.heardAfterSound(), ['první', 'ten hrad']);
+  assert(await phone.isHidden());
+  assert.doesNotMatch(await phone.text(), /hrad|masculine|castle/);
+  assert.equal(await phone.colour(), 'black');
+  assert.deepEqual(await phone.strayColours(), []);
+  await phone.tapCard();
+  const { question, answer } = await phone.card();
+  assert.deepEqual([question, answer, await phone.colour(), await phone.gender()], ['ten hrad', 'castle', 'blue', 'masculine']);
+  assert.deepEqual(await phone.heard(), [], 'not read again');
+});
+
+test('“Show word” shows only the word, also with a double tap', async t => {
+  const phone = await second(t);
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:05+01:00'));
+  const { x, y, width, height } = await phone.button('Show word').boundingBox();
+  for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
+  let { question, answer } = await phone.card();
+  assert.deepEqual([question, answer], ['ten hrad', null]);
+  await phone.wait(.4);
+  await phone.tapCard();
+  assert.equal((await phone.card()).answer, 'castle');
+});
+
+test('the speaker reads it again, and moves while it does', async t => {
+  const phone = await second(t, hrad, { reducedMotion: 'no-preference' });
+  assert(await phone.speakerMoves());
+  await phone.press('Hear the Czech');
+  assert.deepEqual(await phone.heard(), ['ten hrad']);
+  assert(await phone.isHidden());
+  assert(await phone.speakerMoves(), 'the end of the first time doesn’t stop it');
+  await phone.press('Show word');
+  await phone.tapCard();
+  await phone.press('Edit');
+  await phone.press('Close');
+  await phone.press('Knew it');
+  await phone.button('Knew it').waitFor({ state: 'hidden' });
+  assert(!await phone.page.evaluate(() => document.documentElement.hasAttribute('data-reading')));
+});
+
+test('a new or forgotten word shows its text, also when it comes back the same day', async t => {
+  for (const f of [null, missed]) {
+    const phone = await second(t, { f, r: later });
+    assert.equal((await phone.card()).question, 'ten hrad');
+  }
+  const phone = await second(t);
+  await phone.answer(false);
+  assert.equal((await phone.card()).question, 'ten hrad');
+});
+
+test('an English question is not hidden, because it isn’t read', async t => {
+  const phone = await second(t, { f: later, r: known });
+  assert.equal((await phone.card()).question, 'castle');
+});
+
+test('a question on the back that is read can be hidden too', async t => {
+  const phone = await listening(t, two({ f: later, r: known }), { voices: ['cs-CZ', 'en-US'].map(lang => ({ lang, voiceURI: lang, localService: true })) });
+  await phone.readAloud('back', 'English');
+  await phone.go('Review');
+  await phone.answer(true);
+  assert(await phone.isHidden());
+  assert(await phone.sees('Hear the English'));
+  await phone.tapCard();
+  assert.deepEqual(((({ question, answer }) => [question, answer])(await phone.card())), ['castle', 'ten hrad']);
+});
+
+test('the first card after opening the app shows its text, because it may be silent', async t => {
+  const phone = await listening(t, one, { iphone: true });
+  assert.equal((await phone.card()).question, 'ten hrad');
+});
+
+test('without a voice the text shows, and also when the voice fails', async t => {
+  const silent = await second(t, hrad, { voices: [] });
+  assert.equal((await silent.card()).question, 'ten hrad');
+  const phone = await listening(t, two());
+  await phone.page.evaluate(() => { window.voiceFails = true; });
+  await phone.answer(true);
+  await eventually(async () => (await phone.card()).question, 'ten hrad');
+});
+
+test('a voice that fails after a tap on the speaker shows the word', async t => {
+  const phone = await second(t);
+  await phone.page.evaluate(() => { window.voiceFails = true; });
+  await phone.press('Hear the Czech');
+  assert.match(await phone.message(), /No working Czech voice/);
+  assert.equal((await phone.card()).question, 'ten hrad');
+});
+
+test('switching off “Read aloud” or “Listen first” shows the word, and it stays', async t => {
+  const phone = await second(t);
+  await phone.switchReading();
+  assert.equal((await phone.card()).question, 'ten hrad');
+  await phone.switchReading();
+  assert.equal((await phone.card()).question, 'ten hrad');
+  const other = await second(t);
+  await other.listenFirst(false);
+  await other.go('Review');
+  assert.equal((await other.card()).question, 'ten hrad');
+});
+
+test('it stays hidden after a look at another screen, and after Undo of a swipe', async t => {
+  const phone = await second(t);
+  await phone.go('Cards');
+  await phone.go('Review');
+  assert(await phone.isHidden());
+  await phone.drag(150);
+  await eventually(() => phone.card(), null);
+  await phone.press('Undo');
+  assert(await phone.isHidden());
+});
+
+test('by ear counts like any other answer, and the setting syncs', async t => {
+  const github = new GitHub();
+  github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { front: { value: 'cs', at: 1 } }, cards: [card('a', 'ten hrad', 'castle', hrad)] });
+  const phone = await device(t, { date: DATE, github });
+  await phone.connect();
+  await phone.listenFirst();
+  await phone.sync();
+  const saved = JSON.parse(github.files['decks/czech.json']).decks[0];
+  assert.equal(saved.settings.listen.value, true);
+  await phone.go('Review');
+  assert(await phone.isHidden());
+  await phone.tapCard();
+  await phone.answer(true);
+  await phone.sync();
+  assert.deepEqual(asWords(github.files['decks/czech.json'])[0].f.log.map(([, knew]) => knew), [1, 1]);
+});

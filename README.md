@@ -12,7 +12,7 @@ Plain JavaScript, no framework, no build step.
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
 | `languages.js` | What the app knows about languages, such as their names, and the genders of ten, ta and to in Czech. |
-| `settings.js` | The settings of a deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
+| `settings.js` | The settings of a deck: its name, what is read aloud, whether you hear a word before you see it, which directions are asked, and how many cards a day. |
 | `store.js` | Keeps the decks and cards in the browser's database (IndexedDB), knows which deck is open, and merges two copies of the same card. |
 | `format.js` | How decks are written in a file, and how files from before there were decks are read. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
@@ -57,6 +57,14 @@ Tap the card to show the answer. Swipe it right if you knew it, or left if you f
 ## Reading aloud
 
 A side with a language is read as soon as it shows. “Read aloud” in the menu switches that off, and then only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The switch is for one device, so it doesn't sync.
+
+## Listen first
+
+With “Listen first” on the Settings screen, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one black face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
+
+Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: when “Read aloud” is off, without a voice, when the voice fails, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode.
+
+Knowing a word by ear counts the same as knowing it by sight. The setting belongs to the deck, and is off until you switch it on.
 
 ## Changing a card
 

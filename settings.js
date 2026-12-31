@@ -5,6 +5,7 @@ import { DIRECTIONS, ROUND_SIZE } from './schedule.js';
 const DEFAULTS = {
   name: '',
   front: '', back: '',     // the language in which that side is read aloud, such as 'cs'. Empty means that it isn't read
+  listen: false,           // whether you hear a word that you knew the last time before you see it
   directions: 'both',      // or 'f' or 'r' for only that one, see schedule.js
   cardsADay: ROUND_SIZE,
 };

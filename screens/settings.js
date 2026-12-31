@@ -54,6 +54,8 @@ export function draw() {
   $('export').disabled = !store.deck();
   if (document.activeElement !== $('deck-name')) $('deck-name').value = setting('name');
   for (const face of ['front', 'back']) drawLanguages(face);
+  $('listen-first').hidden = !setting('front') && !setting('back');
+  $('listen').value = setting('listen') ? 'on' : '';
   drawGenders();
   $('directions').value = asked().length > 1 ? 'both' : asked()[0];
   $('day-size').value = cardsADay();
@@ -98,6 +100,7 @@ for (const face of ['front', 'back']) $(`read-${face}`).addEventListener('change
   if (language && card) speak([{ text: card[face], language }], () => toast(`No working ${nameOf(language)} voice on this device.`)); else stop();
 });
 onVoices(() => { if (!$('settings').hidden) draw(); });
+$('listen').addEventListener('change', () => choose('listen', $('listen').value === 'on'));
 $('directions').addEventListener('change', () => choose('directions', $('directions').value));
 for (const n of DAY_SIZES) $('day-size').add(new Option(n));
 $('day-size').addEventListener('change', () => choose('cardsADay', Number($('day-size').value)));

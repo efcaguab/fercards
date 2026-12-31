@@ -42,6 +42,9 @@ const voices = () => synth?.getVoices().filter(v => v.localService) ?? [];
 // The languages that this device can read, such as ['cs', 'en'].
 export const languages = () => [...new Set(voices().map(codeOf))];
 
+// Whether this language can be read right now, without waiting for the first tap or for the voices.
+export const canReadNow = language => tapped && languages().includes(language);
+
 // The best voice first: Apple's better ones, which have this in their address, and then its normal ones. The robot and
 // joke voices, which only come in some languages, are last. Some browsers give the address, others only the name.
 // Among equals, the one from the usual country.
@@ -57,6 +60,12 @@ function byQuality(language) {
 // Calls failed() when the device has no voice for a language, or can't use it. It then stays silent, because the voice
 // of another language would teach the wrong sounds.
 let waiting = [];
+// What is being read. The style sheet has to know that too, for the waves of the speaker.
+let reading = null;
+function setReading(words) {
+  reading = words;
+  document.documentElement.toggleAttribute('data-reading', Boolean(words));
+}
 export const waits = ({ card, text, language }) => waiting.some(t => t.card === card && t.text === text && t.language === language);
 export function speak(texts, failed = () => {}) {
   if (!synth) return failed();
@@ -76,8 +85,11 @@ export function speak(texts, failed = () => {}) {
     const words = new SpeechSynthesisUtterance(spoken(text));
     words.lang = withCountry(language);
     if (voice) words.voice = voice;
-    words.onstart = () => { early = null; settled(t); };
+    const ended = () => { if (reading === words) setReading(null); };  // the end of an earlier text can come late
+    words.onstart = () => { early = null; settled(t); setReading(words); };
+    words.onend = ended;
     words.onerror = ({ error }) => {
+      ended();
       if (['canceled', 'interrupted'].includes(error)) return;  // from stop()
       if (error !== 'not-allowed') settled(t);  // that one still waits for the first tap
       failed();
@@ -88,16 +100,17 @@ export function speak(texts, failed = () => {}) {
 
 // The same as speak(), after a pause in milliseconds. stop() also ends the pause.
 let pause;
-export function speakAfter(ms, texts) {
-  if (!ms) return speak(texts);
+export function speakAfter(ms, texts, failed) {
+  if (!ms) return speak(texts, failed);
   stop();
   waiting = texts;
-  pause = setTimeout(() => speak(texts), ms);
+  pause = setTimeout(() => speak(texts, failed), ms);
 }
 
 export function stop() {
   early = null;
   waiting = [];
+  setReading(null);
   clearTimeout(pause);
   if (synth?.speaking || synth?.pending) synth.cancel();
 }

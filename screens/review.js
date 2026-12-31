@@ -2,8 +2,8 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
-import { isNew } from '../schedule.js';
-import { canSpeak, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
+import { isNew, lastAnswer } from '../schedule.js';
+import { canReadNow, canSpeak, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { setting } from '../settings.js';
@@ -26,7 +26,7 @@ export function draw() {
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
-const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
 // A side that is read aloud has the speaker button, and the colour and name of the gender if the language has one. The back has the note.
 function side(el, w, face) {
@@ -36,6 +36,23 @@ function side(el, w, face) {
   el.innerHTML = `<strong>${esc(text)}</strong>` + (face === 'back' && w.note ? `<small>${esc(w.note)}</small>` : '') +
     (gender && `<em lang="en">${gender}</em>`) +
     (language && canSpeak ? `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(language))}">${SPEAKER}</button>` : '');
+}
+
+// The question while you only hear it. Its colour would tell the gender, so that waits too.
+function unseen(el, face) {
+  el.className = `${face} unseen`;
+  el.lang = 'en';
+  el.innerHTML = `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(setting(face)))}">${SPEAKER}</button><button type="button" class="link" data-word>Show word</button>`;
+}
+
+// You hear a question first only if you knew it the last time: a new or forgotten word is learned better with its text. And only
+// when it can be read right now, so a card is never both hidden and silent.
+const canHide = (card, w, face) => setting('listen') && lastAnswer(w[card.dir]) > 0 && readsByItself() && canReadNow(setting(face));
+let hidden = null;  // the card on the screen, while its question is hidden
+
+function showWord(card) {
+  card.byEar = false;
+  draw();
 }
 
 const aloud = (card, face) => ({ card, text: store.get(card.id)[face], language: setting(face), done: () => { card.read[face] = true; } });
@@ -54,7 +71,13 @@ function drawCard(card, { known, missed, left, canUndo }) {
   $('progress').style.setProperty('--answered', `${100 * (known + missed) / total}%`);  // the missed part is red
   $('direction').textContent = setting('name');
   $('last').textContent = lastText(w[card.dir]);
-  side($('question'), w, question);
+  const behind = Boolean(document.querySelector('dialog[open]'));
+  if (!behind) card.byEar = card.byEar !== false && canHide(card, w, question);  // a word that has shown is not hidden again
+  const hide = card.byEar && !card.shown;
+  $('round').classList.toggle('listening', Boolean(hide));
+  $('round').classList.toggle('opened', !hide && hidden === card);
+  hidden = hide ? card : null;
+  if (hide) unseen($('question'), question); else side($('question'), w, question);
   if (card.shown) side($('reply'), w, reply);
   else {
     $('reply').className = 'covered';
@@ -63,7 +86,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
-  if (readsByItself() && !unread.every(waits) && !document.querySelector('dialog[open]')) speakAfter(soundLeft(), unread);
+  if (readsByItself() && !unread.every(waits) && !behind) speakAfter(soundLeft(), unread, () => { if (card.byEar) showWord(card); });
   $('undo').disabled = !canUndo;
   $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
   $('show').hidden = card.shown;
@@ -145,10 +168,14 @@ function another() {
 function hear(face) {
   if (!round.card) return;
   if (round.card.shown) round.card.read = { front: true, back: true };  // only this one now
-  speak([aloud(round.card, face)], () => toast(`No working ${nameOf(setting(face))} voice on this device.`));
+  const { card } = round;
+  speak([aloud(card, face)], () => {
+    toast(`No working ${nameOf(setting(face))} voice on this device.`);
+    if (card.byEar) showWord(card);
+  });
 }
 
-click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else show(); });
+click('card', e => { const speaker = e.target.closest('[data-speak]'); if (speaker) hear(speaker.dataset.speak); else if (e.target.closest('[data-word]')) showWord(round.card); else show(); });
 click('show', show);
 click('forgot', () => answer(false));
 click('knew', () => answer(true));
@@ -163,13 +190,13 @@ swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); ans
 
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
 // closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
-// lands where that button was, or beside it. The times are those of the finger, because a slow phone may still be busy with the first tap.
+// lands where that button was, or beside it. After “Show word”, the whole page does, because the card itself shows the answer. The times are those of the finger, because a slow phone may still be busy with the first tap.
 const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
 let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
 addEventListener('click', e => {
   const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
   const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
-  if (underFinger.includes(on) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
+  if ((underFinger.includes(on) || last.on?.matches('[data-word]')) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
   else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
 }, true);
 

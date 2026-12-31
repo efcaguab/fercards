@@ -110,6 +110,20 @@ progress::-moz-progress-bar { background: var(--ink) }
 #card em { position: absolute; left: 14px; bottom: 17px; font-size: 15px; line-height: 22px; font-style: normal } /* level with the speaker, in the other corner */
 #card section button { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; padding: 11px; border: 0 }
 #card svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+/* A question that you only hear. The card is one face then, and opens into its two sides */
+.listening #card { grid-template-rows: auto 1fr 0fr }
+.listening #reply { display: none }
+#card .unseen [data-speak] { position: static; width: auto; height: auto; padding: 16px }
+#card .unseen svg { width: 96px; height: 96px }
+#card .unseen .link { left: 4px; right: auto; bottom: 7px; width: auto; height: auto; padding: 0 10px; font-size: 16px }
+@media (prefers-reduced-motion: no-preference) {
+  [data-reading] #card .waves { animation: waves .7s ease-in-out infinite alternate }
+  @keyframes waves { from { opacity: .25 } }
+  .opened #card { transition: grid-template-rows .22s ease-out }
+  .opened #question { transition: background-color .22s }
+  .opened #question > * { animation: uncover .22s ease-out }
+  @keyframes uncover { from { opacity: 0; transform: translateY(6px) } }
+}
 #card .covered { background: none; color: var(--soft) }
 #card .covered p { font-size: 16px; line-height: 1.35 }
 @media (hover: hover) and (pointer: fine) { #card .covered p { display: none } } /* a mouse can’t swipe, and the buttons show their keys */

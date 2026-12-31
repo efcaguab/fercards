@@ -117,6 +117,9 @@ class Device {
     const forward = w?.cs === card.question;
     return { ...card, name: `${w?.id} ${forward ? 'f' : 'r'}`, direction: forward ? 'Czech → English' : 'English → Czech' };
   }
+  // Whether the card only lets you hear the question.
+  isHidden = async () => await this.sees('Show word') && !await this.page.locator('#card strong').count();
+  speakerMoves = () => this.page.locator('#question .waves').evaluate(el => getComputedStyle(el).animationName !== 'none');
   position = async () => (await this.card())?.position;
 
   // The bar above the card: the part that is filled with known cards, and the part that is grey with missed ones.
@@ -263,6 +266,7 @@ class Device {
   practised = async () => { await this.go('Settings'); return this.page.locator('#directions option:checked').innerText(); };
   rename = async name => { await this.go('Settings'); const box = this.page.getByRole('textbox', { name: 'Name' }); await box.fill(name); await box.press('Enter'); };
   readAloud = async (side, language = 'Off') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
+  listenFirst = async (on = true) => { await this.go('Settings'); await this.page.getByLabel('Listen first').selectOption(on ? 'on' : ''); };
   cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
   chosenCardsADay = async () => { await this.go('Settings'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
   search = text => this.page.getByRole('searchbox').fill(text);

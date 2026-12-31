@@ -9,10 +9,11 @@ import * as store from './store.js';
 import { answer as stateAfter, answeredOn, cardKey, isArchived, makeRound, today } from './schedule.js';
 import { asked, cardsADay } from './settings.js';
 
-// The card on the screen: { id, dir, missed, shown, read }. Null between rounds, and while an answered card slides away.
+// The card on the screen: { id, dir, missed, shown, read, byEar }. Null between rounds, and while an answered card slides away.
 //   missed  forgotten today, and not yet recalled
 //   shown   whether its answer shows
 //   read    the sides that were read aloud: { front: true, back: true }
+//   byEar   whether you hear the question before you see it. The Review screen decides that when it first shows the card
 export let card;
 let day, deck;  // the day and the id of the deck that all of this is about
 const others = new Map();  // id → the same for the other decks that were open: { card, day, undos }
