@@ -110,6 +110,7 @@ export function summary() {
   const { due, fresh } = available(store.words, today(), asked()), done = answeredOn(store.words, today());
   return {
     answered: done.length, knew: done.filter(c => c.knew).length, due: due.length, fresh: fresh.length,
+    more: makeRound(store.words, today(), { size: cardsADay(), earlier: new Set(done.map(c => cardKey(c.id, c.dir))), asked: asked() }).length,  // in another round
     next: Math.min(...[...store.words.values()].filter(w => !isArchived(w)).flatMap(w => asked().map(dir => w[dir]?.d ?? Infinity))),
   };
 }

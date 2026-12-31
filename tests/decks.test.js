@@ -63,8 +63,8 @@ test('a file that can’t be read says so in the window', async t => {
 test('the first deck can come from a file, in two or three taps', async t => {
   const phone = await device(t), other = await device(t, { words: nouns(3) });
   await phone.choose('hello', 'notes.txt', () => phone.press('Open a file'));
-  await eventually(() => phone.form(), /This file can’t be read/);
-  await phone.press('Close');
+  await eventually(() => phone.message(), 'This file can’t be read. Use a Fercards file or a Mochi export.');
+  assert(!await phone.sees('Create'), 'there is no window left to close');
   // A Mochi export has no name for the deck, so the window waits for a yes to the name of the file.
   await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Open a file'));
   await eventually(() => phone.canPress('Create'), true);
@@ -132,7 +132,7 @@ test('an extra round goes on after a look at another deck', async t => {
   await phone.newDeck('Bones');
   await phone.openDeck('Czech');
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('5 more cards');
   await phone.answer(true);
   assert.equal(await phone.left(), 4);
   await phone.openDeck('Bones');
@@ -146,7 +146,7 @@ test('an extra round goes on after a look at another deck', async t => {
   await phone.cardsADay(5);
   await phone.go('Review');
   await phone.finish();
-  await phone.press('Next round');
+  await phone.press('5 more cards');
   for (let i = 0; i < 2; i++) await phone.answer(true);
   await phone.reopen();
   assert.deepEqual((await phone.decks()).map(d => d.left), [4, 3]);
@@ -174,21 +174,96 @@ test('on a computer, a click on a deck counts while a new name is being typed', 
   assert.deepEqual((await computer.decks()).map(d => [d.name, d.open]), [['Czech', true], ['Skeleton', false]]);
 });
 
-test('Create waits for a file that is still being read', async t => {
-  const phone = await device(t);
+test('“Open a file” on the Settings screen leaves the deck that is open alone', async t => {
+  const phone = await device(t, { words: nouns(3) }), { text } = await phone.saveFile();
+  await phone.choose(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press('Open a file'));
+  await eventually(() => phone.canPress('Create'), true);
+  await phone.press('Create');
+  assert.deepEqual(await phone.decks(), [{ name: 'Czech', left: 3, open: false }, { name: 'Capitals', left: 2, open: true }]);
+  // A Fercards file has its own decks, and opens the first.
+  await phone.openDeck('Czech');
+  await phone.deleteDeck();
+  await phone.go('Settings');
+  await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
+  await eventually(async () => (await phone.decks()).map(deck => [deck.name, deck.open]), [['Czech', true], ['Capitals', false]]);
+  assert.equal(await phone.openScreen(), 'Review');
+});
+
+test('nothing else can be pressed while a file for a new deck is being read', async t => {
+  const phone = await device(t, { words: nouns(3) }), other = { name: 'More.zip', mimeType: 'application/zip', buffer: Buffer.from(mochi('Norway|Oslo')) };
+  for (const [button, press] of [['Fill it from a file', 'Close'], ['Open a file', 'Delete this deck']]) {
+    if (press === 'Close') await phone.inMenu('New deck'); else await phone.go('Settings');
+    const goOn = await phone.slowFile(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press(button));
+    const { x, y, width, height } = await phone.button(press).boundingBox();
+    await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
+    await phone.page.locator('#file').setInputFiles(other);  // even if it was chosen before
+    assert.equal(await phone.page.getByRole('dialog').count(), press === 'Close' ? 2 : 1, `“${press}” closes or opens no window`);
+    await goOn();
+    await eventually(() => phone.canPress('Create'), true);
+    assert.match(await phone.form(), /Capitals.zip, 2 cards/);
+    await phone.press('Create');
+    await phone.openDeck('Czech');
+  }
+  assert.deepEqual((await phone.decks()).map(deck => [deck.name, deck.left]), [['Czech', 3], ['Capitals', 2], ['Capitals', 2]]);
+});
+
+test('Cancel, or Escape, forgets a file that is being read', async t => {
+  const phone = await device(t), capitals = mochi('Peru|Lima');
+  for (const [content, stop] of [[capitals, () => phone.press('Cancel')], [capitals, () => phone.key('Escape')], ['hello', () => phone.press('Cancel')]]) {
+    const goOn = await phone.slowFile(content, 'Capitals.zip', () => phone.press('Open a file'));
+    await stop();
+    await goOn();
+    await phone.page.waitForTimeout(200);
+    assert(!await phone.sees('Create'));
+    assert.equal(await phone.message(), '', 'it is not told either that the file can’t be read');
+  }
   await phone.inMenu('New deck');
-  await phone.page.evaluate(() => { const slice = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(go => { window.goOn = go; }); Blob.prototype.arrayBuffer = slice; return slice.call(this); }; });
-  await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Fill it from a file'));
-  await eventually(() => phone.page.evaluate(() => Boolean(window.goOn)), true);
-  await phone.nameDeck('Capitals');
-  assert(!await phone.canPress('Create'));
-  // A window that was closed doesn't fill the next one.
-  await phone.press('Close');
-  await phone.inMenu('New deck');
-  await phone.page.evaluate(() => window.goOn());
   await phone.nameDeck('Bones');
+  const goOn = await phone.slowFile(capitals, 'Capitals.zip', () => phone.press('Fill it from a file'));
+  await phone.press('Cancel');
+  await goOn();
+  await phone.page.waitForTimeout(200);
+  assert(await phone.sees('Fill it from a file'), 'the window is still there, without the file');
   await phone.press('Create');
   assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
+});
+
+test('Cancel while a file is being stored opens nothing, but still tells how it went', async t => {
+  const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile();
+  for (const full of [false, true]) {
+    const phone = await device(t);
+    await phone.page.evaluate(full => {
+      const held = new Promise(go => { window.goOn = go; });
+      for (const event of ['oncomplete', 'onerror', 'onabort']) {
+        const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, event);
+        Object.defineProperty(IDBTransaction.prototype, event, { set(done) { set.call(this, async e => { window.storing = true; await held; done(e); }); } });
+      }
+      if (full) IDBObjectStore.prototype.put = function () { return this.add({ deck: 'x', id: 'x' }); };  // fails the second time
+    }, full);
+    await phone.inMenu('New deck');
+    await phone.nameDeck('Bones');
+    await phone.choose(text, 'fercards.json', () => phone.press('Fill it from a file'));
+    await eventually(() => phone.page.evaluate(() => window.storing), true);
+    await phone.press('Cancel');
+    await phone.page.evaluate(() => window.goOn());
+    await eventually(async () => /3 cards added, 0 updated|could not be stored/.exec(await phone.form())?.[0], full ? 'could not be stored' : '3 cards added, 0 updated');
+    assert(await phone.canPress('Create'), 'the window is still there, with its name');
+  }
+});
+
+test('a file that comes late keeps away from what you do by then', async t => {
+  const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile(), phone = await device(t);
+  for (const [content, called] of [[text, 'fercards.json'], [mochi('Peru|Lima'), 'Capitals.zip']]) {
+    await phone.inMenu('New deck');
+    await phone.choose(content, called, async () => { await phone.press('Fill it from a file'); await phone.press('Close'); });
+    await phone.page.waitForTimeout(200);
+    assert(!await phone.sees('Create'), 'its window was closed');
+    await phone.choose(content, called, async () => { await phone.press('Open a file'); await phone.inMenu('New deck'); await phone.nameDeck('Bones'); });
+    await phone.page.waitForTimeout(200);
+    assert(await phone.sees('Fill it from a file'), 'another window was opened, and stays as it is');
+    await phone.press('Close');
+    assert.deepEqual(await phone.decks(), []);
+  }
 });
 
 test('after a round, the other decks with cards left are one tap away', async t => {
@@ -242,8 +317,8 @@ test('without decks, the menu only has New deck and Settings', async t => {
   assert.deepEqual((await computer.page.locator('nav').innerText()).split('\n').filter(Boolean), ['New deck', 'Settings']);
   await computer.press('Sync with another device');
   assert.equal(await computer.openScreen(), 'Settings');
-  assert(await computer.sees('Connect'));
-  assert(!await computer.sees('Delete deck'));
+  assert(await computer.sees('Connect'), 'the steps are open at once');
+  assert(!await computer.sees('Delete this deck'));
 });
 
 // ---------- On several devices ----------

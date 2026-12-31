@@ -21,7 +21,12 @@ function draw() {
   screens[open].draw();
 }
 
-function go(to) { stop(); open = to; draw(); $(to).scrollTop = 0; }
+function go(to) {
+  stop();
+  open = to;
+  draw();
+  if (to === 'settings' && sync.status.stopped) $('sync-title').scrollIntoView(); else $(to).scrollTop = 0;
+}
 
 // These buttons are in the menu, and some also on a screen.
 document.addEventListener('click', e => {
@@ -30,7 +35,7 @@ document.addEventListener('click', e => {
   if (button.dataset.tab) go(button.dataset.tab);
   else if (button.dataset.deck) store.open(button.dataset.deck);
   else if ('new' in button.dataset) decks.newDeck();
-  else if ('open' in button.dataset) decks.newDeck(true);
+  else if ('open' in button.dataset) decks.chooseFile(null);
   else if ('add' in button.dataset) openEditor(null);
   else decks.chooseFile();
 });
@@ -42,7 +47,7 @@ store.onChange(by => {
   if (by === 'open') go('review'); else draw();
   if (by === 'user') sync.soon();
 });
-sync.watch(() => { if (open === 'settings') settingsScreen.draw(); });
+sync.watch(() => { decks.drawSync(); if (open === 'settings') settingsScreen.draw(); });
 
 let failed = false;  // the words couldn't be opened
 
@@ -59,5 +64,5 @@ navigator.serviceWorker?.register('sw.js');
 if (await store.load()) sync.sync();
 else {
   failed = true;
-  document.body.innerHTML = '<main><h1>Your words can’t be opened</h1><p>Close the app and open it again.</p></main>';
+  document.body.innerHTML = '<main><h1>Your cards can’t be opened</h1><p>Close the app and open it again.</p></main>';
 }

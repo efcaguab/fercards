@@ -9,7 +9,7 @@
   --line: light-dark(#dcdcdf, #38383d);
   --blank: light-dark(#ededee, #242428);
   --mid: light-dark(#77777d, #85858d); /* stands out from the ink and from the lines */
-  --black: light-dark(#161618, #3a3a41);
+  --black: light-dark(#161618, #55555f);
   /* Colour is only for genders, and for Delete. A darker green looks like the red to many colour-blind people */
   --masculine: #2454c6; --feminine: #cf3323; --neuter: #74d14c;
 }
@@ -44,13 +44,19 @@ nav svg, .menu svg { display: block; flex: none; width: 24px; height: 24px; fill
   nav > div { width: 232px; max-height: 100%; overflow-y: auto; cursor: default; padding: 6px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 12px 40px #0003; transform-origin: 20px 0 }
   nav button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; font-size: 18px; text-align: left }
   nav [aria-current] { background: var(--blank); font-weight: 600 }
-  nav b { margin-left: auto; font-weight: 500; color: var(--soft) }
+  nav b { flex: none; margin-left: auto; font-weight: 500; color: var(--soft) }
   nav hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line) }
 }
 @media (max-width: 799px) and (prefers-reduced-motion: no-preference) {
   nav > div { animation: open .14s ease-out }
   @keyframes open { from { transform: scale(.92); opacity: 0 } }
 }
+
+/* When the sync has stopped: a dot on the button of the menu, and a line in it */
+.menu { position: relative }
+nav small { display: none; font-size: 14px; font-weight: 400; line-height: 1.2; color: var(--soft) }
+.sync-stopped .menu::after, .sync-stopped nav [data-tab=settings]::after { content: ""; position: absolute; top: 7px; right: 5px; box-sizing: content-box; width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--ink) }
+@media (max-width: 799px) { .sync-stopped nav small { display: block } .sync-stopped nav [data-tab=settings]::after { content: none } }
 
 nav button span, .more span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 nav [aria-pressed=true] { font-weight: 600 }
@@ -155,12 +161,13 @@ progress::-moz-progress-bar { background: var(--ink) }
 #settings > p, #deck-settings p { font-size: 15px; color: var(--soft) }
 #deck-title, #history-deck { overflow-wrap: anywhere }
 #history #history-deck, #settings #deck-title { margin-top: 10px; font-size: 24px }
+#delete-deck { margin-left: -8px }
 .danger { color: light-dark(#b32718, #ff8a7a) }
 /* What each colour or shade means */
 #genders { display: grid; gap: 4px }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px }
 .key i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 3px; vertical-align: -2px }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px } /* “Both directions” has to fit */
 .pair select { padding: 10px 6px 10px 10px }
 #numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
 #numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end }
@@ -184,24 +191,32 @@ form ol { margin: 0; padding-left: 1.3em }
 form label { font-size: 15px; color: var(--soft) }
 form input, form textarea { display: block; margin-top: 4px; color: var(--ink); font-size: 18px; resize: vertical }
 #sync-form button { justify-self: start }
+#sync-form + .buttons { margin-top: 14px }
+#sync-title { scroll-margin-top: calc(72px + env(safe-area-inset-top)) } /* below the header */
+.again .first { display: none } .again ol { padding: 0; list-style: none }
 
 /* Add and edit */
-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: max(12px, env(safe-area-inset-top)) auto auto; border: 0; border-radius: 18px; padding: 20px; background: var(--bg); color: var(--ink) }
+dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: max(12px, env(safe-area-inset-top)) auto auto; border: 1.5px solid light-dark(transparent, var(--line)); border-radius: 18px; padding: 20px; background: var(--bg); color: var(--ink) }
 @media (min-width: 700px) { dialog { margin-top: 10vh } }
 dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
-dialog .plain { border-color: transparent; padding: 0 8px }
+.plain { border-color: transparent; padding: 0 8px }
 /* The buttons at the top stay in sight above the keyboard, also when the window scrolls */
 #editor, #new-deck { padding: 0 20px 12px; scroll-padding-top: 76px }
 #new-deck { padding-bottom: 20px }
 dialog header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 8px; margin: 0 -20px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line) }
 dialog header h2 { font-size: 18px; text-align: center; overflow-wrap: anywhere }
-dialog .plain:has(svg) { display: flex; align-items: center; gap: 8px }
-dialog svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.plain:has(svg) { display: flex; align-items: center; gap: 8px }
+dialog svg, #delete-deck svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 dialog header .plain { justify-self: start } dialog header .main { justify-self: end }
 #rare { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
 #rare button { margin: 0 -8px }
 #ask h2, #new-file { overflow-wrap: anywhere }
+#reading { width: max-content; margin: auto; padding: 8px 12px 8px 20px }
+#reading[open] { display: flex; align-items: center; gap: 8px }
+/* Most files are read before this window even shows */
+#reading, #reading::backdrop { animation: appear .2s .3s backwards }
+@keyframes appear { from { opacity: 0 } }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }
 #form-hint:empty, #card-history:empty { display: none }
@@ -210,7 +225,8 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 #card-history p { color: var(--soft) }
 
 #toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 12px; line-height: 1.25; pointer-events: none }
-#review:not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) } /* the header stays free, so that Archive can be used several times in a row */
+/* The header stays free: the search, and Archive, which can be used several times in a row. Not at the bottom, because a keyboard can be there */
+:is(#review, #words):not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) }
 #toast button { flex: none; pointer-events: auto; font-weight: 600; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px }
 
 /* On a computer the tabs sit on top */
@@ -224,7 +240,8 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
   nav button { position: relative; flex: 0 1 112px; min-width: 68px; min-height: 58px; padding: 6px 0 4px; border: 0; border-radius: 0; color: var(--soft); font-size: 13px; line-height: 1.2; display: grid; justify-items: center; align-content: center; gap: 3px }
   nav [aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--ink) }
   nav b { position: absolute; top: 5px; left: calc(50% + 7px); background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 5px; border-radius: 8px }
+  .sync-stopped nav [data-tab=settings]::after { top: 5px; right: auto; left: calc(50% + 8px) }
   main { padding-top: 20px }
   #toast { top: 72px }
-  #review:not([hidden]) ~ #toast { top: 130px }
+  :is(#review, #words):not([hidden]) ~ #toast { top: 130px }
 }

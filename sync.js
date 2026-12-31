@@ -12,7 +12,8 @@ let meeting = false;  // whether this device still has to meet the others
 let checked = false;  // whether the repository was looked at
 let seen = new Map();  // path → { sha, deck }: what is in each file, so that only files that changed have to be read
 
-export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '' };
+// `stopped` is true when GitHub refuses, so that the sync only goes on once you do something about it.
+export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, last: Number(localStorage.getItem(KEY + '-last')) || 0, problem: '', stopped: false };
 let onStatus = () => {};
 export const watch = fn => { onStatus = fn; };
 
@@ -24,13 +25,15 @@ const problem = code => Object.assign(new Error(), { code });
 const offline = () => { throw problem('offline'); };
 
 async function call(path, options = {}) {
-  if (!settings) throw problem('stopped');  // disconnected meanwhile
+  if (!settings) throw problem('disconnected');  // meanwhile
   const reply = await fetch(`https://api.github.com/repos/${settings.repo}${path && `/${path}`}`, {
     cache: 'no-store', ...options,
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${settings.token}` },
   }).catch(offline);
   if (reply.ok) return reply.json().catch(offline);  // the connection can also drop halfway
-  throw problem(reply.status);
+  // After too many requests GitHub refuses for a while, often with the same number as for a wrong token. That passes by itself.
+  const text = await reply.text().catch(() => '');
+  throw problem(reply.status === 429 || reply.status === 403 && /rate limit/i.test(text) ? 'wait' : reply.status);
 }
 
 const pathOf = id => `decks/${id}.json`;
@@ -87,13 +90,16 @@ async function once() {
 }
 
 const BUSY = [409, 422];  // another device wrote in between: a file changed, or is new
+const REFUSED = [401, 403, 404, 'public'];
+const PASSES = ['offline', 'wait'];  // by itself
 const REASONS = {
-  401: 'GitHub no longer accepts the token. It may have expired. Make a new one and connect again.',
+  401: 'GitHub no longer accepts the token. It may have expired. Make a new one and paste it below.',
   403: 'GitHub refused. The token needs “Contents: read and write” for this repository.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   409: 'Another device was writing at the same time. Try again.',
-  offline: 'No connection. Your changes are safe on this device and will sync later.',
-  public: 'That repository is public, so anyone could read your words. Make it private first.',
+  offline: 'No connection.',
+  wait: 'GitHub asks to wait for a while.',
+  public: 'That repository is public, so anyone could read your cards. Make it private first.',
 };
 
 export function sync() {
@@ -109,14 +115,16 @@ export function sync() {
         problems = await once();
         if (![...problems.values()].some(e => BUSY.includes(e.code))) break;
       }
-      if (!settings) throw problem('stopped');
-      refused = false;
+      if (!settings) throw problem('disconnected');
+      refused = status.stopped = false;
       const [failed] = problems;
       status.problem = failed ? `Sync failed for “${store.nameOf(failed[0])}”. ${BUSY.includes(failed[1].code) ? REASONS[409] : failed[1].message}` : '';
       if (!failed) localStorage.setItem(KEY + '-last', status.last = Date.now());
     } catch (e) {
       refused = true;
-      status.problem = e.code === 'stopped' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
+      if (REFUSED.includes(e.code)) status.stopped = status.on;  // after another problem, such as no connection, it is as it was before
+      status.problem = e.code === 'disconnected' ? '' : REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub answered ${e.code})` : `. ${e.message}`}`;
+      if (PASSES.includes(e.code)) status.problem += status.on && !status.stopped ? ' Your changes are safe on this device and will sync later.' : ' Try again later.';
     }
     status.busy = false;
     running = null;
@@ -134,16 +142,22 @@ export function soon() {
 
 const nameOf = repo => repo.toLowerCase();  // for GitHub, capitals make no difference
 
-export async function connect(repo, token) {
-  const before = settings;
-  await running;
+// From now on, or again, the sync is with this repository, about which nothing is known yet.
+function use(repository, isNew = false) {
+  settings = repository;
+  meeting = isNew;
   checked = false;
   seen = new Map();
-  settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
+}
+
+export async function connect(repo, token) {
+  await running;
+  const before = settings, now = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, ''), token: token.trim() };
   // Connecting again, such as with a new token, is no first meeting.
-  meeting = nameOf(settings.repo) !== nameOf(localStorage.getItem(JOINED) ?? '');
+  use(now, nameOf(now.repo) !== nameOf(localStorage.getItem(JOINED) ?? ''));
   await sync();
-  if (refused) { settings = before; return false; }
+  if (settings !== now) return false;  // disconnected meanwhile
+  if (refused) { use(before); return false; }
   localStorage.setItem(KEY, JSON.stringify(settings));
   localStorage.setItem(JOINED, nameOf(settings.repo));
   Object.assign(status, { on: true, repo: settings.repo });
@@ -151,10 +165,10 @@ export async function connect(repo, token) {
 }
 
 export function disconnect() {
-  if (settings) localStorage.setItem(JOINED, nameOf(settings.repo));  // it may have been connected by an older version
+  if (status.on) localStorage.setItem(JOINED, nameOf(status.repo));  // it may have been connected by an older version
   clearTimeout(timer);
-  settings = null;
+  use(null);
   localStorage.removeItem(KEY);
-  Object.assign(status, { on: false, problem: '' });
+  Object.assign(status, { on: false, problem: '', stopped: false });
   onStatus();
 }
