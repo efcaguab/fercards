@@ -185,8 +185,7 @@ test('nothing else can be pressed while a file for a new deck is being read', as
     const { x, y, width, height } = await phone.button(press).boundingBox();
     await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
     await phone.page.locator('#file').setInputFiles(other);  // even if it was chosen before
-    assert.equal(await phone.sees('Close'), press === 'Close', `“${press}” does nothing`);
-    assert(!await phone.sees('Cancel'));
+    assert.equal(await phone.page.getByRole('dialog').count(), press === 'Close' ? 2 : 1, `“${press}” closes or opens no window`);
     await goOn();
     await eventually(() => phone.canPress('Create'), true);
     assert.match(await phone.form(), /Capitals.zip, 2 cards/);
@@ -196,17 +195,20 @@ test('nothing else can be pressed while a file for a new deck is being read', as
   assert.deepEqual((await phone.decks()).map(deck => [deck.name, deck.left]), [['Czech', 3], ['Capitals', 2], ['Capitals', 2]]);
 });
 
-test('Escape forgets a file that is being read', async t => {
-  const phone = await device(t);
-  let goOn = await phone.slowFile(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Open a file'));
-  await phone.key('Escape');
-  await goOn();
-  await phone.page.waitForTimeout(200);
-  assert(!await phone.sees('Create'));
+test('Cancel, or Escape, forgets a file that is being read', async t => {
+  const phone = await device(t), capitals = mochi('Peru|Lima');
+  for (const [content, stop] of [[capitals, () => phone.press('Cancel')], [capitals, () => phone.key('Escape')], ['hello', () => phone.press('Cancel')]]) {
+    const goOn = await phone.slowFile(content, 'Capitals.zip', () => phone.press('Open a file'));
+    await stop();
+    await goOn();
+    await phone.page.waitForTimeout(200);
+    assert(!await phone.sees('Create'));
+    assert.equal(await phone.message(), '', 'it is not told either that the file can’t be read');
+  }
   await phone.inMenu('New deck');
   await phone.nameDeck('Bones');
-  goOn = await phone.slowFile(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Fill it from a file'));
-  await phone.key('Escape');
+  const goOn = await phone.slowFile(capitals, 'Capitals.zip', () => phone.press('Fill it from a file'));
+  await phone.press('Cancel');
   await goOn();
   await phone.page.waitForTimeout(200);
   assert(await phone.sees('Fill it from a file'), 'the window is still there, without the file');
@@ -214,21 +216,27 @@ test('Escape forgets a file that is being read', async t => {
   assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
 });
 
-test('Escape while a file is being stored keeps its decks, but opens none', async t => {
-  const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile(), phone = await device(t);
-  await phone.page.evaluate(() => {
-    const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
-    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { configurable: true, set(done) { set.call(this, async e => { await new Promise(go => { window.goOn = go; }); done(e); }); } });
-  });
-  await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
-  await eventually(() => phone.page.evaluate(() => Boolean(window.goOn)), true);
-  await phone.key('Escape');
-  await phone.inMenu('New deck');
-  await phone.nameDeck('Bones');
-  await phone.page.evaluate(() => window.goOn());
-  await eventually(() => phone.message(), '3 cards added, 0 updated.');
-  assert.equal(await phone.page.getByLabel('Name').last().inputValue(), 'Bones', 'the window is still there');
-  assert.deepEqual((await phone.decks()).map(deck => deck.name), ['Czech']);
+test('Cancel while a file is being stored opens nothing, but still tells how it went', async t => {
+  const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile();
+  for (const full of [false, true]) {
+    const phone = await device(t);
+    await phone.page.evaluate(full => {
+      const held = new Promise(go => { window.goOn = go; });
+      for (const event of ['oncomplete', 'onerror', 'onabort']) {
+        const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, event);
+        Object.defineProperty(IDBTransaction.prototype, event, { set(done) { set.call(this, async e => { window.storing = true; await held; done(e); }); } });
+      }
+      if (full) IDBObjectStore.prototype.put = function () { return this.add({ deck: 'x', id: 'x' }); };  // fails the second time
+    }, full);
+    await phone.choose(text, 'fercards.json', () => phone.press('Open a file'));
+    await eventually(() => phone.page.evaluate(() => window.storing), true);
+    await phone.press('Cancel');
+    await phone.inMenu('New deck');
+    await phone.nameDeck('Bones');
+    await phone.page.evaluate(() => window.goOn());
+    await eventually(() => phone.message(), full ? 'This change could not be stored on the device. Is it full?' : '3 cards added, 0 updated.');
+    assert(await phone.canPress('Create'), 'the window is still there, with its name');
+  }
 });
 
 test('a file that comes late keeps away from what you do by then', async t => {

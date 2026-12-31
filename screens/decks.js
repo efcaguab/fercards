@@ -104,9 +104,7 @@ export function chooseFile(what = store.deck().id) {
   $('file').click();
 }
 
-// The file that is being read for a new deck, or for its own decks. Nothing else can be pressed meanwhile. Escape or Back
-// closes the message about it, and forgets the file.
-let reading;
+let reading;  // the file that is being read for a new deck, or for its own decks. Closing the message about it forgets that
 
 async function fileChosen() {
   const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
@@ -131,6 +129,7 @@ async function fileChosen() {
     }
   } catch (e) {
     const text = e.message || 'This file could not be read.';
+    if (!id && reading !== file && text !== NOT_STORED) return;
     if (inWindow && reading === file) $('new-hint').textContent = text; else toast(text);
   }
   if (reading === file) $('reading').close();
@@ -159,6 +158,7 @@ $('new-form').addEventListener('submit', create);
 $('new-name').addEventListener('input', drawCreate);
 click('new-file', () => chooseFile($('new-deck')));
 click('new-close', () => $('new-deck').close());
+click('reading-stop', () => $('reading').close());
 $('reading').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);
