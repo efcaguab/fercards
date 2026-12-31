@@ -187,7 +187,7 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
 
 // Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
-  if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').matches(':popover-open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
   const act = {
     ' ': $('round').hidden ? () => { if (!$('next-round').hidden) another(); } : show,
     ArrowLeft: () => { if (round.card?.shown) answer(false); }, ArrowRight: () => { if (round.card?.shown) answer(true); },

@@ -116,7 +116,11 @@ async function fileChosen() {
   // A file can come late, such as from a cloud drive. Someone who has opened or closed a window by then has moved on.
   if (!file || (!id && ($('reading').open || document.querySelector('dialog[open]') !== into))) return;
   if (id) toast('Reading the file…');
-  else { reading = file; $('reading').showModal(); }
+  else {
+    reading = file;
+    $('tabs').click();  // closes the menu, which may have been opened while the file was on its way
+    $('reading').showModal();
+  }
   try {
     const { decks, cards, skipped } = await readFile(file);
     if (!wanted()) return;
