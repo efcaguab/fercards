@@ -6,6 +6,11 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCode
 export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const click = (id, fn) => $(id).addEventListener('click', fn);
 
+// Whether two fingers have zoomed in on the page. One finger moves the page around then, so it can't swipe or slide. A bit
+// of zoom, easily made by accident, doesn't count. The style sheet has to know it too.
+export const zoomed = () => visualViewport.scale > 1.2;
+visualViewport.addEventListener('resize', () => document.documentElement.toggleAttribute('data-zoomed', zoomed()));
+
 // Lower case without accents, so "cist" finds "číst".
 export const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 

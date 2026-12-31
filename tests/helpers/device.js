@@ -82,9 +82,9 @@ export async function device(t, { computer = false, words, date, github, voices 
   return it;
 }
 
-// A colour of the page, such as 'rgb(36, 84, 198)', as a person would call it.
+// A colour of the page, such as 'rgb(36, 84, 198)' or 'color(srgb 0.14 0.33 0.78)', as a person would call it.
 function colourName(rgb) {
-  const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map(Number), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
+  const [r, g, b, visible = 1] = rgb.match(/[\d.]+/g).map((n, i) => rgb.startsWith('color') && i < 3 ? 255 * n : Number(n)), high = Math.max(r, g, b), range = high - Math.min(r, g, b);
   if (!visible) return 'none';
   if (range < 40) return high < 128 ? 'black' : 'grey';
   const hue = (60 * (high === r ? (g - b) / range : high === g ? 2 + (b - r) / range : 4 + (r - g) / range) + 360) % 360;
@@ -119,7 +119,7 @@ class Device {
   }
   position = async () => (await this.card())?.position;
 
-  // The bar above the card: the part that is filled with known cards, and the part that is red with missed ones.
+  // The bar above the card: the part that is filled with known cards, and the part that is grey with missed ones.
   bar = () => this.page.evaluate(() => {
     const bar = document.getElementById('progress'), known = bar.value / bar.max;
     return { known, missed: parseFloat(bar.style.getPropertyValue('--answered')) / 100 - known };
@@ -132,6 +132,21 @@ class Device {
   // What the Settings screen says about the colours: { masculine: 'blue', ... }.
   colourKey = async () => Object.fromEntries((await this.page.locator('#genders-key:visible span').evaluateAll(all => all.map(el => (
     [el.innerText, getComputedStyle(el.querySelector('i')).backgroundColor])))).map(([name, rgb]) => [name, colourName(rgb)]));
+  // What has a colour on the screen and shouldn't. Only the genders and Delete may have one.
+  strayColours = async () => (await this.page.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter(el => el.checkVisibility() && !el.closest('.masculine, .feminine, .neuter, .danger'))
+    .flatMap(el => ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor', 'outlineColor'].flatMap(part => (
+      (getComputedStyle(el)[part].match(/(rgba?|color)\(.*?\)/g) ?? []).map(rgb => [rgb, `${part} of ${el.id || el.closest('[id]').id}`]))))))
+    .filter(([rgb]) => !['none', 'black', 'grey'].includes(colourName(rgb))).map(([, where]) => where);
+
+  // The ring around the button that has the focus, and what is behind it: ['grey', 'black'] can be seen.
+  ring = async () => (await this.page.evaluate(() => {
+    const ring = getComputedStyle(document.activeElement).outlineColor;
+    let el = document.activeElement, behind;
+    do behind = getComputedStyle(el).backgroundColor; while (/, 0\)/.test(behind) && (el = el.parentElement));
+    return [ring, behind];
+  })).map(colourName);
+
   // The stamp on a card that is being swiped: { says, counts }, or null. It is solid when letting go counts.
   async stamp() {
     const [stamp] = await this.page.locator('.stamp').evaluateAll(all => all.map(el => ({ text: el.innerText, ...(({ opacity, backgroundColor }) => ({ opacity, backgroundColor }))(getComputedStyle(el)) })).filter(el => Number(el.opacity)));
@@ -161,7 +176,14 @@ class Device {
   numbers = () => this.page.locator('#numbers div').evaluateAll(all => Object.fromEntries(all.map(el => [el.querySelector('dt').innerText, el.querySelector('dd').innerText])));
   // The squares on the History screen, from top to bottom and from left to right: { date, reviews, shade }.
   calendar = () => this.page.locator('#calendar i').evaluateAll(squares => squares.filter(el => el.checkVisibility({ visibilityProperty: true }))
-    .map(el => ({ date: el.title.split(': ')[0], reviews: parseInt(el.title.split(': ')[1]), shade: Number(el.dataset.n) })));
+    .map(el => { const [, date, reviews] = el.dataset.day.match(/^\w+ (.*): (\d+)$/); return { date, reviews: Number(reviews), shade: Number(el.dataset.n) }; }));
+  // What the line above it says about the day that is touched, or that the mouse is on.
+  chosenDay = () => this.page.locator('#calendar-day').innerText();
+  // Where the square of a day is, such as '13 Jan': [x, y].
+  async whereIs(date) {
+    const box = await this.page.locator(`#calendar i[data-day*=" ${date}:"]`).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  }
 
   // ---------- What a person does ----------
 
@@ -210,9 +232,9 @@ class Device {
   }
   // Puts a finger on the card and a second one beside it, `gap` away, or on `other`, and moves them `apart`.
   // Before the second one comes, the first one moves `alone`. All in pixels.
-  async spread({ gap = 20, apart = 200, alone = 0, other } = {}) {
+  async spread({ from = '#question', gap = 20, apart = 200, alone = 0, other } = {}) {
     const middle = async what => { const box = await this.page.locator(what).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
-    const [x, y] = await middle('#question'), [x2, y2] = other ? await middle(other) : [x + gap, y];
+    const [x, y] = await middle(from), [x2, y2] = other ? await middle(other) : [x + gap, y];
     await this.finger('touchStart', x, y);
     for (let dx = 10; dx <= alone; dx += 10) await this.finger('touchMove', x - dx, y);
     for (let i = 0; i <= 10; i++) {
