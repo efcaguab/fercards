@@ -4,7 +4,7 @@ import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { left } from '../round.js';
 import { setting } from '../settings.js';
-import { $, click, count, esc, NOT_STORED, save, toast, untoast } from './shared.js';
+import { $, click, count, esc, NOT_STORED, save, toast } from './shared.js';
 
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
 
@@ -33,9 +33,8 @@ export function drawSync() {
 // ---------- A new deck ----------
 
 let filled = null;  // the cards from a file for the new deck: { cards, skipped }
-let reading;        // the file that is being read for it. Closing the window forgets that
 const HINT = 'You can add cards and change the settings later.';
-const drawCreate = () => { $('new-create').disabled = Boolean(reading) || !$('new-name').value.trim(); };  // grey until there is a name
+const drawCreate = () => { $('new-create').disabled = !$('new-name').value.trim(); };  // grey until there is a name
 
 export function newDeck() {
   openWindow();
@@ -43,7 +42,7 @@ export function newDeck() {
 }
 
 function openWindow() {
-  filled = reading = null;
+  filled = null;
   $('new-form').reset();
   drawCreate();
   $('new-file').textContent = 'Fill it from a file';
@@ -105,31 +104,24 @@ export function chooseFile(what = store.deck().id) {
   $('file').click();
 }
 
-// Waits until no window is open, so that a file doesn't get in the way of what someone is typing.
-async function windowsClosed() {
-  for (let open; (open = document.querySelector('dialog[open]'));) await new Promise(closed => open.addEventListener('close', closed, { once: true }));
-}
-
-const READING = 'Reading the file…';
+let reading;  // the file that is being read. Escape or Back closes the message about it, and forgets it
 
 async function fileChosen() {
   const file = $('file').files[0], inWindow = into === $('new-deck'), id = inWindow ? null : into;
-  const say = text => { if (!inWindow) toast(text); else if (reading === file) $('new-hint').textContent = text; };
   $('file').value = '';
-  if (!file || (inWindow && !$('new-deck').open)) return;
-  if (inWindow) { reading = file; drawCreate(); }
-  say(READING);
+  // A file can come late, such as from a cloud drive. Someone who has opened or closed a window by then has moved on.
+  if (!file || reading || (!id && document.querySelector('dialog[open]') !== into)) return;
+  reading = file;
+  $('toast').hidden = true;  // it may be about an earlier file
+  $('reading').showModal();  // nothing else can be pressed until it is done
   try {
     const { decks, cards, skipped } = await readFile(file);
-    if (inWindow && reading !== file) return;  // closed meanwhile
-    if (!inWindow && !id) await windowsClosed();
+    if (reading !== file) return;
     if (decks) {
       const text = await restore(decks);
-      if (inWindow && reading === file) openNew(decks[0].id);
-      else if (!inWindow && !id) store.open(decks[0].id);
+      if (!id) openNew(decks[0].id);
       toast(text);
     } else if (!id) {
-      untoast(READING);
       if (!inWindow) openWindow();
       fill(file, cards, skipped);
     } else {
@@ -137,9 +129,11 @@ async function fileChosen() {
       toast(report(await bringIn([withKnownIds({ id, cards })]), skipped));
     }
   } catch (e) {
-    say(e.message || 'This file could not be read.');
+    const text = e.message || 'This file could not be read.';
+    if (reading !== file) return;
+    if (inWindow) $('new-hint').textContent = text; else toast(text);
   }
-  if (reading === file) { reading = null; drawCreate(); }
+  $('reading').close();
 }
 
 // ---------- Deleting ----------
@@ -165,7 +159,7 @@ $('new-form').addEventListener('submit', create);
 $('new-name').addEventListener('input', drawCreate);
 click('new-file', () => chooseFile($('new-deck')));
 click('new-close', () => $('new-deck').close());
-$('new-deck').addEventListener('close', () => { reading = null; });
+$('reading').addEventListener('close', () => { reading = null; });
 $('file').addEventListener('change', fileChosen);
 click('delete-deck', askToDelete);
 click('ask-yes', deleteDeck);
