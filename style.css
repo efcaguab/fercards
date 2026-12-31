@@ -25,6 +25,7 @@ button, input, textarea, select { font: inherit; color: inherit }
 button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 10px; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
 button:disabled { opacity: .3; cursor: default }
 .main { background: var(--ink); color: var(--bg) }
+.link { border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px }
 input, textarea, select { width: 100%; min-height: 48px; padding: 10px 14px; background: var(--bg); border: 1.5px solid var(--soft); border-radius: 10px }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
@@ -62,6 +63,12 @@ nav button:focus-visible { outline-offset: -3px } /* the menu cuts off what lies
 #between header, #empty header { margin-bottom: auto }
 #between::after, #empty::after { content: ""; margin: auto }
 #between, #empty { align-items: flex-start; gap: 16px }
+#install, #start { display: grid; justify-items: start; gap: 16px }
+#install ol { display: grid; gap: 14px; margin: 0; padding-left: 1.3em; font-size: 18px }
+#install b { font-weight: 600 }
+#install svg { width: 22px; height: 22px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#install p { font-size: 15px; color: var(--soft) }
+#empty .link { margin: 0 -4px }
 #more { width: 100%; display: grid; gap: 10px }
 #more:empty { display: none }
 .more { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; font-size: 18px }
@@ -69,7 +76,6 @@ nav button:focus-visible { outline-offset: -3px } /* the menu cuts off what lies
 .more:not(.main) b { color: var(--soft) }
 #round header { display: flex; align-items: center; gap: 12px }
 #position { white-space: nowrap; font-variant-numeric: tabular-nums }
-#edit-card, #archive-card { border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px }
 progress { appearance: none; -webkit-appearance: none; flex: 1; height: 6px; border: 0; background: var(--track); --track: linear-gradient(to right, var(--mid) var(--answered, 0%), var(--line) 0); border-radius: 3px; overflow: hidden }
 progress::-webkit-progress-bar { background: var(--track) }
 progress::-webkit-progress-value { background: var(--ink) }
@@ -185,16 +191,17 @@ dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); 
 dialog::backdrop { background: #0009 }
 dialog .buttons { flex-wrap: nowrap; justify-content: flex-end }
 dialog .plain { border-color: transparent; padding: 0 8px }
-/* Close and Save stay in sight above the keyboard, also when the window scrolls */
-#editor { padding: 0 20px 12px; scroll-padding-top: 76px }
-#editor header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 8px; margin: 0 -20px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line) }
-#editor h2 { font-size: 18px; text-align: center; overflow-wrap: anywhere }
-#editor .plain { display: flex; align-items: center; gap: 8px }
-#editor svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-#close { justify-self: start } #save { justify-self: end }
+/* The buttons at the top stay in sight above the keyboard, also when the window scrolls */
+#editor, #new-deck { padding: 0 20px 12px; scroll-padding-top: 76px }
+#new-deck { padding-bottom: 20px }
+dialog header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 8px; margin: 0 -20px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line) }
+dialog header h2 { font-size: 18px; text-align: center; overflow-wrap: anywhere }
+dialog .plain:has(svg) { display: flex; align-items: center; gap: 8px }
+dialog svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+dialog header .plain { justify-self: start } dialog header .main { justify-self: end }
 #rare { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
 #rare button { margin: 0 -8px }
-#new-deck h2, #ask h2, #new-file { overflow-wrap: anywhere }
+#ask h2, #new-file { overflow-wrap: anywhere }
 #form-hint, #new-hint { font-size: 15px }
 #new-hint { color: var(--soft) }
 #form-hint:empty, #card-history:empty { display: none }

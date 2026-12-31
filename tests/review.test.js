@@ -176,9 +176,9 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
 test('the second half of a double tap on “Show answer” is no answer', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
   await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
-  for (const part of [.25, .75]) {  // where “Forgot” comes, and “Knew it”
+  for (const places of [[.25, .25], [.75, .75], [.5, .25], [.5, .75]]) {  // the second one is where “Forgot” comes, or “Knew it”
     const { x, y, width, height } = await phone.button('Show answer').boundingBox();
-    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
+    for (const part of places) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
     const card = await phone.card();
     assert.deepEqual([card.name, card.answer !== null, await phone.answers()], [name, true, {}]);
     await phone.reopen();
@@ -187,6 +187,32 @@ test('the second half of a double tap on “Show answer” is no answer', async 
   await phone.wait(.4);
   await phone.press('Knew it');
   await eventually(() => phone.answers(), { [name]: [true] });
+});
+
+test('that is also so on a slow phone, which is still busy with the first tap when the second one comes', async t => {
+  const phone = await device(t, { words: nouns(3) }), { x, y } = await phone.button('Show answer').boundingBox();
+  await phone.page.evaluate(() => document.getElementById('show').addEventListener('click', () => { for (const end = performance.now() + 500; performance.now() < end;); }, { once: true }));
+  const tap = async after => { await new Promise(next => setTimeout(next, after)); await phone.page.touchscreen.tap(x + 20, y + 20); };
+  await Promise.all([tap(0), tap(100)]);
+  assert.notEqual((await phone.card()).answer, null);
+  assert.deepEqual(await phone.answers(), {});
+});
+
+test('a double tap next to a window only closes it', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) });
+  await phone.answer(true);
+  const answers = await phone.answers();
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));
+  await phone.tapCard();
+  const { name } = await phone.card();
+  for (const button of ['Forgot', 'Knew it', 'Undo']) {
+    const { x, y, width, height } = await phone.button(button).boundingBox();
+    await phone.wait(.4);
+    await phone.press('Edit');
+    for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
+    assert(!await phone.formIsOpen());
+    assert.deepEqual([(await phone.card()).name, await phone.answers()], [name, answers], button);
+  }
 });
 
 test('a double tap on “Knew it” counts once, and so do quick keys', async t => {
@@ -321,10 +347,27 @@ test('when nothing is due, the app says when the next cards come', async t => {
   await eventually(() => phone.position(), '1 of 1');
 });
 
+test('in a browser on an iPhone, the app first asks to go on the Home Screen, where it has its own decks', async t => {
+  const where = standalone => ({ before: page => page.addInitScript(standalone => { navigator.standalone = standalone; }, standalone) });
+  const browser = await device(t, where(false));
+  assert.match(await browser.text(), /Put Fercards on your Home Screen[^]*Share[^]*Add to Home Screen[^]*Decks that you make here in the browser don’t move along/);
+  assert(!await browser.sees('Open a file'), 'one thing at a time');
+  await browser.press('Stay in the browser');
+  assert.match(await browser.text(), /^\s*Make your first deck/);
+  await browser.newDeck('Czech');
+  await browser.deleteDeck();
+  assert.match(await browser.text(), /^\s*Make your first deck/, 'it asks only once');
+
+  for (const options of [where(true), { computer: true, ...where(false) }]) {
+    assert.match(await (await device(t, options)).text(), /^\s*Make your first deck/, 'from the Home Screen, and in Safari on a Mac');
+  }
+});
+
 test('without decks, the app helps you to start', async t => {
-  const phone = await device(t, { before: page => page.addInitScript(() => { navigator.standalone = false; }) });
-  assert.match(await phone.text(), /No decks yet[^]*First put the app on your Home Screen/, 'in Safari on an iPhone, words would stay behind');
-  await phone.newDeck('Czech');
+  const phone = await device(t);
+  await phone.press('New deck');
+  await phone.nameDeck('Czech');
+  await phone.press('Create');
   assert.match(await phone.text(), /Czech\s+This deck has no cards yet/);
   await phone.press('Add a card');
   await phone.fill({ cs: 'ahoj', en: 'hi' });

@@ -24,8 +24,8 @@
       <button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <span id="position"></span>
       <progress id="progress" aria-label="Progress in this round"></progress>
-      <button id="archive-card" type="button">Archive</button>
-      <button id="edit-card" type="button">Edit</button>
+      <button id="archive-card" type="button" class="link">Archive</button>
+      <button id="edit-card" type="button" class="link">Edit</button>
     </header>
     <div id="card">
       <p id="meta"><span id="direction"></span><span id="last"></span></p>
@@ -53,11 +53,23 @@
   </div>
   <div id="empty" hidden>
     <header><button type="button" class="menu" popovertarget="tabs" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
-    <h1>No decks yet</h1>
-    <p id="install" hidden>First put the app on your Home Screen: tap Share, then Add to Home Screen, and open it from there. Decks you make here in Safari don’t move along.</p>
-    <p>A deck holds the cards you want to learn. It only needs a name. You can fill it from a Mochi export.</p>
-    <button type="button" class="main" data-new>New deck</button>
-    <button type="button" data-tab="settings">Connect to sync</button>
+    <div id="install">
+      <h1>Put Fercards on your Home Screen</h1>
+      <ol>
+        <li>Tap <b><svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M8 10.500H5.500v10h13v-10H16"/></svg> Share</b>. If you don’t see it, look in the menu beside the address.</li>
+        <li>Choose <b>Add to Home Screen</b>. It may be under “View More”.</li>
+        <li>Open Fercards from there.</li>
+      </ol>
+      <p>Decks that you make here in the browser don’t move along.</p>
+      <button id="stay" type="button" class="link">Stay in the browser</button>
+    </div>
+    <div id="start">
+      <h1>Make your first deck</h1>
+      <p>A deck holds the cards you want to learn. Start with an empty one, or open a Fercards file or a Mochi export.</p>
+      <button type="button" class="main" data-new>New deck</button>
+      <button type="button" data-open>Open a file</button>
+      <button type="button" class="link" data-tab="settings">Sync with another device</button>
+    </div>
   </div>
 </main>
 
@@ -174,14 +186,14 @@
 
 <dialog id="new-deck" aria-labelledby="new-title">
   <form id="new-form">
-    <h2 id="new-title">New deck</h2>
-    <label>Name <input id="new-name" autocomplete="off"></label>
+    <header>
+      <button id="new-close" type="button" class="plain"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button>
+      <h2 id="new-title">New deck</h2>
+      <button id="new-create" type="submit" class="main">Create</button>
+    </header>
+    <label>Name <input id="new-name" required autocomplete="off"></label>
     <button id="new-file" type="button">Fill it from a file</button>
     <p id="new-hint" role="status"></p>
-    <div class="buttons">
-      <button id="new-cancel" type="button" class="plain">Cancel</button>
-      <button id="new-create" type="submit" class="main">Create</button>
-    </div>
   </form>
 </dialog>
 

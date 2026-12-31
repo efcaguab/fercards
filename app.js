@@ -25,11 +25,12 @@ function go(to) { stop(); open = to; draw(); $(to).scrollTop = 0; }
 
 // These buttons are in the menu, and some also on a screen.
 document.addEventListener('click', e => {
-  const button = e.target.closest('[data-tab], [data-deck], [data-new], [data-add], [data-import]');
+  const button = e.target.closest('[data-tab], [data-deck], [data-new], [data-open], [data-add], [data-import]');
   if (!button) return;
   if (button.dataset.tab) go(button.dataset.tab);
   else if (button.dataset.deck) store.open(button.dataset.deck);
   else if ('new' in button.dataset) decks.newDeck();
+  else if ('open' in button.dataset) decks.newDeck(true);
   else if ('add' in button.dataset) openEditor(null);
   else decks.chooseFile();
 });
