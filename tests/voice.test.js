@@ -174,6 +174,61 @@ test('an iPhone is silent until the first tap, wherever that is. Then the card i
   await eventually(() => phone.heard(), [(await phone.card()).question]);
 });
 
+test('a device can read only after a tap on the speaker, so that music goes on until then', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('Czech', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  const { question } = await phone.card(), voiceUsed = () => phone.page.evaluate(() => window.spoke);
+  await phone.tapCard();
+  await phone.answer(true);
+  await phone.press('Undo');
+  assert.deepEqual([await phone.heardAfterSound(), await voiceUsed()], [[], 0], 'also not an empty text');
+  await phone.press('Hear the Czech');
+  assert.deepEqual(await phone.heard(), [question]);
+});
+
+test('when a device reads by itself again, it starts with the card on the screen', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('Czech', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  const { question } = await phone.card();
+  assert.equal(await phone.switchReading(), true);
+  await eventually(() => phone.heard(), [question]);
+});
+
+test('switched on with nothing to read, a later card is still read, also after a swipe', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('English', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  assert.equal(await phone.switchReading(), true);
+  while (!isCzech(await phone.card())) await phone.drag(-150);
+  await eventually(() => phone.heard(), [(await phone.card()).question]);
+});
+
+test('a browser without a voice has no switch for it', async t => {
+  const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined })) });
+  const noSwitch = async () => {
+    await phone.press('Menu');
+    assert(await phone.sees('Settings'));
+    assert.equal(await phone.page.getByRole('switch').count(), 0);
+    await phone.key('Escape');
+  };
+  await noSwitch();
+  await phone.finish();
+  await phone.press('3 more cards');
+  await noSwitch();
+});
+
+test('a switch that can’t be stored says so, and stays as it was', async t => {
+  const phone = await device(t, { words: nouns(3) });
+  await phone.page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  assert.equal(await phone.switchReading(), true);
+  assert.match(await phone.message(), /could not be stored/);
+});
+
 // ---------- The sound ----------
 
 const sounds = phone => phone.page.evaluate(() => window.sounds.splice(0).length > 0);

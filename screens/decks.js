@@ -4,6 +4,7 @@ import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { left } from '../round.js';
 import { setting } from '../settings.js';
+import { canSpeak } from '../speech.js';
 import { $, click, count, esc, NOT_STORED, save, toast } from './shared.js';
 
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>', NONE = '<svg viewBox="0 0 24 24"></svg>';
@@ -21,6 +22,7 @@ export function draw() {
   });
   if (buttons.some((b, i) => b !== $('decks').children[i]) || buttons.length < old.size) $('decks').replaceChildren(...buttons);
   for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
+  if (!canSpeak) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;  // with the line above it
 }
 
 // When the sync has stopped, the button of the menu has a dot, and there is a line under Settings.

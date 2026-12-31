@@ -3,6 +3,7 @@
 // each note ends.
 export function ears({ voices, iphone, soundFails }) {
   const heard = window.heard = [], sounds = window.sounds = [];
+  window.spoke = 0;  // how often the voice was used, also for an empty text
   let now = null, queue = [], inTap = false, maySpeak = !iphone, voicesArrive = () => {};  // `now` is what is being read
 
   // An iPhone only lets a page speak once it has done so during a tap.
@@ -19,6 +20,7 @@ export function ears({ voices, iphone, soundFails }) {
     speak(words) {
       if (!maySpeak && !inTap) return;
       maySpeak = true;
+      window.spoke++;
       asked.push(session.type);
       if (!words.text) return;
       if (window.oneByOne && now) return queue.push(words);  // the others don't wait, so that a test needn't say when each ends

@@ -17,7 +17,7 @@ Plain JavaScript, no framework, no build step.
 | `format.js` | How decks are written in a file, and how files from before there were decks are read. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through a private GitHub repository, with one file for each deck. |
-| `speech.js` | Reads a side aloud with a voice built into the device. |
+| `speech.js` | Reads a side aloud with a voice built into the device, and keeps whether this device does that by itself. |
 | `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, one for the window to edit a card, `decks.js` for the menu, new decks and files, and `shared.js` with what they all use. |
@@ -53,6 +53,10 @@ In a browser on an iPhone or iPad, the app first says how to put it on the Home 
 ## Answering
 
 Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. The second half of a double tap doesn’t count for “Forgot” and “Knew it”, which come up where “Show answer” was, and neither for the buttons behind a window that closes. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
+
+## Reading aloud
+
+A side with a language is read as soon as it shows. “Read aloud” in the menu switches that off, and then only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The switch is for one device, so it doesn't sync.
 
 ## Changing a card
 
