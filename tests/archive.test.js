@@ -75,7 +75,7 @@ test('an archived word stays in the list, and can be brought back with its answe
   await phone.sort('due');
   assert.deepEqual(await phone.list(), ['ano', 'ahoj']);
   await phone.go('History');
-  assert.match(await phone.text(), /0 not reviewed yet, 1 archived/);
+  assert.match(await phone.text(), /0 not reviewed yet\s+1 archived/);
   assert.equal((await phone.numbers())['reviews in 30 days'], '3', 'its answers still count');
   await phone.reopen();
   assert.match(await phone.text(), /Nothing due|Round done/);

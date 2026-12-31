@@ -111,7 +111,7 @@ test('forgotten cards come back at the end of the round, until you know them', a
   assert.match(await phone.text(), /Round done[^]*You knew 3 and forgot 2 today/);
 });
 
-test('the bar fills up with the cards you know, and is red for the missed ones', async t => {
+test('the bar fills up with the cards you know, and is grey for the missed ones', async t => {
   const phone = await device(t, { words: nouns(4) }), bars = [];
   for (const knew of [true, false, true, true]) {
     bars.push(await phone.bar());

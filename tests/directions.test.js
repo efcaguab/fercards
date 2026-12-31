@@ -52,7 +52,7 @@ test('the number of cards left, the list, the form and History are about the dir
   assert.match(await computer.form(), /Front first\s+Knew it 9 days ago, switched off now. 1 review[^]*Back first\s+Not reviewed yet/);
   await computer.press('Close');
   await computer.go('History');
-  assert.match(await computer.text(), /1 well known, 0 learning, 1 not reviewed yet/);
+  assert.match(await computer.text(), /1 well known\s+0 learning\s+1 not reviewed yet/);
 });
 
 test('switching in the middle of a round goes on with the chosen direction, and Undo leaves the hidden answers alone', async t => {
