@@ -198,6 +198,23 @@ test('when a device reads by itself again, it starts with the card on the screen
   await eventually(() => phone.heard(), [question]);
 });
 
+test('switched on with nothing to read, a later card is still read, also after a swipe', async t => {
+  const phone = await device(t, { words: nouns(8), iphone: true });
+  await untilQuestionIs('English', phone);
+  assert.equal(await phone.switchReading(), false);
+  await phone.reopen();
+  assert.equal(await phone.switchReading(), true);
+  while (!isCzech(await phone.card())) await phone.drag(-150);
+  await eventually(() => phone.heard(), [(await phone.card()).question]);
+});
+
+test('a browser without a voice has no switch for it', async t => {
+  const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined })) });
+  await phone.press('Menu');
+  assert(await phone.sees('Settings'));
+  assert.equal(await phone.page.getByRole('switch').count(), 0);
+});
+
 // ---------- The sound ----------
 
 const sounds = phone => phone.page.evaluate(() => window.sounds.splice(0).length > 0);
