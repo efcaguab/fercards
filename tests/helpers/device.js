@@ -192,9 +192,14 @@ class Device {
 
   // The numbers on the History screen: { 'reviews today': '3', ... }.
   numbers = () => this.page.locator('#numbers div').evaluateAll(all => Object.fromEntries(all.map(el => [el.querySelector('dt').innerText, el.querySelector('dd').innerText])));
-  // The squares on the History screen, from top to bottom and from left to right: { date, reviews, shade }.
-  calendar = () => this.page.locator('#calendar i').evaluateAll(squares => squares.filter(el => el.checkVisibility({ visibilityProperty: true }))
+  // The days up to today on the History screen: { date, reviews, shade }.
+  calendar = () => this.page.locator('#calendar i:not(.future)').evaluateAll(squares => squares
     .map(el => { const [, date, reviews] = el.dataset.day.match(/^\w+ (.*): (\d+)$/); return { date, reviews: Number(reviews), shade: Number(el.dataset.n) }; }));
+  // The months there: { name, days, column }, with the days that are still to come, and the column of the first one. Monday is 0.
+  months = () => this.page.locator('#calendar section').evaluateAll(all => all.map(el => {
+    const days = [...el.querySelectorAll('i')], lefts = [...new Set(days.map(day => Math.round(day.getBoundingClientRect().left)))].sort((a, b) => a - b);
+    return { name: el.querySelector('b').innerText, days: days.length, column: lefts.indexOf(Math.round(days[0].getBoundingClientRect().left)) };
+  }));
   // What the line above it says about the day that is touched, or that the mouse is on.
   chosenDay = () => this.page.locator('#calendar-day').innerText();
   // Where the square of a day is, such as '13 Jan': [x, y].

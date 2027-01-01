@@ -192,7 +192,10 @@ progress::-moz-progress-bar { background: var(--ink) }
 #numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end }
 #numbers dd { font-size: 40px; font-weight: 500; line-height: 1.05 }
 #numbers dt { font-size: 15px; line-height: 1.25; color: var(--soft) }
-#calendar { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-auto-columns: 1fr; gap: 3px }
+/* The last months, each with a row per week, as on a calendar on the wall */
+#calendar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 20px; max-width: 440px }
+#calendar b { display: block; margin-bottom: 6px; font-size: clamp(12.5px, 3.8vw, 15px); font-weight: 500; line-height: 1.2; white-space: nowrap } /* “January 2027” has to fit, also on a small phone */
+#calendar div { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px }
 #calendar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
 #calendar i { aspect-ratio: 1; border-radius: 3px; background: light-dark(#ededee, #2c2c31) }
 #calendar i[data-n="1"] { background: color-mix(in srgb, var(--ink) 30%, var(--blank)) }
@@ -201,7 +204,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 #calendar i.chosen { outline: 2px solid var(--ink); outline-offset: 1px }
 #calendar-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap } /* on one line, so that the calendar stays under the finger */
 #calendar-day { font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums }
-#calendar i.future { visibility: hidden }
+#calendar i.future { background: radial-gradient(circle, var(--line) 1.5px, transparent 2px) } /* only a dot, so the squares stop at today */
 #levels { display: flex; gap: 3px; height: 14px }
 #levels i { border-radius: 3px; min-width: 4px }
 :is(#levels, .key) .known { background: var(--ink) } :is(#levels, .key) .learning { background: var(--mid) } :is(#levels, .key) .new { background: var(--line) }
