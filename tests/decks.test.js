@@ -53,7 +53,7 @@ test('a new deck can be filled from a file, and gets its name if you give none',
 
 test('a file that can’t be read says so in the window', async t => {
   const phone = await device(t);
-  assert.match(await phone.newDeck('', { file: 'hello' }), /This file can’t be read. Use a Fercards file or a Mochi export./);
+  assert.match(await phone.newDeck('', { file: 'hello' }), /This file is damaged, or not from Fercards./);
   assert(!await phone.canPress('Create'), 'there is no name yet');
   await phone.press('Close');
   assert.deepEqual(await phone.decks(), []);
@@ -63,7 +63,7 @@ test('a file that can’t be read says so in the window', async t => {
 test('the first deck can come from a file, in two or three taps', async t => {
   const phone = await device(t), other = await device(t, { words: nouns(3) });
   await phone.choose('hello', 'notes.txt', () => phone.press('Open'));
-  await eventually(() => phone.message(), 'This file can’t be read. Use a Fercards file or a Mochi export.');
+  await eventually(() => phone.message(), 'This file is damaged, or not from Fercards.');
   assert(!await phone.sees('Create'), 'there is no window left to close');
   // A Mochi export has no name for the deck, so the window waits for a yes to the name of the file.
   await phone.choose(mochi('Peru|Lima'), 'Capitals.zip', () => phone.press('Open'));
@@ -80,12 +80,24 @@ test('the first deck can come from a file, in two or three taps', async t => {
   assert(await friend.card());
 });
 
+test('someone who was sent a deck never meets the name Mochi', async t => {
+  const phone = await device(t), nowhere = async () => assert.doesNotMatch(await phone.page.content(), /mochi/i);
+  await nowhere();
+  await phone.inMenu('New deck');
+  await nowhere();
+  await phone.press('Close');
+  await phone.choose(deckFile({ id: 'spanish', settings: { name: { value: 'Spanish', at: 1 } }, cards: [card('a', 'hola', 'hello')] }), 'spanish.json', () => phone.press('Open a deck file'));
+  await eventually(() => phone.message(), '1 card added.');
+  assert.equal((await phone.card()).deck, 'Spanish');
+  await nowhere();
+});
+
 test('the second half of a double tap on Create does nothing to the first card', async t => {
   const phone = await device(t, { date }), parts = [.1, .5, .9];  // where “Archive” and “Edit” come
   await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
   for (const part of parts) {
     await phone.inMenu('New deck');
-    await phone.choose(mochi('Peru|Lima', 'Norway|Oslo'), `${part}.zip`, () => phone.press('Import from Mochi'));
+    await phone.choose(mochi('Peru|Lima', 'Norway|Oslo'), `${part}.zip`, () => phone.press('Import from a file'));
     await eventually(() => phone.canPress('Create'), true);
     const { x, y, width, height } = await phone.button('Create').boundingBox();
     for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
@@ -174,7 +186,7 @@ test('on a computer, a click on a deck counts while a new name is being typed', 
   assert.deepEqual((await computer.decks()).map(d => [d.name, d.open]), [['Czech', true], ['Skeleton', false]]);
 });
 
-test('“Open backup” on the Settings screen leaves the deck that is open alone', async t => {
+test('“Open a deck file” on the Settings screen leaves the deck that is open alone', async t => {
   const phone = await device(t, { words: nouns(3) }), { text } = await phone.saveFile();
   await phone.choose(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press('Open'));
   await eventually(() => phone.canPress('Create'), true);
@@ -191,7 +203,7 @@ test('“Open backup” on the Settings screen leaves the deck that is open alon
 
 test('nothing else can be pressed while a file for a new deck is being read', async t => {
   const phone = await device(t, { words: nouns(3) }), other = { name: 'More.zip', mimeType: 'application/zip', buffer: Buffer.from(mochi('Norway|Oslo')) };
-  for (const [button, press] of [['Import from Mochi', 'Close'], ['Open', 'Delete deck']]) {
+  for (const [button, press] of [['Import from a file', 'Close'], ['Open', 'Delete deck']]) {
     if (press === 'Close') await phone.inMenu('New deck'); else await phone.go('Settings');
     const goOn = await phone.slowFile(mochi('Peru|Lima', 'Kenya|Nairobi'), 'Capitals.zip', () => phone.press(button));
     const { x, y, width, height } = await phone.button(press).boundingBox();
@@ -219,11 +231,11 @@ test('Cancel, or Escape, forgets a file that is being read', async t => {
   }
   await phone.inMenu('New deck');
   await phone.nameDeck('Bones');
-  const goOn = await phone.slowFile(capitals, 'Capitals.zip', () => phone.press('Import from Mochi'));
+  const goOn = await phone.slowFile(capitals, 'Capitals.zip', () => phone.press('Import from a file'));
   await phone.press('Cancel');
   await goOn();
   await phone.page.waitForTimeout(200);
-  assert(await phone.sees('Import from Mochi'), 'the window is still there, without the file');
+  assert(await phone.sees('Import from a file'), 'the window is still there, without the file');
   await phone.press('Create');
   assert.deepEqual(await phone.decks(), [{ name: 'Bones', left: 0, open: true }]);
 });
@@ -242,7 +254,7 @@ test('Cancel while a file is being stored opens nothing, but still tells how it 
     }, full);
     await phone.inMenu('New deck');
     await phone.nameDeck('Bones');
-    await phone.choose(text, 'fercards.json', () => phone.press('Import from Mochi'));
+    await phone.choose(text, 'fercards.json', () => phone.press('Import from a file'));
     await eventually(() => phone.page.evaluate(() => window.storing), true);
     await phone.press('Cancel');
     await phone.page.evaluate(() => window.goOn());
@@ -255,12 +267,12 @@ test('a file that comes late keeps away from what you do by then', async t => {
   const other = await device(t, { words: nouns(3) }), { text } = await other.saveFile(), phone = await device(t);
   for (const [content, called] of [[text, 'fercards.json'], [mochi('Peru|Lima'), 'Capitals.zip']]) {
     await phone.inMenu('New deck');
-    await phone.choose(content, called, async () => { await phone.press('Import from Mochi'); await phone.press('Close'); });
+    await phone.choose(content, called, async () => { await phone.press('Import from a file'); await phone.press('Close'); });
     await phone.page.waitForTimeout(200);
     assert(!await phone.sees('Create'), 'its window was closed');
     await phone.choose(content, called, async () => { await phone.press('Open'); await phone.inMenu('New deck'); await phone.nameDeck('Bones'); });
     await phone.page.waitForTimeout(200);
-    assert(await phone.sees('Import from Mochi'), 'another window was opened, and stays as it is');
+    assert(await phone.sees('Import from a file'), 'another window was opened, and stays as it is');
     await phone.press('Close');
     assert.deepEqual(await phone.decks(), []);
   }
@@ -460,7 +472,7 @@ test('cards from a file don’t disappear in a deck that is deleted elsewhere me
   gone.decks[0].settings.deleted = { value: true, at: Date.now() };
   github.files[path] = JSON.stringify(gone);
   await phone.page.evaluate(() => { const read = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(go => { window.goOn = go; }); Blob.prototype.arrayBuffer = read; return read.call(this); }; });
-  await phone.choose(mochi('Femur|Thigh bone'), 'more.zip', () => phone.press('Import'));
+  await phone.choose(mochi('Femur|Thigh bone'), 'more.zip', () => phone.press('Import from a file'));
   await phone.comeBack();
   await eventually(() => names(phone), ['Czech']);
   await phone.page.evaluate(() => window.goOn());

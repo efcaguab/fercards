@@ -313,9 +313,9 @@ class Device {
     const window = this.page.getByRole('dialog');
     if (name) await window.getByLabel('Name').fill(name);
     if (file) {
-      await this.choose(file, called, () => this.inForm('Import from Mochi'));
+      await this.choose(file, called, () => this.inForm('Import from a file'));
       // Then the button has the name of the file, or there is a message, or the window is closed.
-      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && document.getElementById('new-file').textContent === 'Import from Mochi' && !document.getElementById('new-hint').textContent), false);
+      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && document.getElementById('new-file').textContent === 'Import from a file' && !document.getElementById('new-hint').textContent), false);
     }
     if (await window.isVisible() && await this.canPress('Create')) await this.press('Create');
     return await window.isVisible() ? window.innerText() : '';
@@ -341,13 +341,13 @@ class Device {
     await eventually(() => this.page.evaluate(() => Boolean(window.goOn)), true);
     return () => this.page.evaluate(() => { window.goOn(); delete window.goOn; });
   }
-  // Reads a file with the Import button of the deck that is open. Without one, it makes a new deck with the file.
+  // Reads a file with “Import from a file” of the deck that is open. Without one, it makes a new deck with the file.
   // Returns the message about it.
   async importFile(content, name = 'words.json') {
     if (!(await this.decks()).length) await this.newDeck('', { file: content, called: name });
     else {
-      if (!await this.sees('Import')) await this.go('Settings');
-      await this.choose(content, name, () => this.press('Import'));
+      if (!await this.sees('Import from a file')) await this.go('Settings');
+      await this.choose(content, name, () => this.press('Import from a file'));
     }
     await eventually(async () => ['', 'Reading the file…'].includes(await this.message()), false);
     return this.message();

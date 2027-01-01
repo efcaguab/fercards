@@ -50,14 +50,14 @@
     <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
     <button id="between-cards" type="button" data-tab="words">See the cards</button>
     <button id="between-add" type="button" class="main" data-add>Add a card</button>
-    <button id="between-import" type="button" data-import>Import from Mochi</button>
+    <button id="between-import" type="button" data-import>Import from a file</button>
   </div>
   <div id="empty" hidden>
     <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
     <div id="start">
       <h1>Make your first deck</h1>
       <button type="button" class="main" data-new>New deck</button>
-      <button type="button" data-open>Open a Fercards or Mochi file</button>
+      <button type="button" data-open>Open a deck file</button>
       <button id="start-sync" type="button" class="link" data-tab="settings">Sync with another device</button>
       <p id="install">Want Fercards on your Home Screen? Add it before you make a deck, because decks don’t move over. Tap Share, then Add to Home Screen.</p>
     </div>
@@ -112,11 +112,11 @@
       <label>Cards a day <select id="day-size"></select></label>
     </div>
     <p>Due cards come first, then new ones.</p>
-    <button type="button" data-import>Import from Mochi</button>
+    <button type="button" data-import>Import from a file</button>
     <button id="delete-deck" type="button" class="plain danger"><svg viewBox="0 0 24 24"><path d="M4.500 6.500h15M9.500 6.500v-3h5v3M6.500 6.500l1 14h9l1-14M10.500 10.500v6M13.500 10.500v6"/></svg>Delete deck</button>
   </div>
-  <h2>Backup of all decks</h2>
-  <div class="buttons"><button id="export" type="button">Save backup</button><button type="button" data-open>Open backup</button></div>
+  <h2>All decks</h2>
+  <div class="buttons"><button id="export" type="button">Save backup</button><button type="button" data-open>Open a deck file</button></div>
   <h2 id="sync-title"></h2>
   <p id="sync-about">Needs a free GitHub account.</p>
   <p id="sync-status"></p>
@@ -189,7 +189,7 @@
       <button id="new-create" type="submit" class="main">Create</button>
     </header>
     <label>Name <input id="new-name" required autocomplete="off"></label>
-    <button id="new-file" type="button">Import from Mochi</button>
+    <button id="new-file" type="button">Import from a file</button>
     <p id="new-hint" role="status"></p>
   </form>
 </dialog>
