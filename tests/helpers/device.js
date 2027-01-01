@@ -266,7 +266,6 @@ class Device {
   practised = async () => { await this.go('Settings'); return this.page.locator('#directions option:checked').innerText(); };
   rename = async name => { await this.go('Settings'); const box = this.page.getByRole('textbox', { name: 'Name' }); await box.fill(name); await box.press('Enter'); };
   readAloud = async (side, language = 'Off') => { await this.go('Settings'); await this.page.getByLabel(`Read the ${side} aloud`).selectOption(language); };
-  listenFirst = async (on = true) => { await this.go('Settings'); await this.page.getByLabel('Listen first').selectOption(on ? 'on' : ''); };
   cardsADay = async n => { await this.go('Settings'); await this.page.getByLabel('Cards a day').selectOption(String(n)); };
   chosenCardsADay = async () => { await this.go('Settings'); return this.page.getByLabel('Cards a day').evaluate(select => select.selectedOptions[0]?.text); };
   search = text => this.page.getByRole('searchbox').fill(text);
@@ -296,12 +295,13 @@ class Device {
     await this.tap(this.button(name, this.page.locator('nav')));
   }
   openDeck = name => this.inMenu(name);
-  // The switch in the menu. Returns whether it is on now.
-  async switchReading() {
+  // The choice under Read aloud in the menu: Off, On or Listen first. Returns what is chosen after that.
+  async chooseReading(how) {
     if (await this.sees('Menu')) await this.press('Menu');
-    await this.tap(this.page.getByRole('switch', { name: 'Read aloud' }));
-    return await this.page.locator('#read-aloud').getAttribute('aria-checked') === 'true';
+    await this.tap(this.button(how, this.page.getByRole('group', { name: 'Read aloud' })));
+    return this.reading();
   }
+  reading = () => this.page.locator('#read-aloud [aria-pressed=true]').textContent();
   // Makes a deck, maybe from a file: { file, called }. Returns what the window says if it stays open.
   async newDeck(name, { file, called = 'cards.zip' } = {}) {
     await this.inMenu('New deck');

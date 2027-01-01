@@ -13,7 +13,7 @@ const hrad = { f: known, r: later }, one = [word('a', 'ten hrad', 'castle', hrad
 // A phone on the first card, after a tap somewhere, so that it can read.
 async function listening(t, words = one, options) {
   const phone = await device(t, { date: DATE, words, ...options });
-  await phone.listenFirst();
+  await phone.chooseReading('Listen first');
   await phone.heard();
   await phone.reopen();
   await phone.key('Shift');
@@ -29,14 +29,30 @@ async function second(t, more, options) {
   return phone;
 }
 
-test('it is off at first, and only there in a deck that is read aloud', async t => {
-  const phone = await device(t, { date: DATE, words: two() }), setting = phone.page.getByLabel('Listen first');
+test('at first a device only reads aloud. The choice is kept, and the same in every deck', async t => {
+  const phone = await device(t, { date: DATE, words: two() });
+  assert.equal(await phone.reading(), 'On');
   await phone.answer(true);
   assert.equal((await phone.card()).question, 'ten hrad');
-  await phone.go('Settings');
-  assert.equal(await setting.inputValue(), '');
-  await phone.readAloud('front');
-  assert(!await setting.isVisible());
+  assert.equal(await phone.chooseReading('Listen first'), 'Listen first');
+  assert.match(await phone.message(), /next card/);
+  assert.equal((await phone.card()).question, 'ten hrad', 'what you have seen is not hidden');
+  await phone.reopen();
+  assert.equal(await phone.reading(), 'Listen first');
+  await phone.newDeck('Bones');
+  await phone.readAloud('front', 'Czech');
+  assert.equal(await phone.reading(), 'Listen first');
+});
+
+test('the choice is only there in a deck that is read aloud', async t => {
+  for (const computer of [false, true]) {
+    const it = await device(t, { computer, date: DATE, words: two() }), there = async () => /Listen first/.test(await it.menu());
+    assert(await there());
+    await it.readAloud('front');
+    assert(!await there());
+    await it.readAloud('back', 'Czech');
+    assert(await there());
+  }
 });
 
 test('a word that you knew is only heard. One tap shows it with its answer', async t => {
@@ -155,16 +171,14 @@ test('a voice that fails after a tap on the speaker shows the word', async t => 
   assert.equal((await phone.card()).question, 'ten hrad');
 });
 
-test('switching off “Read aloud” or “Listen first” shows the word, and it stays', async t => {
-  const phone = await second(t);
-  await phone.switchReading();
-  assert.equal((await phone.card()).question, 'ten hrad');
-  await phone.switchReading();
-  assert.equal((await phone.card()).question, 'ten hrad');
-  const other = await second(t);
-  await other.listenFirst(false);
-  await other.go('Review');
-  assert.equal((await other.card()).question, 'ten hrad');
+test('choosing Off or On shows the word, and it stays', async t => {
+  for (const how of ['Off', 'On']) {
+    const phone = await second(t);
+    await phone.chooseReading(how);
+    assert.equal((await phone.card()).question, 'ten hrad');
+    await phone.chooseReading('Listen first');
+    assert.equal((await phone.card()).question, 'ten hrad');
+  }
 });
 
 test('it stays hidden after a look at something else and after Undo, and is read again', async t => {
@@ -181,15 +195,14 @@ test('it stays hidden after a look at something else and after Undo, and is read
   }
 });
 
-test('by ear counts like any other answer, and the setting syncs', async t => {
+test('by ear counts like any other answer, and the choice doesn’t sync', async t => {
   const github = new GitHub();
   github.files['decks/czech.json'] = deckFile({ id: 'czech', settings: { front: { value: 'cs', at: 1 } }, cards: [card('a', 'ten hrad', 'castle', hrad)] });
   const phone = await device(t, { date: DATE, github });
   await phone.connect();
-  await phone.listenFirst();
+  await phone.chooseReading('Listen first');
   await phone.sync();
-  const saved = JSON.parse(github.files['decks/czech.json']).decks[0];
-  assert.equal(saved.settings.listen.value, true);
+  assert.doesNotMatch(github.files['decks/czech.json'], /listen/);
   await phone.go('Review');
   assert(await phone.isHidden());
   await phone.tapCard();
@@ -199,10 +212,11 @@ test('by ear counts like any other answer, and the setting syncs', async t => {
 });
 
 test('a word that comes up behind a window is hidden there too, and read when the window closes', async t => {
-  const github = new GitHub(), phone = await device(t, { date: DATE, github }), settings = { front: { value: 'cs', at: 1 }, listen: { value: true, at: 1 } };
+  const github = new GitHub(), phone = await device(t, { date: DATE, github }), settings = { front: { value: 'cs', at: 1 } };
   const files = cards => { github.files['decks/czech.json'] = deckFile({ id: 'czech', settings, cards }); };
   files([]);
   await phone.connect();
+  await phone.chooseReading('Listen first');
   await phone.go('Review');
   await phone.press('Add a card');
   files([card('a', 'ten hrad', 'castle', hrad)]);
@@ -236,7 +250,7 @@ test('with Tab and Space you can press “Show word” and the speaker', async t
 test('an iPhone also reads a later card when the first one has no voice', async t => {
   const phone = await device(t, { date: DATE, iphone: true, words: two({ f: later, r: known }), voices: [{ lang: 'en-US', voiceURI: 'Samantha', localService: true }] });
   await phone.readAloud('back', 'English');
-  await phone.listenFirst();
+  await phone.chooseReading('Listen first');
   await phone.go('Review');
   await phone.reopen();
   await phone.press('Menu');

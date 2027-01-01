@@ -7,14 +7,17 @@ export const canSpeak = Boolean(synth);
 // Some browsers load their voices only after the first time they are asked for.
 synth?.getVoices();
 
-// Whether words are read by themselves when they show, or only after a tap on the speaker. An iPhone stops music from
-// other apps when it reads, whatever the app asks for. The choice is for this device, so it doesn't go to the others.
-const BY_ITSELF = 'fercards-read';
-export const readsByItself = () => localStorage.getItem(BY_ITSELF) !== 'speaker';
-export function readByItself(on) {
-  if (on) localStorage.removeItem(BY_ITSELF); else localStorage.setItem(BY_ITSELF, 'speaker');
+// How words are read on this device: 'on' as soon as they show, 'listen' also before a word that you knew shows, or 'off', only
+// after a tap on the speaker. An iPhone stops music from other apps when it reads, whatever the app asks for. The choice is
+// for this device, so it doesn't go to the others.
+const KEY = 'fercards-read', STORED = { off: 'speaker', listen: 'listen' };  // nothing is stored for 'on'
+export const reading = () => Object.keys(STORED).find(how => STORED[how] === localStorage.getItem(KEY)) ?? 'on';
+export const readsByItself = () => reading() !== 'off';
+export const listensFirst = () => reading() === 'listen';
+export function read(how) {
+  if (how === 'on') localStorage.removeItem(KEY); else localStorage.setItem(KEY, STORED[how]);
   stop();
-  if (on) synth?.speak(new SpeechSynthesisUtterance(''));  // the first tap didn't do this, see below
+  if (how !== 'off') synth?.speak(new SpeechSynthesisUtterance(''));  // the first tap didn't do this, see below
 }
 
 // An iPhone only lets a page speak once it has done so during a tap, and some browsers
@@ -62,9 +65,9 @@ function byQuality(language) {
 // of another language would teach the wrong sounds.
 let waiting = [], turn = 0;  // `turn` is another number after every stop()
 // What is being read. The style sheet has to know that too, for the waves of the speaker.
-let reading = null;
+let now = null;
 function setReading(words) {
-  reading = words;
+  now = words;
   document.documentElement.toggleAttribute('data-reading', Boolean(words));
 }
 export const waits = ({ card, text, language }) => waiting.some(t => t.card === card && t.text === text && t.language === language);
@@ -87,7 +90,7 @@ export function speak(texts, failed = () => {}) {
     const words = new SpeechSynthesisUtterance(spoken(text));
     words.lang = withCountry(language);
     if (voice) words.voice = voice;
-    const ended = () => { if (reading === words) setReading(null); };  // the end of an earlier text can come late
+    const ended = () => { if (now === words) setReading(null); };  // the end of an earlier text can come late
     words.onstart = () => { early = null; settled(t); setReading(words); };
     words.onend = ended;
     words.onerror = ({ error }) => {

@@ -1,7 +1,7 @@
 // Starts the app, and switches between the screens. What is on a screen is in the folder screens.
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { readByItself, readsByItself, stop } from './speech.js';
+import { read, reading, stop } from './speech.js';
 import { openEditor } from './screens/form.js';
 import { $, click, NOT_STORED, toast } from './screens/shared.js';
 import * as decks from './screens/decks.js';
@@ -17,7 +17,7 @@ function draw() {
   if (!store.deck() && open !== 'settings') open = 'review';  // the others are about a deck
   for (const name in screens) $(name).hidden = name !== open;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === open);
-  $('read-aloud').setAttribute('aria-checked', readsByItself());
+  for (const b of document.querySelectorAll('[data-read]')) b.setAttribute('aria-pressed', b.dataset.read === reading());
   decks.draw();
   screens[open].draw();
 }
@@ -43,10 +43,11 @@ document.addEventListener('click', e => {
   else decks.chooseFile();
 });
 // Switched on, it reads the card on the screen at once.
-click('read-aloud', () => {
-  const on = !readsByItself();
-  try { readByItself(on); } catch { return toast(NOT_STORED); }
-  toast(on ? 'Read aloud is on' : 'Read aloud is off');
+for (const b of document.querySelectorAll('[data-read]')) b.addEventListener('click', () => {
+  const how = b.dataset.read;
+  if (how === reading()) return;
+  try { read(how); } catch { return toast(NOT_STORED); }
+  toast({ off: 'Read aloud is off', on: 'Read aloud is on', listen: 'Listen first starts with the next card' }[how]);
   draw();
 });
 // The menu on a phone. This doesn't use the browser's own popovers: Chrome on an iPhone was seen without them, and then the menu

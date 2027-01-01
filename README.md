@@ -12,12 +12,12 @@ Plain JavaScript, no framework, no build step.
 | `vendor/ts-fsrs/` | The FSRS formulas, an unchanged copy of a library. |
 | `round.js` | Today's round: which card is on the screen, and what Undo takes back. |
 | `languages.js` | What the app knows about languages, such as their names, and the genders of ten, ta and to in Czech. |
-| `settings.js` | The settings of a deck: its name, what is read aloud, whether you hear a word before you see it, which directions are asked, and how many cards a day. |
+| `settings.js` | The settings of a deck: its name, what is read aloud, which directions are asked, and how many cards a day. |
 | `store.js` | Keeps the decks and cards in the browser's database (IndexedDB), knows which deck is open, and merges two copies of the same card. |
 | `format.js` | How decks are written in a file, and how files from before there were decks are read. |
 | `import.js` | Reads Fercards files (`.json`), Mochi exports with history (`.mochi`) and Mochi markdown exports (`.zip`). |
 | `sync.js` | Optional sync through a private GitHub repository, with one file for each deck. |
-| `speech.js` | Reads a side aloud with a voice built into the device, and keeps whether this device does that by itself. |
+| `speech.js` | Reads a side aloud with a voice built into the device, and keeps what this device does by itself. |
 | `sound.js` | Makes the short sound for “Knew it”. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, one for the window to edit a card, `decks.js` for the menu, new decks and files, and `shared.js` with what they all use. |
@@ -56,15 +56,15 @@ Tap the card to show the answer. Swipe it right if you knew it, or left if you f
 
 ## Reading aloud
 
-A side with a language is read as soon as it shows. “Read aloud” in the menu switches that off, and then only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The switch is for one device, so it doesn't sync.
+A side with a language is read as soon as it shows. “Read aloud” in the menu has three choices: Off, On, which is the normal one, and Listen first. With Off, only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The choice is for one device and all its decks, so it doesn't sync. It isn't there in a deck that isn't read aloud.
 
 ## Listen first
 
-With “Listen first” on the Settings screen, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
+With “Listen first”, under “Read aloud” in the menu, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
 
-Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: when “Read aloud” is off, without a voice, when the voice fails or doesn't start within two seconds, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode. While a word is hidden, it is read again when you come back to its card.
+Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: without a voice, when the voice fails or doesn't start within two seconds, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode. While a word is hidden, it is read again when you come back to its card.
 
-Knowing a word by ear counts the same as knowing it by sight. The setting belongs to the deck, and is off until you switch it on.
+Knowing a word by ear counts the same as knowing it by sight.
 
 ## Changing a card
 

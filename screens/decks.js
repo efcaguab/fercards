@@ -22,7 +22,8 @@ export function draw() {
   });
   if (buttons.some((b, i) => b !== $('decks').children[i]) || buttons.length < old.size) $('decks').replaceChildren(...buttons);
   for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
-  if (!canSpeak) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;  // with the line above it
+  // Only in a deck that is read aloud, together with the line above it.
+  if (!canSpeak || !setting('front') && !setting('back')) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;
 }
 
 // When the sync has stopped, the button of the menu has a dot, and there is a line under Settings.

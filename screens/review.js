@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import * as round from '../round.js';
 import { isNew, lastAnswer } from '../schedule.js';
-import { canReadNow, canSpeak, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
+import { canReadNow, canSpeak, listensFirst, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
 import { setting } from '../settings.js';
@@ -47,7 +47,7 @@ function unseen(el, face) {
 
 // You hear a question first only if you knew it the last time: a new or forgotten word is learned better with its text. And only
 // when it can be read right now, so a card is never both hidden and silent.
-const canHide = (card, w, face) => setting('listen') && lastAnswer(w[card.dir]) > 0 && readsByItself() && canReadNow(setting(face));
+const canHide = (card, w, face) => listensFirst() && lastAnswer(w[card.dir]) > 0 && canReadNow(setting(face));
 let hidden = null;  // the card on the screen, while its question is hidden
 let silence;
 // Its question is read again after a look at something else, or Undo, because nothing else tells what it is.
