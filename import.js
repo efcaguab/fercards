@@ -8,7 +8,7 @@ export async function readFile(file) {
   const start = new Uint8Array(await file.slice(0, 2).arrayBuffer());
   if (start[0] !== 0x50 || start[1] !== 0x4b) {  // zip files start with "PK"
     let data;
-    try { data = JSON.parse(await file.text()); } catch { throw new Error('This file can’t be read. Use a Fercards file or a Mochi export.'); }
+    try { data = JSON.parse(await file.text()); } catch { throw new Error('This file is damaged, or not from Fercards.'); }
     return { decks: readBackup(data), skipped: 0 };
   }
   const files = await listZip(file);

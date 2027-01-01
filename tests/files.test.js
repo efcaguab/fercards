@@ -154,7 +154,7 @@ test('a Mochi markdown export comes in, without history', async t => {
 test('a file that can’t be used is refused with a reason, and nothing changes', async t => {
   const phone = await device(t, { words: nouns(2) }), before = await phone.stored();
   for (const [content, reason] of [
-    ['hello', /can’t be read/],
+    ['hello', /damaged, or not from Fercards/],
     ['{ "x": 1 }', /not a Fercards file/],
     [file([{ id: 'a' }]), /damaged/],
     [file([word('a', 'ahoj', 'hi'), word('b', 'ano', 'yes', { f: { at: 1, log: [['Monday', true]] } })]), /damaged/],

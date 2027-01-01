@@ -1,6 +1,6 @@
 # Fercards
 
-Flashcards with spaced repetition, made for learning foreign words. A small web app that installs on a phone, works offline, and keeps everything on the device. It ships without any cards: make a deck, and add your own or import a Mochi export. Each deck has its own settings, such as what is read aloud and in which language.
+Flashcards with spaced repetition, made for learning foreign words. A small web app that installs on a phone, works offline, and keeps everything on the device. It ships without any cards: make a deck, and add your own cards or open a file with a deck. Each deck has its own settings, such as what is read aloud and in which language.
 
 ## How it is put together
 
@@ -106,7 +106,9 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 ## Files
 
-“Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open backup”, or “Open a Fercards or Mochi file” on the first screen, brings them back, on this device or another one. A Mochi export becomes a new deck that way, while “Import from Mochi” adds its cards to the deck that is open. If a card is there already, the newest answers count, so opening a file twice does no harm.
+“Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a file”, there or on the first screen, brings them back, on this device or another one. It also opens a deck that someone sent you.
+
+Both “Open a file” and “Import from a file” also read exports from [Mochi](https://mochi.cards), another flashcard app. The app recognises them by itself, and only mentions Mochi when something is wrong with such an export. “Open a file” makes a new deck of one, while “Import from a file” in the settings of a deck adds its cards to that deck. If a card is there already, the newest answers count, so opening a file twice does no harm.
 
 ## The sync
 

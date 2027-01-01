@@ -313,9 +313,9 @@ class Device {
     const window = this.page.getByRole('dialog');
     if (name) await window.getByLabel('Name').fill(name);
     if (file) {
-      await this.choose(file, called, () => this.inForm('Import from Mochi'));
+      await this.choose(file, called, () => this.inForm('Import from a file'));
       // Then the button has the name of the file, or there is a message, or the window is closed.
-      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && document.getElementById('new-file').textContent === 'Import from Mochi' && !document.getElementById('new-hint').textContent), false);
+      await eventually(() => this.page.evaluate(() => document.getElementById('new-deck').open && document.getElementById('new-file').textContent === 'Import from a file' && !document.getElementById('new-hint').textContent), false);
     }
     if (await window.isVisible() && await this.canPress('Create')) await this.press('Create');
     return await window.isVisible() ? window.innerText() : '';
