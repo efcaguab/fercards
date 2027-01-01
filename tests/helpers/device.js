@@ -190,7 +190,7 @@ class Device {
   }));
   list = async () => (await this.rows()).map(row => row.cs);
 
-  // The numbers on the History screen: { 'reviews today': '3', ... }.
+  // The numbers on the History screen: { today: '3', ... }.
   numbers = () => this.page.locator('#numbers div').evaluateAll(all => Object.fromEntries(all.map(el => [el.querySelector('dt').innerText, el.querySelector('dd').innerText])));
   // The days up to today on the History screen: { date, reviews, shade }.
   calendar = () => this.page.locator('#calendar i:not(.future)').evaluateAll(squares => squares
