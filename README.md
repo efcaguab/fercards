@@ -76,6 +76,10 @@ Archive a word that you know already, or don't want to be asked any more. It is 
 
 The Cards screen shows only the words that are asked. When some are archived, a link above the list, such as “5 archived”, opens those, with the last one you archived first. When all are archived, they show at once. Tap “Unarchive” to have a word asked again. A search says how many archived words it finds too. This syncs like a setting: the newest choice wins, apart from changes to the text.
 
+## When a card is due
+
+The list of cards says for each word when it is due, such as “Due in 3 days”, “Due today” or, when you are behind, “Due 3 days ago”. It goes by the direction that is due first. “Due first” puts the longest overdue words on top.
+
 ## Difficult words
 
 “Most missed”, in the list of cards, puts the words first that may need a sentence or a better note. It counts how often you forgot a word in its last 10 answers in each direction that you practise, and every answer counts, also a second one on the same day. Older answers don’t count, so a word that you have learned since moves down by itself.

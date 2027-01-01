@@ -23,7 +23,8 @@ function span(days) {
   return count(Math.round(days / 365), 'year');
 }
 export const ago = day => { const n = today() - day; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${span(n)} ago`; };
-export const from = day => { const n = day - today(); return n <= 0 ? 'now' : n === 1 ? 'tomorrow' : `in ${span(n)}`; };
+// For a day that is to come, and for one that has passed, such as the day a card was due.
+export const from = day => { const n = day - today(); return n <= 0 ? ago(day) : n === 1 ? 'tomorrow' : `in ${span(n)}`; };
 export const lastText = state => seen(state) ? `${lastAnswer(state) ? 'Knew it' : 'Forgot'} ${ago(lastSeen(state))}` : 'New';
 
 // ---------- Messages ----------

@@ -62,10 +62,12 @@ test('the list says when a card is due, or in the order “Last reviewed” when
   const dates = {
     '2027-01-10': ['Due in 3 days', 'Reviewed today'],
     '2027-01-08': ['Due tomorrow', 'Reviewed 2 days ago'],
-    '2027-01-01': ['Due now', 'Reviewed 9 days ago'],
-    '2026-12-20': ['Due now', 'Reviewed 3 weeks ago'],
-    '2026-10-10': ['Due now', 'Reviewed 3 months ago'],
-    '2024-01-10': ['Due now', 'Reviewed 3 years ago'],
+    '2027-01-07': ['Due today', 'Reviewed 3 days ago'],
+    '2027-01-06': ['Due yesterday', 'Reviewed 4 days ago'],
+    '2027-01-01': ['Due 6 days ago', 'Reviewed 9 days ago'],
+    '2026-12-20': ['Due 3 weeks ago', 'Reviewed 3 weeks ago'],
+    '2026-10-10': ['Due 3 months ago', 'Reviewed 3 months ago'],
+    '2024-01-10': ['Due 3 years ago', 'Reviewed 3 years ago'],
   };
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: [word('new', 'nový', 'new'), ...Object.keys(dates).map(date => word(date, date, date, { from: 'me', f: answered({ [date]: true }) }))] });
   await phone.go('Cards');
