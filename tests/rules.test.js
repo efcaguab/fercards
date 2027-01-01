@@ -155,6 +155,16 @@ test('due cards come first, longest overdue first, then new words of your own, a
   assert.deepEqual(round.slice(0, 10).map(card => due[card]), Object.values(due).sort((a, b) => a - b));
 });
 
+test('cards with a place in a word list are new in that order, after your own new words', () => {
+  const list = many('list', 60, 'me').map((w, i) => ({ ...w, order: 60 - i })), learner = new Learner(list, many('own', 3, 'me'));
+  const first = learner.round(TODAY), words = first.map(wordOf);
+  assert.deepEqual(words.slice(0, 3).sort(), ['own0', 'own1', 'own2']);
+  assert.deepEqual(words.slice(3), Array.from({ length: 17 }, (_, i) => `list${59 - i}`));
+  // The next day has the other direction of the same words, before the words that come later.
+  for (const card of first) learner.answer(card, true, TODAY);
+  assert.deepEqual(learner.round(TODAY + 1).slice(3).map(wordOf), words.slice(3));
+});
+
 test('while enough cards are due, no new ones come', () => {
   assert.equal(countNew(busy().round(TODAY)), 0);
 });

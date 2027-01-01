@@ -4,6 +4,7 @@
 //   deck     the id of its deck. An id of a card belongs to one deck, so another deck can have the same one
 //   changed  when its text last changed, in milliseconds
 //   f, r     what is known about each direction, see schedule.js
+//   order    its place among the new cards, for a word list such as one from A1 to B2. Only cards from a file can have it
 //   archived { value, at }: whether it is archived, and when that was chosen. A card that never was doesn't have it
 // A deck: { id, settings: { name: { value, at }, ... } }
 //   at       when that setting was chosen, in milliseconds. See settings.js for what there is to choose
