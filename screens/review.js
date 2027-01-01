@@ -45,7 +45,8 @@ function unseen(el, face) {
   el.innerHTML = `<button type="button" data-speak="${face}" aria-label="Hear the ${esc(nameOf(setting(face)))}">${SPEAKER}</button><button type="button" class="link" data-word>Show word</button>`;
 }
 
-// You hear a question first only if you knew it the last time: a new or forgotten word is learned better with its text. And only
+// You hear a question first only if your last answer was right: a new or forgotten word is learned better with its text. Recalling
+// a forgotten word at the end of the round counts too. And only
 // when it can be read right now, so a card is never both hidden and silent.
 const canHide = (card, w, face) => listensFirst() && lastAnswer(w[card.dir]) > 0 && canReadNow(setting(face));
 let hidden = null;  // the card on the screen, while its question is hidden
@@ -205,13 +206,13 @@ swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); ans
 
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
 // closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
-// lands where that button was, or beside it. After “Show word”, the whole page does, because the card itself shows the answer. The times are those of the finger, because a slow phone may still be busy with the first tap.
+// lands where that button was, or beside it. After “Show word”, or a choice in the menu, the whole page does, because the card itself shows the answer. The times are those of the finger, because a slow phone may still be busy with the first tap.
 const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
 let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
 addEventListener('click', e => {
   const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
   const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
-  if ((underFinger.includes(on) || last.on?.matches('[data-word]')) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
+  if ((underFinger.includes(on) || last.on?.matches('[data-word], [data-read]') && !on?.matches('[data-read]')) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
   else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
 }, true);
 
@@ -224,6 +225,7 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
 // Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.
 addEventListener('keydown', e => {
   if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tabbed && e.target.closest('#read-aloud')) return;  // the arrows are not for the card there
   const act = {
     ' ': $('round').hidden ? () => { if (!$('next-round').hidden) another(); } : show,
     ArrowLeft: () => { if (round.card?.shown) answer(false); }, ArrowRight: () => { if (round.card?.shown) answer(true); },

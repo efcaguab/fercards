@@ -24,16 +24,20 @@ export function read(how) {
 // have no voices yet when the app opens. So what could not be read at the start is kept
 // in `early`, and read when the voices arrive or at the first tap or key. If there is
 // nothing to read then, an empty text does, so that later cards can speak by themselves.
-let tapped = false, early = null;
+// That empty text may stop music too, so it is only for someone who has something to read: see needVoice().
+let tapped = false, early = null, needed = () => true;
+export const needVoice = fn => { needed = fn; };
 let voicesChanged = () => {};
 export const onVoices = fn => { voicesChanged = fn; };
 synth?.addEventListener?.('voiceschanged', () => { voicesChanged(); if (!synth.speaking) early?.(); });
-for (const first of ['click', 'keydown']) window.addEventListener(first, () => {
+for (const kind of ['click', 'keydown']) window.addEventListener(kind, function first() {
   tapped = true;
+  if (synth && !needed()) return;  // a later tap does it, once a deck is read aloud
+  window.removeEventListener(kind, first);
   if (!synth || synth.speaking) return;
   early?.();
   if (readsByItself() && !synth.speaking && !synth.pending) synth.speak(new SpeechSynthesisUtterance(''));  // also when there is no voice for what was waiting
-}, { once: true });
+});
 
 // "(na)psat" is read as one word. "už (už ne)" and "no..." are read with a pause.
 export const spoken = text => text.replace(/(\p{L})\((\p{L}+)\)|\((\p{L}+)\)(?=\p{L})/gu, '$1$2$3')

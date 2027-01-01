@@ -13,3 +13,6 @@ export const setting = (name, deck = store.deck()) => deck?.settings[name]?.valu
 // The directions that are asked. The other one, if any, keeps its answers and waits until it is switched on again.
 export const asked = deck => DIRECTIONS.includes(setting('directions', deck)) ? [setting('directions', deck)] : DIRECTIONS;
 export const cardsADay = deck => setting('cardsADay', deck);
+
+// Whether a side of any deck is read aloud. How that goes on this device is one choice for all decks, see speech.js.
+export const anyAloud = () => store.list().some(deck => setting('front', deck) || setting('back', deck));

@@ -1,7 +1,8 @@
 // Starts the app, and switches between the screens. What is on a screen is in the folder screens.
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { read, reading, stop } from './speech.js';
+import { needVoice, read, reading, stop } from './speech.js';
+import { anyAloud } from './settings.js';
 import { openEditor } from './screens/form.js';
 import { $, click, NOT_STORED, toast } from './screens/shared.js';
 import * as decks from './screens/decks.js';
@@ -12,6 +13,7 @@ import * as settingsScreen from './screens/settings.js';
 
 const screens = { review, words, history, settings: settingsScreen };
 let open = 'review';
+needVoice(anyAloud);
 
 function draw() {
   if (!store.deck() && open !== 'settings') open = 'review';  // the others are about a deck

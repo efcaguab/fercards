@@ -301,6 +301,6 @@ test('from the first tap on, the sound and the voice ask to leave music from oth
   for (let i = 0; i < 4; i++) await phone.answer(true);
   await phone.heardAfterSound();
   const asked = await phone.page.evaluate(() => window.asked);
-  assert(asked.length > 2);
+  assert(asked.length > 1, `${asked.length}`);  // the sound and the voice
   assert.deepEqual([...new Set(asked)], ['ambient']);
 });

@@ -20,6 +20,7 @@ async function listening(t, words = one, options) {
   return phone;
 }
 // The first card after opening the app shows its text, so this puts another one before it.
+const englishFirst = { f: later, r: answered({ '2026-12-10': true }) };
 const two = (more = hrad) => [word('first', 'první', 'first', { f: answered({ '2026-12-10': true }), r: later }), word('a', 'ten hrad', 'castle', more)];
 async function second(t, more, options) {
   const phone = await listening(t, two(more), options);
@@ -44,12 +45,16 @@ test('at first a device only reads aloud. The choice is kept, and the same in ev
   assert.equal(await phone.reading(), 'Listen first');
 });
 
-test('the choice is only there in a deck that is read aloud', async t => {
+test('the choice is only there when a deck is read aloud, and otherwise the voice isn’t used', async t => {
   for (const computer of [false, true]) {
     const it = await device(t, { computer, date: DATE, words: two() }), there = async () => /Listen first/.test(await it.menu());
     assert(await there());
     await it.readAloud('front');
     assert(!await there());
+    await it.reopen();
+    await it.tapCard();
+    await it.key('Shift');
+    assert.equal(await it.page.evaluate(() => window.spoke), 0, 'also not for an empty text, because that could stop music');
     await it.readAloud('back', 'Czech');
     assert(await there());
   }
@@ -258,4 +263,70 @@ test('an iPhone also reads a later card when the first one has no voice', async 
   await phone.drag(150);
   await eventually(() => phone.isHidden(), true);
   assert.deepEqual(await phone.heardAfterSound(), ['castle']);
+});
+
+test('a device on which reading was switched off before there was a third choice stays silent', async t => {
+  const phone = await device(t, { date: DATE, words: two() });
+  await phone.page.evaluate(() => localStorage.setItem('fercards-read', 'speaker'));
+  await phone.reopen();
+  assert.equal(await phone.reading(), 'Off');
+  await phone.tapCard();
+  assert.equal(await phone.page.evaluate(() => window.spoke), 0);
+});
+
+test('from Off to Listen first, an iPhone can read the next card after a swipe', async t => {
+  const phone = await device(t, { date: DATE, iphone: true, words: [word('first', 'první', 'first', englishFirst), word('a', 'ten hrad', 'castle', hrad)] });
+  await phone.chooseReading('Off');
+  await phone.reopen();
+  await phone.chooseReading('Listen first');
+  await phone.drag(150);
+  await eventually(() => phone.isHidden(), true);
+  assert.equal((await phone.heardAfterSound()).at(-1), 'ten hrad');
+});
+
+test('a choice stops the voice, and the same choice again does nothing', async t => {
+  const phone = await second(t);
+  await phone.press('Hear the Czech');
+  const stopped = () => phone.page.evaluate(() => window.last.stopped);
+  await phone.chooseReading('Listen first');
+  assert.equal(await stopped(), false);
+  assert(await phone.isHidden());
+  await phone.chooseReading('Off');
+  assert.equal(await stopped(), true);
+});
+
+test('a double tap on a choice doesn’t show the answer behind the menu', async t => {
+  const phone = await second(t);
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:05+01:00'));
+  await phone.press('Menu');
+  const { x, y, width, height } = await phone.button('Off').boundingBox();
+  for (let i = 0; i < 2; i++) await phone.page.touchscreen.tap(x + width / 2, y + height / 2);
+  assert(!await phone.menuIsOpen());
+  const { question, answer } = await phone.card();
+  assert.deepEqual([question, answer], ['ten hrad', null]);
+});
+
+test('on a computer, the arrow keys on the choice don’t answer, and it stays in sight with many decks', async t => {
+  const computer = await device(t, { computer: true, date: DATE, words: two(), viewport: { width: 800, height: 600 } });
+  for (const name of ['One', 'Two', 'Three']) await computer.newDeck(name);
+  const { x, width } = await computer.button('Listen first').boundingBox();
+  assert(x + width <= 800, `${x + width}`);
+  await computer.openDeck('Czech');
+  await computer.tapCard();
+  const before = await computer.card();
+  for (let i = 0; i < 40 && !await computer.button('On').last().evaluate(el => el === document.activeElement); i++) await computer.key('Tab');
+  await computer.key('ArrowRight');
+  assert.deepEqual(await computer.card(), before);
+});
+
+test('on an iPhone without a deck at first, a deck that comes later is read, also after a swipe', async t => {
+  const phone = await device(t, { date: DATE, iphone: true });
+  await phone.press('New deck');
+  await phone.press('Close');
+  await phone.importFile(deckFile({ id: 'czech', settings: { front: { value: 'cs', at: 1 } }, cards: [card('first', 'první', 'first', englishFirst), card('a', 'ten hrad', 'castle', hrad)] }));
+  await phone.go('Review');
+  assert.equal((await phone.card()).question, 'first');
+  assert.deepEqual(await phone.heard(), []);
+  await phone.drag(150);
+  await eventually(() => phone.heard(), ['ten hrad']);
 });

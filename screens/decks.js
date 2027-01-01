@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { readFile } from '../import.js';
 import { left } from '../round.js';
-import { setting } from '../settings.js';
+import { anyAloud, setting } from '../settings.js';
 import { canSpeak } from '../speech.js';
 import { $, click, count, esc, NOT_STORED, save, toast } from './shared.js';
 
@@ -22,8 +22,8 @@ export function draw() {
   });
   if (buttons.some((b, i) => b !== $('decks').children[i]) || buttons.length < old.size) $('decks').replaceChildren(...buttons);
   for (const button of document.querySelectorAll('nav [data-needs-deck]')) button.hidden = !open;
-  // Only in a deck that is read aloud, together with the line above it.
-  if (!canSpeak || !setting('front') && !setting('back')) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;
+  // Only when a deck is read aloud, together with the line above it.
+  if (!canSpeak || !anyAloud()) $('read-aloud').hidden = $('read-aloud').previousElementSibling.hidden = true;
 }
 
 // When the sync has stopped, the button of the menu has a dot, and there is a line under Settings.

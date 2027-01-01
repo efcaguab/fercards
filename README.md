@@ -56,13 +56,13 @@ Tap the card to show the answer. Swipe it right if you knew it, or left if you f
 
 ## Reading aloud
 
-A side with a language is read as soon as it shows. “Read aloud” in the menu has three choices: Off, On, which is the normal one, and Listen first. With Off, only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The choice is for one device and all its decks, so it doesn't sync. It isn't there in a deck that isn't read aloud.
+A side with a language is read as soon as it shows. “Read aloud” in the menu has three choices: Off, On, which is the normal one, and Listen first. With Off, only a tap on the speaker reads it. That is for music: an iPhone stops music from other apps when it reads a word, and the app can't change that. The choice is for one device and all its decks, so it doesn't sync. It is only there when a deck is read aloud.
 
 ## Listen first
 
 With “Listen first”, under “Read aloud” in the menu, you hear a question that is read aloud before you see it, to practise understanding by ear. The card is one face with a speaker then. A tap shows the word and its answer together, and “Show word” shows only the word. The colour of its gender waits too, because it would help.
 
-Only a word that you knew the last time is hidden. A new or forgotten one shows its text, because that makes it easier to learn. The text also shows when the word can't be read at that moment: without a voice, when the voice fails or doesn't start within two seconds, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode. While a word is hidden, it is read again when you come back to its card.
+Only a word that you knew the last time is hidden. A new one, and a forgotten one that comes back in the same round, shows its text, because that makes it easier to learn. Once you have recalled the forgotten word, it is hidden again the next time. The text also shows when the word can't be read at that moment: without a voice, when the voice fails or doesn't start within two seconds, and on the first card after the app opens, because a browser may stay silent until the first tap. The app can't know that a phone is in silent mode. While a word is hidden, it is read again when you come back to its card.
 
 Knowing a word by ear counts the same as knowing it by sight.
 
