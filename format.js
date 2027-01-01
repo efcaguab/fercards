@@ -20,8 +20,9 @@ export const same = (a, b) => JSON.stringify(a, inOrder) === JSON.stringify(b, i
 const okAnswer = a => Array.isArray(a) && Number.isInteger(a[0]) && [0, 1, 2].includes(a[1]);
 const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));
 const okArchived = a => a === undefined || (typeof a?.value === 'boolean' && Number.isFinite(a.at));
+const okOrder = n => n === undefined || Number.isFinite(n);
 const okCard = c => typeof c?.id === 'string' && Number.isFinite(c.changed) &&
-  (c.deleted || (typeof c.front === 'string' && typeof c.back === 'string' && okState(c.f) && okState(c.r) && okArchived(c.archived)));
+  (c.deleted || (typeof c.front === 'string' && typeof c.back === 'string' && okState(c.f) && okState(c.r) && okArchived(c.archived) && okOrder(c.order)));
 // A later version may have settings that this one doesn't know. Those are kept.
 const KINDS = { name: 'string', front: 'string', back: 'string', directions: 'string', cardsADay: 'number', deleted: 'boolean' };
 const okSettings = s => s && typeof s === 'object' && !Array.isArray(s) &&

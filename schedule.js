@@ -123,8 +123,11 @@ export function available(words, day, asked = DIRECTIONS) {
   const state = c => words.get(c.id)[c.dir];
   const mochi = c => words.get(c.id).from === 'mochi';
   due.sort((a, b) => state(a).d - state(b).d || order(a) - order(b));
-  // Your own new words come first, then the Mochi ones. Both directions are mixed.
-  fresh.sort((a, b) => mochi(a) - mochi(b) || order(a) - order(b));
+  // Your own new words come first, then the Mochi ones, and last the ones with a place in a word list, in that order.
+  // Both directions are mixed.
+  const place = c => words.get(c.id).order ?? -Infinity;
+  const inList = (a, b) => place(a) === place(b) ? 0 : place(a) - place(b);
+  fresh.sort((a, b) => inList(a, b) || mochi(a) - mochi(b) || order(a) - order(b));
   return { due, fresh };
 }
 

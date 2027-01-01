@@ -46,6 +46,23 @@ test('a file with decks brings their settings and cards, and the newest choice a
   assert.deepEqual(saved.find(d => d.id === 'czech').settings.later, settings.later, 'a setting from a later version is kept');
 });
 
+test('a word list in a file keeps its order, also after a change and in a saved file', async t => {
+  const list = ['uno', 'dos', 'tres', 'cuatro', 'cinco'].map((front, i) => newCard(`n${i}`, front, `number ${i + 1}`, { order: i + 1 }));
+  const phone = await device(t);
+  assert.equal(await phone.importFile(deckFile({ id: 'spanish', settings: { name: { value: 'Spanish', at: 1 }, directions: { value: 'f', at: 1 } }, cards: list })), '5 cards added.');
+  await phone.go('Cards');
+  await phone.openWord('uno');
+  await phone.fill({ note: 'masculine' });
+  await phone.inForm('Save');
+  await phone.reopen();
+  const asked = [];
+  for (const _ of list) { asked.push((await phone.card()).question); await phone.answer(true); }
+  assert.deepEqual(asked, ['uno', 'dos', 'tres', 'cuatro', 'cinco']);
+  const [{ cards }] = JSON.parse((await phone.saveFile()).text).decks;
+  assert.deepEqual(cards.map(c => [c.front, c.order]).sort(([, a], [, b]) => a - b), list.map(c => [c.front, c.order]));
+  assert.equal(await phone.importFile(deckFile({ id: 'broken', settings: {}, cards: [{ ...list[0], order: 'first' }] })), 'This Fercards file is damaged.');
+});
+
 test('on a phone, saving opens the share sheet', async t => {
   const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => {
     navigator.canShare = () => true;
