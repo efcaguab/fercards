@@ -128,6 +128,7 @@ test('a new word starts with its front, unless you only practise the other direc
   const old = new Learner(word('a', '', ''));
   old.answer('a r', true, TODAY - 1);
   assert.deepEqual(old.round(TODAY), ['a f']);
+  assert.equal(learner.round(TODAY, { onScreen: 'w5 r' })[0], 'w5 r', 'a card that is on the screen stays');
 });
 
 test('after a break the day goes on with the cards that were left, and the forgotten ones last', () => {

@@ -212,13 +212,15 @@ swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); ans
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
 // closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
 // lands where that button was, or beside it. After “Show word”, or a choice in the menu, the whole page does, because the card itself shows the answer. The times are those of the finger, because a slow phone may still be busy with the first tap.
+// On a phone, Undo comes up where the left end of “Didn’t know” was. Someone who taps that place again wants to see the next answer, so Undo ignores it for longer.
 const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
-let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
+let last = { at: -Infinity, x: 0, y: 0, box: new DOMRect() };  // the last tap that wasn't ignored
 addEventListener('click', e => {
   const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
   const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
   if ((underFinger.includes(on) || last.on?.matches('[data-word], [data-read]') && !on?.matches('[data-read]')) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
-  else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
+  else if (on?.id === 'undo' && ['forgot', 'knew'].includes(last.on?.id) && at - last.at < 1500 && Math.hypot(x - last.x, y - last.y) < BESIDE) e.stopPropagation();
+  else last = { on, at, x, y, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
 }, true);
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.

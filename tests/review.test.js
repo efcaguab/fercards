@@ -220,6 +220,22 @@ test('a double tap next to a window only closes it', async t => {
   }
 });
 
+test('on a phone, a second tap at the left end of “Didn’t know” doesn’t undo the answer, and a later one does', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));
+  await phone.tapCard();
+  await phone.wait(.4);
+  const { x, y, height } = await phone.button('Didn’t know').boundingBox(), tap = () => phone.page.touchscreen.tap(x + 30, y + height / 2);
+  await tap();
+  await eventually(() => phone.answers(), { [name]: [false] });
+  await phone.wait(.7);
+  await tap();
+  assert.deepEqual(await phone.answers(), { [name]: [false] });
+  await phone.wait(1);
+  await tap();
+  await eventually(() => phone.answers(), {});
+});
+
 test('a double tap on “Knew it” counts once, and so do quick keys', async t => {
   for (const [computer, twice] of [
     [false, async (device, { x, y }) => { for (let i = 0; i < 2; i++) await device.page.touchscreen.tap(x + 20, y + 20); }],

@@ -109,14 +109,16 @@ function shuffleKey(text) {
 }
 
 // All cards that can be reviewed now: { due: [...], fresh: [...] }, each card { id, dir }.
-// `asked` has the directions that you practise, see settings.js.
-export function available(words, day, asked = DIRECTIONS) {
+// `asked` has the directions that you practise, see settings.js, and `current` is the card on the screen, see makeRound.
+export function available(words, day, asked = DIRECTIONS, current = null) {
   const due = [], fresh = [];
   for (const [id, w] of words) {
     if (isArchived(w)) continue;
     for (const dir of asked) {
       // Nobody can come up with a word that they have never seen, so a new word starts with its front as the question.
-      if (!seen(w[dir])) { if (dir === 'f' || !isNew(w) || !asked.includes('f')) fresh.push({ id, dir }); }
+      // The card on the screen stays, such as after Undo when the directions were changed meanwhile.
+      const waits = dir === 'r' && isNew(w) && asked.includes('f') && !(id === current?.id && dir === current.dir);
+      if (!seen(w[dir])) { if (!waits) fresh.push({ id, dir }); }
       else if (w[dir].d <= day) due.push({ id, dir });
     }
   }
@@ -155,7 +157,7 @@ export function answeredOn(words, day) {
 //   current  the card on the screen, which stays first if it can still be reviewed, also when the round is full
 //   asked    the directions that you practise. Today's answers in the other one still count
 export function makeRound(words, day, { size, earlier = new Set(), current = null, asked = DIRECTIONS }) {
-  const { due, fresh } = available(words, day, asked);
+  const { due, fresh } = available(words, day, asked, current);
   const answered = answeredOn(words, day), inRound = answered.filter(c => !earlier.has(cardKey(c.id, c.dir)));
   const missed = answered.filter(c => c.again && asked.includes(c.dir) && !isArchived(words.get(c.id))).sort((a, b) => a.at - b.at);
   const isCurrent = c => c.id === current?.id && c.dir === current.dir;
