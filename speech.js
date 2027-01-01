@@ -31,8 +31,8 @@ let voicesChanged = () => {};
 export const onVoices = fn => { voicesChanged = fn; };
 synth?.addEventListener?.('voiceschanged', () => { voicesChanged(); if (!synth.speaking) early?.(); });
 for (const kind of ['click', 'keydown']) window.addEventListener(kind, function first() {
-  tapped = true;
   if (synth && !needed()) return;  // a later tap does it, once a deck is read aloud
+  tapped = true;
   window.removeEventListener(kind, first);
   if (!synth || synth.speaking) return;
   early?.();

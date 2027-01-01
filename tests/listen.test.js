@@ -330,3 +330,27 @@ test('on an iPhone without a deck at first, a deck that comes later is read, als
   await phone.drag(150);
   await eventually(() => phone.heard(), ['ten hrad']);
 });
+
+test('on an iPhone, a deck that is read aloud and comes by sync after the first tap is read at the next one', async t => {
+  const github = new GitHub(), cards = [card('a', 'ten hrad', 'castle', hrad)];
+  github.files['decks/animals.json'] = deckFile({ id: 'animals', settings: { name: { value: 'Animals', at: 1 } }, cards: [] });
+  const phone = await device(t, { date: DATE, github, iphone: true });
+  await phone.connect();
+  await phone.go('Review');
+  github.files['decks/animals.json'] = deckFile({ id: 'animals', settings: { name: { value: 'Animals', at: 1 }, front: { value: 'cs', at: 1 } }, cards });
+  await phone.comeBack();
+  await eventually(async () => (await phone.card())?.question, 'ten hrad');
+  assert.deepEqual(await phone.heard(), []);
+  await phone.press('Menu');
+  await eventually(() => phone.heard(), ['ten hrad']);
+});
+
+test('on a computer with many decks, a tab that gets the focus is in sight', async t => {
+  const computer = await device(t, { computer: true, date: DATE, words: two(), viewport: { width: 800, height: 600 } });
+  for (let i = 0; i < 6; i++) await computer.newDeck(`Deck ${i}`);
+  for (let i = 0; i < 40 && !await computer.button('History').evaluate(el => el === document.activeElement); i++) await computer.key('Tab');
+  assert(await computer.button('History').evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(x + width - 2, y + height / 2));
+  }));
+});
