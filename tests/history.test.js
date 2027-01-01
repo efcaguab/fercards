@@ -11,8 +11,14 @@ test('History counts the reviews of both directions, and how many you remembered
     word('c', 'tři', 'three', { r: answered({ '2026-12-14': false, '2027-01-02': true }) }),
   ] });
   await phone.go('History');
-  assert.deepEqual(await phone.numbers(), { 'reviews today': '2', 'last 30 days': '5', remembered: '80%' });
+  assert.deepEqual(await phone.numbers(), { today: '2', 'last 30 days': '5', remembered: '80%' });
   assert.equal(await phone.page.locator('#calendar').getAttribute('aria-label'), 'Since December: 6 reviews on 4 days.');
+});
+
+test('History begins with how well you know your cards, then everything about reviews', async t => {
+  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: nouns(2) });
+  await phone.go('History');
+  assert.match(await phone.text(), /Cards\s+0 well known[^]+Reviews\s+today\s+0[^]+January 2027/);
 });
 
 test('the calendar shows six months, with a row for each week, and darker for more reviews', async t => {
@@ -49,6 +55,7 @@ test('touching a day in the calendar says how many reviews it had', async t => {
   const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: busyWeek, viewport: { width: 320, height: 380 } });
   await phone.go('History');
   assert.equal(await phone.chosenDay(), '');
+  await phone.page.locator('#history').evaluate(screen => screen.scrollTo(0, screen.scrollHeight));
   const [x, y] = await phone.whereIs('13 Jan'), monday = await phone.whereIs('11 Jan'), december = await phone.whereIs('2 Dec');
   await phone.finger('touchStart', x, y);
   assert.equal(await phone.chosenDay(), 'Wed 13 Jan: 2');
@@ -63,14 +70,30 @@ test('touching a day in the calendar says how many reviews it had', async t => {
   await phone.tap(phone.page.locator('#history-deck'));
   assert.equal(await phone.chosenDay(), '');
 
-  await phone.drag(0, { from: '#calendar', dy: -100 });
+  const toEnd = () => phone.page.locator('#history').evaluate(screen => { screen.scrollTo(0, screen.scrollHeight); return screen.scrollTop; });
+  const end = await toEnd();
+  await phone.drag(0, { from: '#calendar', dy: 100 });
   assert.equal(await phone.chosenDay(), '', 'not after scrolling');
-  assert(await phone.page.locator('#history').evaluate(screen => screen.scrollTop) > 0, 'which works from the calendar too');
+  assert(await phone.page.locator('#history').evaluate(screen => screen.scrollTop) < end, 'which works from the calendar too');
+  await toEnd();
 
   await phone.spread({ from: '#calendar' });
   assert(await phone.zoom() > 1.5, 'and so does zooming in');
   await phone.drag(-100, { from: '#calendar' });
   assert.equal(await phone.chosenDay(), '', 'then a finger moves the page');
+});
+
+test('that number is in sight on a phone held sideways', async t => {
+  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: [...busyWeek, word('b', 'dva', 'two', { f: answered({ '2026-08-03': true }) })], viewport: { width: 667, height: 375 } });
+  await phone.go('History');
+  await phone.page.locator('#history').evaluate(screen => screen.scrollTo(0, screen.scrollHeight));
+  await phone.finger('touchStart', ...await phone.whereIs('13 Jan'));
+  await phone.finger('touchEnd');
+  assert.equal(await phone.chosenDay(), 'Wed 13 Jan: 2');
+  assert(await phone.page.locator('#calendar-day').evaluate(el => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, top + 1) === el && document.elementFromPoint(left + width / 2, top + height - 1) === el;
+  }), 'nothing covers it');
 });
 
 test('on a computer, the mouse does that without a click', async t => {

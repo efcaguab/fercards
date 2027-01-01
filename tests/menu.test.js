@@ -10,7 +10,7 @@ test('on a phone, every screen has a menu button, which stays in sight', async t
   assert.match(await phone.text(), /Make your first deck/);
   assert(await phone.sees('Menu'));
   await phone.importFile(JSON.stringify({ app: 'fercards', words: nouns(40) }));
-  for (const [screen, text] of [['Cards', /40 cards/], ['History', /reviews today/], ['Settings', /Save backup/], ['Review', /1 of 20/]]) {
+  for (const [screen, text] of [['Cards', /40 cards/], ['History', /remembered/], ['Settings', /Save backup/], ['Review', /1 of 20/]]) {
     await phone.go(screen);
     assert.match(await phone.text(), text);
     assert.equal(await phone.openScreen(), screen, 'the menu marks the screen that is open');

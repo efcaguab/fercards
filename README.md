@@ -82,7 +82,7 @@ The Cards screen shows only the words that are asked. When some are archived, a 
 
 ## History
 
-The calendar has the last six months, each with its name and a row for every week. A darker day had more reviews: fewer than 15, fewer than 40, or more. Days that are still to come are dots. Touch a day to see its number, or rest the mouse on it. A newer deck begins with the month of its first review.
+How well you know your cards comes first, and below it everything about your reviews: the numbers, and a calendar. It has the last six months, each with its name and a row for every week. A darker day had more reviews: fewer than 15, fewer than 40, or more. Days that are still to come are dots. Touch a day to see its number, or rest the mouse on it. A newer deck begins with the month of its first review.
 
 ## The voice
 

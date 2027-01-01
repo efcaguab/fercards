@@ -54,7 +54,7 @@ export function draw() {
   $('history-deck').textContent = setting('name');
   // The second and the third number are both about the last 30 days.
   $('numbers').innerHTML = [
-    [perDay.get(day) ?? 0, 'reviews today'],
+    [perDay.get(day) ?? 0, 'today'],
     [recent, 'last 30 days'],
     [recent ? `${Math.round(100 * recentKnown / recent)}%` : '–', 'remembered'],
   ].map(([n, label]) => `<div><dt>${label}</dt><dd>${n}</dd></div>`).join('');

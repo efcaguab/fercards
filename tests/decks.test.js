@@ -110,14 +110,14 @@ test('each deck has its own cards, round, list, history and settings', async t =
   assert.match(await phone.text(), /Capitals: 3 cards/);
   await phone.go('History');
   assert.match(await phone.text(), /Capitals/);
-  assert.equal((await phone.numbers())['reviews today'], '1');
+  assert.equal((await phone.numbers()).today, '1');
 
   await phone.openDeck('Czech');
   assert.equal(await phone.position(), '1 of 6');
   assert(await phone.button('Undo').isDisabled(), 'Undo doesn’t go across decks');
   assert.equal((await phone.card()).deck, 'Czech');
   await phone.go('History');
-  assert.equal((await phone.numbers())['reviews today'], '0');
+  assert.equal((await phone.numbers()).today, '0');
   assert.equal(await phone.chosenCardsADay(), '20');
   assert.equal(await phone.practised(), 'Both directions');
   await phone.openDeck('Capitals');
