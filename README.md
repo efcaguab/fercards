@@ -80,6 +80,10 @@ The Cards screen shows only the words that are asked. When some are archived, a 
 
 “Most missed”, in the list of cards, puts the words first that may need a sentence or a better note. It counts how often you forgot a word in its last 10 answers in each direction that you practise, and every answer counts, also a second one on the same day. Older answers don’t count, so a word that you have learned since moves down by itself.
 
+## History
+
+The calendar has the last six months, each with its name and a row for every week. A darker day had more reviews: fewer than 15, fewer than 40, or more. Days that are still to come are dots. Touch a day to see its number, or rest the mouse on it. A newer deck begins with the month of its first review.
+
 ## The voice
 
 On the Settings screen you choose a language for the front and one for the back, or none. A side with a language is read aloud as soon as it shows, and its speaker button repeats that. An iPhone stays silent until the first tap after the app opens, so the question on the first card is read at that tap. The voice comes with the phone or computer, so it differs between devices. Voices that work through the internet are not used. Without a voice for the language the app stays silent, and the speaker button says so.
