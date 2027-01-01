@@ -45,7 +45,7 @@ test('the number of cards left, the list, the form and History are about the dir
   await computer.practise('Back to front');
   assert.equal(await computer.left(), 2);
   await computer.go('Cards');
-  assert.deepEqual((await computer.rows()).map(row => row.when), ['Due now', 'New']);
+  assert.deepEqual((await computer.rows()).map(row => row.when), ['Due 3 weeks ago', 'New']);
   await computer.sort('Most missed');
   assert.deepEqual((await computer.rows()).map(row => row.when), ['Missed 0 of the last 3', 'New']);
   await computer.openWord('ano');
