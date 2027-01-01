@@ -14,13 +14,13 @@ export function openEditor(id) {
   stop();
   const w = editing = store.get(id) ?? null;
   deck = store.deck().id;
-  $('editor-title').textContent = w ? isArchived(w) ? 'Archived card' : 'Edit card' : `Add to ${setting('name')}`;
+  $('editor-title').textContent = w ? 'Edit card' : `Add to ${setting('name')}`;
   for (const side of ['front', 'back']) $(side).lang = setting(side);
   for (const side of SIDES) $(side).value = w?.[side] ?? '';
   before = inForm();
   $('rare').hidden = !w;
   $('save').textContent = w ? 'Save' : 'Add';
-  $('archive').lastElementChild.textContent = w && isArchived(w) ? 'Unarchive' : 'Archive';
+  $('archive').lastElementChild.textContent = w && isArchived(w) ? 'Ask again' : 'Don’t ask again';
   $('form-hint').textContent = '';
   $('card-history').innerHTML = !w || !DIRECTIONS.some(dir => seen(w[dir])) ? '' : DIRECTIONS.map(dir => {
     const s = w[dir];
@@ -104,7 +104,7 @@ function archiveWord() {
   close();
   if (isChanged) save(store.edit(word, text));
   save(store.archive(word, value));
-  toast(value ? `Archived “${text.front}”` : `Unarchived “${text.front}”`, () => save(store.archive(word, !value)));
+  toast(value ? `“${text.front}” won’t be asked again` : `“${text.front}” will be asked again`, () => save(store.archive(word, !value)));
 }
 
 function deleteWord() {

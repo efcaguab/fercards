@@ -42,16 +42,16 @@ export function draw() {
   if (total === all.length) archive = total > 0; else if (!total) archive = false;  // with only one kind there is nothing to choose
   const found = all.filter(w => !q || plain(`${w.front}\n${w.back}\n${w.note ?? ''}`).includes(q));
   const list = found.filter(w => isArchived(w) === archive).sort(archive ? lastArchived : ORDERS[sort]), others = found.length - list.length;
-  const kind = archive ? `${total} archived` : count(all.length - total, 'card');
+  const kind = archive ? `${total} no longer asked` : count(all.length - total, 'card');
   $('words-count').textContent = q && !list.length ? 'No matches' : `${store.list().length > 1 && !archive ? `${setting('name')}: ` : ''}${q ? `${list.length} of ` : ''}${kind}`;
   $('sort').hidden = archive;
   $('see-cards').hidden = !archive || total === all.length;
   $('see-archived').hidden = archive || !others;
-  $('see-archived').textContent = `${others} archived`;
+  $('see-archived').textContent = `${others} no longer asked`;
   $('rows').innerHTML = list.map(w => {
     const when = archive ? '' : `<span class="when">${lastDay(w) < 0 ? 'New' : (ABOUT[sort] ?? ABOUT.due)(w)}</span>`;
     return `<li><button type="button" data-id="${esc(w.id)}"><strong lang="${esc(language)}">${esc(w.front)}</strong>${archive ? '' : '<em>Edit</em>'}
-      <span>${esc(w.back.replace(/\n/g, '; '))}${w.note ? ` · ${esc(w.note)}` : ''}</span>${when}</button>${archive ? `<button type="button" class="unarchive" data-unarchive="${esc(w.id)}" aria-label="Unarchive ${esc(w.front)}">Unarchive</button>` : ''}</li>`;
+      <span>${esc(w.back.replace(/\n/g, '; '))}${w.note ? ` · ${esc(w.note)}` : ''}</span>${when}</button>${archive ? `<button type="button" class="unarchive" data-unarchive="${esc(w.id)}" aria-label="Ask again: ${esc(w.front)}">Ask again</button>` : ''}</li>`;
   }).join('');
 }
 
@@ -72,7 +72,7 @@ function unarchive(id) {
   $('search').blur();  // a keyboard would cover the message
   const w = store.get(id), buttons = () => [...$('rows').querySelectorAll('.unarchive')], at = buttons().findIndex(b => b.dataset.unarchive === id);
   save(store.archive(w, false));
-  toast(`Unarchived “${w.front}”`, () => save(store.archive(w, true)));
+  toast(`“${w.front}” will be asked again`, () => save(store.archive(w, true)));
   focusOn(buttons()[at] ?? buttons().at(-1));  // the next word
 }
 

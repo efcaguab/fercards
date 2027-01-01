@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
-import { answered, nouns, word } from './helpers/words.js';
+import { answered, bothWays, nouns, word } from './helpers/words.js';
 import { zip } from './helpers/zip.js';
 
 const mochi = (...lines) => zip(Object.fromEntries(lines.map((line, i) => [`Deck/id${i} - x.md`, line.replace('|', '\n---\n')])));
@@ -38,7 +38,7 @@ test('the Czech side has the colour and the name of its gender, and a sentence h
 });
 
 test('the note shows with the English and the gender with the Czech, so they don’t help with a question on the other side', async t => {
-  const phone = await device(t, { words: nouns(8, { note: 'formal' }) }), directions = new Set();
+  const phone = await device(t, { words: bothWays(8, { note: 'formal' }) }), directions = new Set();
   for (let card; card = await phone.card(); await phone.answer(true)) {
     directions.add(card.direction);
     assert.deepEqual([card.note, await phone.gender() !== ''], card.direction === 'English → Czech' ? ['formal', false] : ['', true]);
@@ -55,7 +55,7 @@ test('the card says how its last answer was', async t => {
     word('c', 'malý', 'small', { f: answered({ '2027-01-09': false }), r: answered({ '2027-01-09': false }) }),
   ] }), last = {};
   for (let card; card = await phone.card(); await phone.answer(card.name[0] !== 'a' || card.last !== 'New')) (last[card.name[0]] ??= []).push(card.last);
-  assert.deepEqual(last, { a: ['New', 'Forgot today'], b: ['Knew it 9 days ago'], c: ['Forgot yesterday'] });
+  assert.deepEqual(last, { a: ['New', 'Didn’t know today'], b: ['Knew it 9 days ago'], c: ['Didn’t know yesterday'] });
 });
 
 test('a word can be corrected or deleted from its card', async t => {
@@ -90,7 +90,8 @@ test('everything fits on a small phone, also with long texts', async t => {
   };
   await inside('Menu', 'Edit', 'Undo', 'Show answer');
   await phone.press('Show answer');
-  await inside('Menu', 'Edit', 'Undo', 'Forgot', 'Knew it');
+  await inside('Menu', 'Edit', 'Don’t ask again', 'Didn’t know', 'Knew it');
+  assert(!await phone.sees('Undo'), 'it makes room for the two answers');
 });
 
 // ---------- The round ----------
@@ -108,7 +109,7 @@ test('forgotten cards come back at the end of the round, until you know them', a
   }
   for (const [{ name }, position, knew] of [[first, 'Missed: 2 left', false], [second, 'Missed: 2 left', true], [first, 'Missed: 1 left', true]]) {
     const card = await phone.card();
-    assert.deepEqual([card.name, card.position, card.last], [name, position, 'Forgot today']);
+    assert.deepEqual([card.name, card.position, card.last], [name, position, 'Didn’t know today']);
     await phone.answer(knew);
   }
   assert.match(await phone.text(), /Done for today[^]*You knew 3 of 5/);
@@ -135,13 +136,13 @@ test('Undo takes back the last answers one by one, also after the end of the rou
     await phone.press('Undo');
     const card = await phone.card();
     assert.deepEqual([card.name, card.position], [name, position]);
-    assert(card.answer, 'its answer shows');
+    assert.equal(card.answer, null, 'it is covered, so Undo stays in its place');
   }
   assert(await phone.button('Undo').isDisabled());
   await eventually(() => phone.answers(), {});
 });
 
-test('on a computer the keys do the same: Space shows, ← forgot, → knew it, Z undoes', async t => {
+test('on a computer the keys do the same: Space shows, ← didn’t know, → knew it, Z undoes', async t => {
   const computer = await device(t, { computer: true, words: nouns(3) });
   await computer.go('Cards');
   await computer.go('Review');  // the button that was clicked must not take the keys
@@ -162,6 +163,7 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
   await computer.key('z');
   await eventually(() => computer.answers(), { [first.name]: [false] });
   assert.equal((await computer.card()).name, second.name);
+  await computer.key('Space');
   await computer.key('ArrowRight');
   await computer.press('Undo');
   await computer.key('Space');
@@ -179,7 +181,7 @@ test('on a computer the keys do the same: Space shows, ← forgot, → knew it, 
 test('the second half of a double tap on “Show answer” is no answer', async t => {
   const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
   await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));  // so that it doesn't matter how fast this computer is
-  for (const places of [[.25, .25], [.75, .75], [.5, .25], [.5, .75]]) {  // the second one is where “Forgot” comes, or “Knew it”
+  for (const places of [[.25, .25], [.75, .75], [.5, .25], [.5, .75]]) {  // the second one is where “Didn’t know” comes, or “Knew it”
     const { x, y, width, height } = await phone.button('Show answer').boundingBox();
     for (const part of places) await phone.page.touchscreen.tap(x + width * part, y + height / 2);
     const card = await phone.card();
@@ -206,9 +208,9 @@ test('a double tap next to a window only closes it', async t => {
   await phone.answer(true);
   const answers = await phone.answers();
   await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));
-  await phone.tapCard();
   const { name } = await phone.card();
-  for (const button of ['Forgot', 'Knew it', 'Undo']) {
+  for (const button of ['Undo', 'Didn’t know', 'Knew it']) {
+    if (button !== 'Undo' && await phone.sees('Show answer')) await phone.tapCard();
     const { x, y, width, height } = await phone.button(button).boundingBox();
     await phone.wait(.4);
     await phone.press('Edit');
@@ -216,6 +218,22 @@ test('a double tap next to a window only closes it', async t => {
     assert(!await phone.formIsOpen());
     assert.deepEqual([(await phone.card()).name, await phone.answers()], [name, answers], button);
   }
+});
+
+test('on a phone, a second tap at the left end of “Didn’t know” doesn’t undo the answer, and a later one does', async t => {
+  const phone = await device(t, { date: '2027-01-10T12:00+01:00', words: nouns(3) }), { name } = await phone.card();
+  await phone.page.clock.pauseAt(new Date('2027-01-10T12:01+01:00'));
+  await phone.tapCard();
+  await phone.wait(.4);
+  const { x, y, height } = await phone.button('Didn’t know').boundingBox(), tap = () => phone.page.touchscreen.tap(x + 30, y + height / 2);
+  await tap();
+  await eventually(() => phone.answers(), { [name]: [false] });
+  await phone.wait(.7);
+  await tap();
+  assert.deepEqual(await phone.answers(), { [name]: [false] });
+  await phone.wait(1);
+  await tap();
+  await eventually(() => phone.answers(), {});
 });
 
 test('a double tap on “Knew it” counts once, and so do quick keys', async t => {
@@ -257,11 +275,11 @@ test('Undo leaves a word alone that was deleted after its answer', async t => {
 // ---------- The day ----------
 
 test('a day is 20 cards, and a button gives 20 more', async t => {
-  const phone = await device(t, { words: nouns(45) }), cards = await phone.finish();
+  const phone = await device(t, { words: bothWays(45) }), cards = await phone.finish();
   assert.equal(cards.length, 20);
   assert.equal(new Set(cards.map(card => card.name.split(' ')[0])).size, 20, 'no word comes twice');
   assert.equal(new Set(cards.map(card => card.direction)).size, 2, 'both directions are asked');
-  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20\.\s+20 more cards/);
+  assert.match(await phone.text(), /Done for today[^]*You knew 20 of 20\. More tomorrow\.\s+20 more cards/);
   await phone.reopen();
   assert.match(await phone.text(), /Done for today/);
   assert(!await phone.sees('Undo'), 'after opening the app again, there is nothing to undo');
@@ -389,7 +407,7 @@ test('Undo just after midnight takes back the last answer, and the new day begin
   await phone.answer(true);
   await phone.tapCard();
   await phone.setDate('2027-01-11T00:10+01:00');
-  await phone.press('Undo');
+  await phone.key('z');
   await eventually(() => phone.answers(), { [first]: [true] });
   const { name, answer, position } = await phone.card();
   assert.deepEqual([answer, position], [null, '1 of 20']);

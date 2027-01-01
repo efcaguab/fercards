@@ -79,5 +79,5 @@ export function draw() {
   calendar.setAttribute('aria-label', `Since ${name(months[0])}: ${count(total, 'review')} on ${count(active, 'day')}.`);
   $('levels').innerHTML = Object.entries(levels).filter(([, n]) => n).map(([k, n]) => `<i class="${k}" style="flex:${n}"></i>`).join('');
   $('levels-text').innerHTML = [['known', 'well known'], ['learning', 'learning'], ['new', 'new']]
-    .map(([k, words]) => `<span><i class="${k}"></i>${levels[k]} ${words}</span>`).join('') + (archived ? `<span>${archived} archived</span>` : '');
+    .map(([k, words]) => `<span><i class="${k}"></i>${levels[k]} ${words}</span>`).join('') + (archived ? `<span>${archived} no longer asked</span>` : '');
 }

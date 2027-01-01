@@ -2,7 +2,7 @@
 // It shows how the round in round.js stands, and passes on what you do.
 import * as store from '../store.js';
 import * as round from '../round.js';
-import { isNew, lastAnswer } from '../schedule.js';
+import { answer as stateAfter, lastAnswer, seen, today } from '../schedule.js';
 import { canReadNow, canSpeak, listensFirst, readsByItself, speak, speakAfter, stop, waits } from '../speech.js';
 import { playKnew, soundLeft } from '../sound.js';
 import { genderOf, nameOf } from '../languages.js';
@@ -87,7 +87,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   else {
     $('reply').className = 'covered';
     $('reply').lang = 'en';
-    $('reply').innerHTML = tipsLeft() > 0 ? '<p>Swipe right if you knew it,<br>left if you forgot.</p>' : '';
+    $('reply').innerHTML = tipsLeft() > 0 ? '<p>Swipe right if you knew it,<br>left if you didn’t.</p>' : '';
   }
   // Read each side aloud once, as soon as it shows, unless this device only does that after a tap on the speaker. The question may still be waiting then, and goes first.
   const unread = (card.shown ? [question, reply] : [question]).filter(face => setting(face) && !card.read[face]).map(face => aloud(card, face));
@@ -99,8 +99,12 @@ function drawCard(card, { known, missed, left, canUndo }) {
       if (hidden === card && !card.read[question] && !$('review').hidden && !document.querySelector('dialog[open]')) showWord(card);
     }, soundLeft() + 2000);
   }
+  // The first time, the buttons say that the card comes back after either answer, and when.
+  const first = !seen(w[card.dir]), after = knew => first ? `Again ${from(stateAfter(w, card.dir, knew, today()).d)}` : '';
+  $('forgot').querySelector('small').textContent = after(false);
+  $('knew').querySelector('small').textContent = after(true);
   $('undo').disabled = !canUndo;
-  $('archive-card').hidden = !isNew(w);  // later on, it is in the window to edit the card
+  $('archive-card').hidden = !first;  // later on, it is only in the window to edit the card
   $('show').hidden = card.shown;
   $('forgot').hidden = $('knew').hidden = !card.shown;
 }
@@ -113,7 +117,8 @@ function drawBetween({ canUndo }) {
   if (none) parts.push('No cards yet.');
   if (answered) parts.push(`You knew ${knew} of ${answered}${store.list().length > 1 ? ` in ${setting('name')}` : ''}.`);
   const archived = !none && !more && next === Infinity;  // all of them
-  if (!none && !more) parts.push(archived ? 'All cards are archived.' : `Next cards ${from(next)}.`);
+  if (more && answered) parts.push('More tomorrow.');
+  if (!none && !more) parts.push(archived ? 'No cards are asked any more.' : `Next cards ${from(next)}.`);
   $('between-text').textContent = parts.join(' ');
   $('more').innerHTML = others.map(([d, n], i) => `<button type="button" class="more${i ? '' : ' main'}" data-deck="${esc(d.id)}"><span>${esc(setting('name', d))}</span><b>${count(n, 'card')}</b></button>`).join('');
   $('next-round').hidden = !more;
@@ -140,7 +145,7 @@ function answer(knew) {
   });
 }
 
-const ARCHIVED = 'Archived';
+const ARCHIVED = 'Won’t be asked again';
 
 // For a word that you know already. Undo brings it back.
 function archive() {
@@ -207,13 +212,15 @@ swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); ans
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
 // closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
 // lands where that button was, or beside it. After “Show word”, or a choice in the menu, the whole page does, because the card itself shows the answer. The times are those of the finger, because a slow phone may still be busy with the first tap.
+// On a phone, Undo comes up where the left end of “Didn’t know” was. Someone who taps that place again wants to see the next answer, so Undo ignores it for longer.
 const underFinger = ['forgot', 'knew', 'undo', 'archive-card', 'edit-card'].map($), BESIDE = 40;
-let last = { at: -Infinity, box: new DOMRect() };  // the last tap that wasn't ignored
+let last = { at: -Infinity, x: 0, y: 0, box: new DOMRect() };  // the last tap that wasn't ignored
 addEventListener('click', e => {
   const { clientX: x, clientY: y, timeStamp: at } = e, on = e.target.closest('button'), { left, right, top, bottom } = last.box;
   const near = x > left - BESIDE && x < right + BESIDE && y > top - BESIDE && y < bottom + BESIDE;
   if ((underFinger.includes(on) || last.on?.matches('[data-word], [data-read]') && !on?.matches('[data-read]')) && on !== last.on && at - last.at < 350 && near) e.stopPropagation();
-  else last = { on, at, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
+  else if (on?.id === 'undo' && ['forgot', 'knew'].includes(last.on?.id) && at - last.at < 1500 && Math.hypot(x - last.x, y - last.y) < BESIDE) e.stopPropagation();
+  else last = { on, at, x, y, box: on?.getBoundingClientRect() ?? new DOMRect(x, y) };
 }, true);
 
 // Whether the button with the focus was reached with Tab, and not with the mouse or because a window closed.
@@ -222,7 +229,7 @@ addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
 for (const event of ['pointerdown', 'click']) addEventListener(event, () => { tabbed = false; }, true);
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { tabbed = false; });
 
-// Space only ever shows the answer (or starts the next round), ← means forgot, → means knew it, Z undoes.
+// Space only ever shows the answer (or starts the next round), ← means you didn’t know, → means knew it, Z undoes.
 addEventListener('keydown', e => {
   if ($('review').hidden || document.querySelector('dialog[open]') || $('tabs').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tabbed && e.target.closest('#read-aloud')) return;  // the arrows are not for the card there

@@ -81,10 +81,11 @@ export function archive() {
   return store.archive(word, true);
 }
 
-// Brings the card back as it was. An answer that didn't show stays covered.
+// Brings the card back, covered. So Undo stays where it is, and can be pressed several times in a row.
 export function undo() {
   const [{ card: last, before, archived }] = undos.splice(undos.findLastIndex(canUndoNow), 1);
-  card = last;
+  const question = last.dir === 'f' ? 'front' : 'back';
+  card = { ...last, shown: false, read: { [question]: last.read[question] } };
   if (archived) return store.archive({ deck, id: card.id }, false);
   // A new time makes the undone state win over the wrong answer if that was already synced.
   return store.setState({ deck, id: card.id }, card.dir, { ...(before ?? { d: 0, again: false, at: 0, log: [] }), at: Date.now() });

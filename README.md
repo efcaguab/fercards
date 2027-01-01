@@ -34,7 +34,7 @@ The card comes back when that chance reaches the target, 90%. A card you always 
 
 What the app decides itself, all in `schedule.js`:
 
-- “Forgot” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
+- “Didn’t know” is the FSRS answer Again, and “Knew it” is Good. FSRS also has Hard and Easy, which have no button here.
 - A word from Mochi that you know the first time counts as Easy, because you studied it before. It waits about 8 days instead of 3.
 - Forgotten cards come back at the end of the round, again and again, until you have recalled each one. Only the first answer of a day counts for the estimates.
 - Waits of a week or more shift by up to 15%, so words learned together spread out.
@@ -42,7 +42,7 @@ What the app decides itself, all in `schedule.js`:
 - A day is 20 cards for each deck, unless you choose another number on the Settings screen. They are counted from the answers themselves, so closing the app or changing device doesn't start the count over. A forgotten card takes one place, however often it returns. After “Done for today”, a button such as “20 more cards” gives another round. The device remembers where that round began, so it goes on after closing the app. Another device doesn't know about it: there, the day is done until you ask for more cards.
 - Due cards come first, the longest overdue ones before the others. New cards fill the places that are left, words you added yourself before the ones from Mochi, and cards with an `order` last, the lowest number first. Only a file can give a card an `order`, so that a long word list starts with its easiest words. So while many words are overdue, new ones wait. A word comes once in a round, so when both its directions are due, the second one waits for the next round, and a new card can take that place.
 - Another number of cards counts at once, also halfway a day. With 12 cards answered, a change from 20 to 30 leaves 18, and a change to 10 ends the day after the card on the screen, apart from forgotten cards. The choice belongs to the deck, so it syncs too.
-- Each word is asked in both directions, and each direction has its own schedule. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.
+- Each word is asked in both directions, and each direction has its own schedule. A new word starts with its front as the question, because nobody can come up with a word that they have never seen. On the Settings screen you can choose to practise only one. The other one keeps its answers, and goes on from there when you switch it on again.
 
 The app stores your answers, and works out every due date again from them when it opens. So after changing a rule, such as `TARGET`, all cards follow it at once. The estimates use the average settings that come with FSRS, not settings fitted to your own answers.
 
@@ -52,7 +52,7 @@ Make your first deck, which only needs a name, open a file, or connect to the sy
 
 ## Answering
 
-Tap the card to show the answer. Swipe it right if you knew it, or left if you forgot. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. The second half of a double tap doesn’t count for “Forgot” and “Knew it”, which come up where “Show answer” was, and neither for the buttons behind a window that closes. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
+Tap the card to show the answer. Swipe it right if you knew it, or left if you didn’t. You can also swipe without looking at the answer first. A stamp on the card says which answer that is, and turns solid once letting go counts; before that the card goes back. The card also says that it can be swiped, until you have done that once or have given five answers on the device. The buttons do the same, and on a computer so do Space, → and ←, but only once the answer shows. The second half of a double tap doesn’t count for “Didn’t know” and “Knew it”, which come up where “Show answer” was, and neither for the buttons behind a window that closes. The first time that a card is asked, the buttons also say when it comes back, such as “Again today” and “Again in 3 days”. On a phone, Undo is only there while the answer is covered, so that the two answers have room. It brings a card back covered. Two fingers zoom in, and never answer. An iPhone may stay silent on swipes until the first tap after the app opens or comes back to the front.
 
 ## Reading aloud
 
@@ -70,11 +70,11 @@ Knowing a word by ear counts the same as knowing it by sight.
 
 “Edit” above a card, or a tap on a row in Cards, opens a window with its text and history. Close and Save are at the top, where the keyboard of a phone doesn’t cover them. Save is grey until something has changed. Closing with a change that isn’t saved asks what to do with it, also with a tap next to the window or the Escape key.
 
-## Archiving
+## Words that you don't want to be asked
 
-Archive a word that you know already, or don't want to be asked any more. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. A word without any answers yet has “Archive” above its card, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other words, it is in the window to edit the card.
+Tap “Don’t ask again” for a word that you know already, or don't want to learn. It is not asked in any direction, the next card takes its place in the round, and it keeps its text and its answers. The button is above a card whose direction is asked for the first time, so that someone who starts with many known words can go through them quickly. Undo brings them back one by one. For all other cards, it is in the window to edit the card.
 
-The Cards screen shows only the words that are asked. When some are archived, a link above the list, such as “5 archived”, opens those, with the last one you archived first. When all are archived, they show at once. Tap “Unarchive” to have a word asked again. A search says how many archived words it finds too. This syncs like a setting: the newest choice wins, apart from changes to the text.
+The Cards screen shows only the words that are asked. A link above the list, such as “5 no longer asked”, opens the others, with the last one first. When no words are asked any more, they show at once. Tap “Ask again” to bring a word back. A search says how many of them it finds too. This syncs like a setting: the newest choice wins, apart from changes to the text. In the code and in files, these words are called archived.
 
 ## When a card is due
 
@@ -102,13 +102,13 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 ## The sound
 
-“Knew it” plays two short notes, and “Forgot” stays silent. If the next card starts with a side that is read aloud, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
+“Knew it” plays two short notes, and “Didn’t know” stays silent. If the next card starts with a side that is read aloud, the voice waits until the notes are over, about a third of a second after the tap. The app makes the notes itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, and music from other apps keeps playing.
 
 ## Files
 
 “Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a deck file”, there or on the first screen, brings them back, on this device or another one. It also opens a deck that someone sent you. A file from “Save backup” has the answers of whoever saved it, so a friend who opens yours starts with your progress.
 
-Both “Open a deck file” and “Import from a file” also read exports from [Mochi](https://mochi.cards), another flashcard app. The app recognises them by itself, and only mentions Mochi when something is wrong with such an export. “Open a deck file” makes a new deck of one, while “Import from a file” in the settings of a deck adds its cards to that deck. A Fercards file always brings its own decks, whichever button opens it. If a card is there already, the newest answers count, so opening a file twice does no harm.
+Both “Open a deck file” and “Add cards from a file” also read exports from [Mochi](https://mochi.cards), another flashcard app. The app recognises them by itself, and only mentions Mochi when something is wrong with such an export. “Open a deck file” makes a new deck of one, while “Add cards from a file” in the settings of a deck adds its cards to that deck. A Fercards file always brings its own decks, whichever button opens it. If a card is there already, the newest answers count, so opening a file twice does no harm.
 
 ## The sync
 

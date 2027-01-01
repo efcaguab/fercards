@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
 import { GitHub } from './helpers/github.js';
-import { answered, card, deckFile, nouns, word } from './helpers/words.js';
+import { answered, bothWays, card, deckFile, nouns, word } from './helpers/words.js';
 
 const isCzech = card => card.direction.startsWith('Czech');  // the question is in Czech, and the answer in English
 const czech = card => isCzech(card) ? card.question : card.answer;
@@ -16,7 +16,7 @@ async function untilQuestionIs(language, phone) {
 // ---------- The voice ----------
 
 test('the Czech is read aloud once, as soon as it shows', async t => {
-  const phone = await device(t, { words: nouns(8) }), directions = new Set();
+  const phone = await device(t, { words: bothWays(8) }), directions = new Set();
   for (let card; card = await phone.card(); await phone.answer(true)) {
     directions.add(card.direction);
     assert.deepEqual(await phone.heardAfterSound(), isCzech(card) ? [card.question] : []);
@@ -31,7 +31,7 @@ test('the Czech is read aloud once, as soon as it shows', async t => {
 });
 
 test('the speaker button is on the Czech side. It reads that again, and does nothing else', async t => {
-  const phone = await device(t, { words: nouns(8) });
+  const phone = await device(t, { words: bothWays(8) });
   await untilQuestionIs('English', phone);
   assert(!await phone.sees('Hear the Czech'), 'it would give the answer away');
   await untilQuestionIs('Czech', phone);
@@ -76,8 +76,8 @@ test('the voice stops when you leave the card', async t => {
   for (const [leave, back] of [
     [() => phone.go('Cards'), () => phone.go('Review')],
     [() => phone.press('Edit'), () => phone.press('Close')],
-    [() => phone.press('Forgot'), () => phone.tapCard()],
-    [() => phone.press('Undo'), () => {}],
+    [() => phone.press('Didn’t know'), () => phone.tapCard()],
+    [() => phone.key('z'), () => {}],
   ]) {
     await phone.heard();
     await phone.press('Hear the Czech');
@@ -89,7 +89,7 @@ test('the voice stops when you leave the card', async t => {
 });
 
 test('Undo doesn’t read a card again', async t => {
-  const phone = await device(t, { words: nouns(8) });
+  const phone = await device(t, { words: bothWays(8) });
   await untilQuestionIs('Czech', phone);
   const { name, question } = await phone.card();
   await phone.drag(-150);
@@ -132,7 +132,7 @@ test('a card that comes back at once is read again', async t => {
 });
 
 test('voices that load late: nothing is read in a wrong one, and the card is read once when they are there', async t => {
-  const phone = await device(t, { words: nouns(8), voices: [] }), give = voices => phone.page.evaluate(voices => window.giveVoices(voices), voices);
+  const phone = await device(t, { words: bothWays(8), voices: [] }), give = voices => phone.page.evaluate(voices => window.giveVoices(voices), voices);
   await untilQuestionIs('Czech', phone);
   await phone.reopen();
   const { question } = await phone.card();
@@ -146,7 +146,7 @@ test('voices that load late: nothing is read in a wrong one, and the card is rea
 });
 
 test('a device that never lists its voices still reads the card, from the first tap on', async t => {
-  const phone = await device(t, { words: nouns(8), voices: [] });
+  const phone = await device(t, { words: bothWays(8), voices: [] });
   await untilQuestionIs('Czech', phone);
   const { question } = await phone.card();
   await phone.reopen();
@@ -156,7 +156,7 @@ test('a device that never lists its voices still reads the card, from the first 
 });
 
 test('an iPhone is silent until the first tap, wherever that is. Then the card is read, and later ones by themselves', async t => {
-  const phone = await device(t, { words: nouns(8), iphone: true });
+  const phone = await device(t, { words: bothWays(8), iphone: true });
   await untilQuestionIs('Czech', phone);
   const { question } = await phone.card();
   for (const tap of [() => phone.press('Show answer'), () => phone.press('Hear the Czech'), () => phone.press('Menu'), () => phone.key('Shift')]) {
@@ -175,7 +175,7 @@ test('an iPhone is silent until the first tap, wherever that is. Then the card i
 });
 
 test('a device can read only after a tap on the speaker, so that music goes on until then', async t => {
-  const phone = await device(t, { words: nouns(8), iphone: true });
+  const phone = await device(t, { words: bothWays(8), iphone: true });
   await untilQuestionIs('Czech', phone);
   assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
@@ -189,7 +189,7 @@ test('a device can read only after a tap on the speaker, so that music goes on u
 });
 
 test('when a device reads by itself again, it starts with the card on the screen', async t => {
-  const phone = await device(t, { words: nouns(8), iphone: true });
+  const phone = await device(t, { words: bothWays(8), iphone: true });
   await untilQuestionIs('Czech', phone);
   assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
@@ -199,7 +199,7 @@ test('when a device reads by itself again, it starts with the card on the screen
 });
 
 test('switched on with nothing to read, a later card is still read, also after a swipe', async t => {
-  const phone = await device(t, { words: nouns(8), iphone: true });
+  const phone = await device(t, { words: bothWays(8), iphone: true });
   await untilQuestionIs('English', phone);
   assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
@@ -233,8 +233,8 @@ test('a choice that can’t be stored says so, and stays as it was', async t => 
 
 const sounds = phone => phone.page.evaluate(() => window.sounds.splice(0).length > 0);
 
-test('“Knew it” makes a sound and “Forgot” doesn’t, for buttons, keys and swipes', async t => {
-  const phone = await device(t, { words: nouns(8) }), computer = await device(t, { computer: true, words: nouns(8) });
+test('“Knew it” makes a sound and “Didn’t know” doesn’t, for buttons, keys and swipes', async t => {
+  const phone = await device(t, { words: bothWays(8) }), computer = await device(t, { computer: true, words: bothWays(8) });
   await computer.tapCard();
   for (const [knew, answers] of [[true, [() => phone.answer(true), () => phone.drag(150)]], [false, [() => phone.answer(false), () => phone.drag(-150)]]]) {
     for (const answer of answers) {
@@ -279,7 +279,7 @@ test('leaving the card during the sound keeps the voice silent', async t => {
 });
 
 test('after switching apps or a phone call, the sound works again', async t => {
-  const phone = await device(t, { words: nouns(8) });
+  const phone = await device(t, { words: bothWays(8) });
   await phone.answer(true);
   for (const interrupt of [async () => { await phone.leave(); await phone.comeBack(); }, () => phone.page.evaluate(() => window.phoneRings())]) {
     await interrupt();
@@ -297,7 +297,7 @@ test('a sound that fails doesn’t get in the way of the answer', async t => {
 
 // Whether an iPhone does what it is asked can only be tried on one.
 test('from the first tap on, the sound and the voice ask to leave music from other apps playing', async t => {
-  const phone = await device(t, { words: nouns(8), iphone: true });
+  const phone = await device(t, { words: bothWays(8), iphone: true });
   for (let i = 0; i < 4; i++) await phone.answer(true);
   await phone.heardAfterSound();
   const asked = await phone.page.evaluate(() => window.asked);

@@ -47,7 +47,7 @@ function openWindow() {
   filled = null;
   $('new-form').reset();
   drawCreate();
-  $('new-file').textContent = 'Import from a file';
+  $('new-file').textContent = 'Add cards from a file';
   $('new-hint').textContent = '';
   $('new-deck').showModal();
   document.activeElement.blur();
