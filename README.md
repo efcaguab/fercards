@@ -106,9 +106,9 @@ The colours belong to the language that is chosen for a side, so a side without 
 
 ## Files
 
-“Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a deck file”, there or on the first screen, brings them back, on this device or another one. It also opens a deck that someone sent you.
+“Save backup” on the Settings screen puts all decks in one file, with their cards, answers and settings. “Open a deck file”, there or on the first screen, brings them back, on this device or another one. It also opens a deck that someone sent you. A file from “Save backup” has the answers of whoever saved it, so a friend who opens yours starts with your progress.
 
-Both “Open a deck file” and “Add cards from a file” also read exports from [Mochi](https://mochi.cards), another flashcard app. The app recognises them by itself, and only mentions Mochi when something is wrong with such an export. “Open a deck file” makes a new deck of one, while “Add cards from a file” in the settings of a deck adds its cards to that deck. If a card is there already, the newest answers count, so opening a file twice does no harm.
+Both “Open a deck file” and “Import from a file” also read exports from [Mochi](https://mochi.cards), another flashcard app. The app recognises them by itself, and only mentions Mochi when something is wrong with such an export. “Open a deck file” makes a new deck of one, while “Import from a file” in the settings of a deck adds its cards to that deck. A Fercards file always brings its own decks, whichever button opens it. If a card is there already, the newest answers count, so opening a file twice does no harm.
 
 ## The sync
 
