@@ -115,7 +115,8 @@ export function available(words, day, asked = DIRECTIONS) {
   for (const [id, w] of words) {
     if (isArchived(w)) continue;
     for (const dir of asked) {
-      if (!seen(w[dir])) fresh.push({ id, dir });
+      // Nobody can come up with a word that they have never seen, so a new word starts with its front as the question.
+      if (!seen(w[dir])) { if (dir === 'f' || !isNew(w) || !asked.includes('f')) fresh.push({ id, dir }); }
       else if (w[dir].d <= day) due.push({ id, dir });
     }
   }
@@ -124,7 +125,6 @@ export function available(words, day, asked = DIRECTIONS) {
   const mochi = c => words.get(c.id).from === 'mochi';
   due.sort((a, b) => state(a).d - state(b).d || order(a) - order(b));
   // Your own new words come first, then the Mochi ones, and last the ones with a place in a word list, in that order.
-  // Both directions are mixed.
   const place = c => words.get(c.id).order ?? -Infinity;
   const inList = (a, b) => place(a) === place(b) ? 0 : place(a) - place(b);
   fresh.sort((a, b) => inList(a, b) || mochi(a) - mochi(b) || order(a) - order(b));

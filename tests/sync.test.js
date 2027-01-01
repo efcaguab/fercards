@@ -83,7 +83,7 @@ test('news that comes in during a round leaves the card on the screen, and Undo,
   await eventually(() => phone.position(), '3 of 20');
   assert.deepEqual([(await phone.card()).name, (await phone.card()).answer], [card.name, card.answer]);
   // Undo takes back what was answered here, and not what the other device did.
-  await phone.press('Undo');
+  await phone.key('z');
   assert.deepEqual([(await phone.card()).name, await phone.position()], [first.name, '2 of 20']);
   await phone.answer(true);
   assert.equal(await phone.position(), '3 of 20', 'it isn’t a missed card any more');
@@ -116,7 +116,7 @@ test('news that comes in while the missed cards come back leaves the card on the
 });
 
 test('a card that is deleted on another device while its window is open stays, if you save or archive it', async t => {
-  for (const [button, english, archived] of [['Save', 'hound', undefined], ['Archive', 'dog', true]]) {
+  for (const [button, english, archived] of [['Save', 'hound', undefined], ['Don’t ask again', 'dog', true]]) {
     const github = new GitHub(), words = [word('a', 'pes', 'dog', { f: answered({ '2027-01-09': true }) }), word('b', 'les', 'forest')];
     const phone = await device(t, { github, date, words }), computer = await device(t, { github, date: '2027-01-10T12:10+01:00', computer: true });  // its clock is ahead
     const dog = async it => (await it.stored()).find(w => w.id === 'a');
@@ -140,7 +140,7 @@ test('a card that is deleted on another device while its window is open stays, i
     assert.deepEqual([en, f.log.length, choice?.value], [english, 1, archived], `${button}, also on the other device`);
     // Deleting it here counts too, although the clock here is behind.
     await phone.go('Cards');
-    if (archived) await phone.press('1 archived');
+    if (archived) await phone.press('1 no longer asked');
     await phone.openWord('pes');
     await phone.inForm('Delete');
     await phone.sync();

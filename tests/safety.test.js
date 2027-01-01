@@ -116,7 +116,7 @@ test('when a change has to be stored a second time, a newer one stays', async t 
 });
 
 test('what you type in a card that could not be stored is not lost when the app reads its cards again', async t => {
-  for (const button of ['Save', 'Archive']) {
+  for (const button of ['Save', 'Don’t ask again']) {
     const phone = await device(t, { words: nouns(1) });
     await phone.page.evaluate(() => { const { put } = IDBObjectStore.prototype; window.makeRoom = () => { IDBObjectStore.prototype.put = put; }; IDBObjectStore.prototype.put = function () { return this.add({ deck: 'czech', id: 'w0' }); }; });
     await phone.go('Add a card');

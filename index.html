@@ -24,7 +24,7 @@
       <button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <span id="position"></span>
       <progress id="progress" aria-label="Progress in this round"></progress>
-      <button id="archive-card" type="button" class="link">Archive</button>
+      <button id="archive-card" type="button" class="link">Don’t ask again</button>
       <button id="edit-card" type="button" class="link">Edit</button>
     </header>
     <div id="card">
@@ -32,13 +32,13 @@
       <section id="question" tabindex="-1"></section>
       <section id="reply"></section>
       <p id="stamp-knew" class="stamp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>Knew it</p>
-      <p id="stamp-forgot" class="stamp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Forgot</p>
+      <p id="stamp-forgot" class="stamp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Didn’t know</p>
     </div>
     <footer>
       <button id="undo" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9"/></svg><kbd>Z</kbd></button>
       <button id="show" type="button">Show answer<kbd>Space</kbd></button>
-      <button id="forgot" type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Forgot<kbd>←</kbd></button>
-      <button id="knew" type="button"><svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg>Knew it<kbd>→</kbd></button>
+      <button id="forgot" type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Didn’t know<small></small></span><kbd>←</kbd></button>
+      <button id="knew" type="button"><svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></svg><span>Knew it<small></small></span><kbd>→</kbd></button>
     </footer>
   </div>
   <div id="between" hidden>
@@ -50,7 +50,7 @@
     <button id="undo-last" type="button">Undo last answer<kbd>Z</kbd></button>
     <button id="between-cards" type="button" data-tab="words">See the cards</button>
     <button id="between-add" type="button" class="main" data-add>Add a card</button>
-    <button id="between-import" type="button" data-import>Import from a file</button>
+    <button id="between-import" type="button" data-import>Add cards from a file</button>
   </div>
   <div id="empty" hidden>
     <header><button type="button" class="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
@@ -112,7 +112,7 @@
       <label>Cards a day <select id="day-size"></select></label>
     </div>
     <p>Due cards come first, then new ones.</p>
-    <button type="button" data-import>Import from a file</button>
+    <button type="button" data-import>Add cards from a file</button>
     <button id="delete-deck" type="button" class="plain danger"><svg viewBox="0 0 24 24"><path d="M4.500 6.500h15M9.500 6.500v-3h5v3M6.500 6.500l1 14h9l1-14M10.500 10.500v6M13.500 10.500v6"/></svg>Delete deck</button>
   </div>
   <h2>All decks</h2>
@@ -189,7 +189,7 @@
       <button id="new-create" type="submit" class="main">Create</button>
     </header>
     <label>Name <input id="new-name" required autocomplete="off"></label>
-    <button id="new-file" type="button">Import from a file</button>
+    <button id="new-file" type="button">Add cards from a file</button>
     <p id="new-hint" role="status"></p>
   </form>
 </dialog>

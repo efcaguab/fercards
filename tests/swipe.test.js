@@ -1,4 +1,4 @@
-// Swiping the card with a finger: right for "Knew it", left for "Forgot".
+// Swiping the card with a finger: right for "Knew it", left for "Didn’t know".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
@@ -37,7 +37,7 @@ test('a short but quick flick is enough', async t => {
 
 test('the card follows the finger, and a stamp says what letting go will do', async t => {
   const phone = await device(t, { words: nouns(3) }), card = await phone.card();
-  for (const [dx, says, counts] of [[50, 'Knew it', false], [150, 'Knew it', true], [-50, 'Forgot', false], [-150, 'Forgot', true]]) {
+  for (const [dx, says, counts] of [[50, 'Knew it', false], [150, 'Knew it', true], [-50, 'Didn’t know', false], [-150, 'Didn’t know', true]]) {
     await phone.drag(dx, { end: null });
     assert.deepEqual([await phone.stamp(), Math.sign(await phone.offset())], [{ says, counts }, Math.sign(dx)]);
     await phone.finger('touchCancel');

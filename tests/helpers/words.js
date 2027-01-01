@@ -13,6 +13,9 @@ export const nouns = (n, more) => Array.from({ length: n }, (_, i) => {
   return word(`w${i}`, cs + number, en + number, more);
 });
 
+// The same, but every other word was asked from Czech to English the day before, and is new from English to Czech. So both directions come up.
+export const bothWays = (n, { now = Date.now(), ...more } = {}) => nouns(n, more).map((w, i) => i % 2 ? { ...w, f: { at: 1, log: [[Math.floor(now / 864e5) - 1, 1]] } } : w);
+
 // What "Save backup" made then.
 export const file = words => JSON.stringify({ app: 'fercards', version: 1, words });
 

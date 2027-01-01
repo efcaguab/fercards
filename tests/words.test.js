@@ -103,7 +103,7 @@ test('a message on the Cards screen leaves the search and the link to the archiv
     await it.openWord('ten hrad');
     await it.inForm('Delete');
     assert.match(await it.message(), /^Deleted/);
-    const link = await it.button('1 archived').boundingBox(), undo = await it.button('Undo').boundingBox();
+    const link = await it.button('1 no longer asked').boundingBox(), undo = await it.button('Undo').boundingBox();
     assert(undo.y > link.y + link.height, `${undo.y} is below ${link.y}`);
     await it.press('Undo');
     assert.equal((await it.list()).length, 5);

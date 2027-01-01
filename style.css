@@ -132,11 +132,14 @@ progress::-moz-progress-bar { background: var(--ink) }
 #card .covered p { font-size: 16px; line-height: 1.35 }
 @media (hover: hover) and (pointer: fine) { #card .covered p { display: none } } /* a mouse can’t swipe, and the buttons show their keys */
 #round footer { display: flex; gap: 10px }
-#round footer button { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 8px; border-radius: 14px; font-size: 19px; font-weight: 500; white-space: nowrap }
+#round footer button { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 0 8px; border-radius: 14px; font-size: 19px; font-weight: 500; white-space: nowrap }
 #round footer svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-#forgot svg, #knew svg { margin-right: 8px }
+#forgot svg, #knew svg { margin-right: 10px }
+#round footer span { line-height: 1.2; text-align: left }
+#round footer small { display: block; font-size: 14px; font-weight: 400 }
+@media (max-width: 479.98px) { #round footer:has(#show[hidden]) #undo { display: none } } /* the two answers need the room, and Undo is there again on the next card */
 #undo { flex: none; min-width: 60px; border-color: var(--line) }
-@media (max-width: 359px) { #round footer button { padding: 0 4px } #undo { min-width: 48px } }
+@media (max-width: 359px) { #round footer button { padding: 0 4px } #undo { min-width: 48px } #round footer :is(#forgot, #knew) { font-size: 17px } #forgot svg, #knew svg { margin-right: 6px } }
 #show, #forgot, #knew { flex: 1 }
 #show, #knew { background: var(--ink); color: var(--bg) }
 @media (prefers-reduced-motion: no-preference) {
@@ -250,11 +253,12 @@ dialog header .plain { justify-self: start } dialog header .main { justify-self:
 #card-history strong { font-weight: 500 }
 #card-history p { color: var(--soft) }
 
-#toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 12px; line-height: 1.25; pointer-events: none }
-/* The header stays free, such as Archive, which can be used several times in a row. Not at the bottom, because a keyboard can be there */
+/* The line around it is for when it lies on a black card */
+#toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border: 1.5px solid var(--bg); border-radius: 12px; padding: 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 12px; line-height: 1.25; pointer-events: none }
+/* The header stays free, such as “Don’t ask again”, which can be used several times in a row. Not at the bottom, because a keyboard can be there */
 :is(#review, #words):not([hidden]) ~ #toast { top: calc(62px + env(safe-area-inset-top)) }
 /* On the Cards screen it would cover the way to the archived words, so it is at the bottom there, unless a window is open. Undo comes
-   first, on the left, because Edit and Unarchive are on the right: a second tap there must not take back the first one */
+   first, on the left, because “Edit” and “Ask again” are on the right: a second tap there must not take back the first one */
 #words:not([hidden]) ~ #toast:not(dialog[open] ~ *) { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: max(16px, 50% - 484px); transform: none; flex-direction: row-reverse }
 #words { padding-bottom: calc(112px + env(safe-area-inset-bottom)) } /* so that the last row can come above it */
 #toast button { flex: none; pointer-events: auto; font-weight: 600; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px }

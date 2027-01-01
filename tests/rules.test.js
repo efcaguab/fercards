@@ -113,10 +113,21 @@ test('a new day starts at midnight where you are, also when the clock changes', 
 
 // ---------- Which cards are next ----------
 
-test('a round is 20 cards, in both directions, and no word comes twice', () => {
-  const round = new Learner(many('w', 100)).round(TODAY), reverse = round.filter(card => card.endsWith('r')).length;
+test('a round is 20 cards, and no word comes twice', () => {
+  const learner = new Learner(many('w', 100));
+  for (let i = 0; i < 50; i++) learner.answer(`w${i} f`, true, TODAY - 1);
+  const round = learner.round(TODAY), reverse = round.filter(card => card.endsWith('r')).length;
   assert.equal(new Set(round.map(wordOf)).size, 20);
-  assert(reverse >= 5 && reverse <= 15, `${reverse} of 20 are English → Czech`);
+  assert(reverse >= 3 && reverse <= 17, `${reverse} of 20 are English → Czech`);
+});
+
+test('a new word starts with its front, unless you only practise the other direction', () => {
+  const learner = new Learner(many('w', 60)), directions = options => [...new Set(learner.round(TODAY, options).map(card => card.slice(-1)))];
+  assert.deepEqual([directions(), directions({ asked: ['f'] }), directions({ asked: ['r'] })], [['f'], ['f'], ['r']]);
+  // A word that was asked the other way before can still start with its front later.
+  const old = new Learner(word('a', '', ''));
+  old.answer('a r', true, TODAY - 1);
+  assert.deepEqual(old.round(TODAY), ['a f']);
 });
 
 test('after a break the day goes on with the cards that were left, and the forgotten ones last', () => {
@@ -192,7 +203,7 @@ test('the card on the screen keeps its place when other cards come before it', (
 });
 
 test('with one direction, only that one is asked, and today’s answers in the other one still count', () => {
-  const learner = new Learner(many('w', 60)), round = learner.round(TODAY), [forgotten] = round.filter(card => card.endsWith('r'));
+  const learner = new Learner(many('w', 60)), round = learner.round(TODAY), forgotten = `${wordOf(round[10])} r`;
   for (const card of round.slice(0, 10)) learner.answer(card, true, TODAY);
   learner.answer(forgotten, false, TODAY);
   const answered = new Set([...round.slice(0, 10), forgotten]), rest = learner.round(TODAY, { asked: ['f'] });

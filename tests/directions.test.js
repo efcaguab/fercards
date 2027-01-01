@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
-import { answered, nouns, word } from './helpers/words.js';
+import { answered, bothWays, word } from './helpers/words.js';
 
 const DATE = '2027-01-10T12:00+01:00';
 const directions = cards => [...new Set(cards.map(card => card.direction))].sort();
 
 test('both directions are asked until you choose one, and the choice stays', async t => {
-  const phone = await device(t, { words: nouns(45) });
+  const phone = await device(t, { words: bothWays(48) });
   for (const [choice, asked] of [[null, ['Czech → English', 'English → Czech']], ['Front to back', ['Czech → English']], ['Back to front', ['English → Czech']], ['Both directions', ['Czech → English', 'English → Czech']]]) {
     if (choice) await phone.practise(choice);
     await phone.reopen();
@@ -56,7 +56,7 @@ test('the number of cards left, the list, the form and History are about the dir
 });
 
 test('switching in the middle of a round goes on with the chosen direction, and Undo leaves the hidden answers alone', async t => {
-  const phone = await device(t, { words: nouns(45) }), given = {};
+  const words = bothWays(45), phone = await device(t, { words }), given = {};
   while (Object.keys(given).length < 6) {
     const { name } = await phone.card();
     given[name] = true;
@@ -72,11 +72,12 @@ test('switching in the middle of a round goes on with the chosen direction, and 
   }
   const kept = Object.keys(given).filter(name => name.endsWith('r'));
   assert(kept.length > 0 && kept.length < 6);
-  await eventually(async () => Object.keys(await phone.answers()).sort(), kept.sort());
+  const before = words.filter(w => w.f).map(w => `${w.id} f`);
+  await eventually(async () => Object.keys(await phone.answers()).sort(), [...before, ...kept].sort());
 });
 
 test('a forgotten card keeps its place in the day when its direction is switched off, and Undo still has it later', async t => {
-  const phone = await device(t, { words: nouns(45) });
+  const phone = await device(t, { words: bothWays(45) });
   let card;
   do {
     card = await phone.card();
