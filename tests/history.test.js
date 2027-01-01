@@ -83,17 +83,19 @@ test('touching a day in the calendar says how many reviews it had', async t => {
   assert.equal(await phone.chosenDay(), '', 'then a finger moves the page');
 });
 
-test('that number is in sight on a phone held sideways', async t => {
-  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: [...busyWeek, word('b', 'dva', 'two', { f: answered({ '2026-08-03': true }) })], viewport: { width: 667, height: 375 } });
+for (const [width, height] of [[667, 375], [932, 430]]) test(`that number is in sight on a phone held sideways, ${width} wide`, async t => {
+  const phone = await device(t, { date: '2027-01-13T12:00+01:00', words: [...busyWeek, word('b', 'dva', 'two', { f: answered({ '2026-08-03': true }) })], viewport: { width, height } });
   await phone.go('History');
   await phone.page.locator('#history').evaluate(screen => screen.scrollTo(0, screen.scrollHeight));
   await phone.finger('touchStart', ...await phone.whereIs('13 Jan'));
   await phone.finger('touchEnd');
   assert.equal(await phone.chosenDay(), 'Wed 13 Jan: 2');
-  assert(await phone.page.locator('#calendar-day').evaluate(el => {
-    const { left, top, width, height } = el.getBoundingClientRect();
-    return document.elementFromPoint(left + width / 2, top + 1) === el && document.elementFromPoint(left + width / 2, top + height - 1) === el;
-  }), 'nothing covers it');
+  assert.deepEqual(await phone.page.locator('#calendar-day').evaluate(el => {
+    const { left, top, width, height } = el.getBoundingClientRect(), x = left + width / 2, at = y => document.elementFromPoint(x, y);
+    // What is right above the heading: it has to be the header or the tabs, without a strip of the page in between.
+    const above = at(el.parentElement.getBoundingClientRect().top - 1);
+    return [at(top + 1) === el, at(top + height - 1) === el, Boolean(above.closest('header, nav'))];
+  }), [true, true, true], 'nothing covers it, and nothing shows above it');
 });
 
 test('on a computer, the mouse does that without a click', async t => {

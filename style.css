@@ -205,8 +205,8 @@ progress::-moz-progress-bar { background: var(--ink) }
 #calendar i.chosen { outline: 2px solid var(--ink); outline-offset: 1px }
 #calendar-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap } /* on one line, so that the calendar stays under the finger */
 /* It stays in sight above the calendar on a low screen, such as a phone on its side: it says which day is touched */
-#calendar-title { position: sticky; z-index: 1; top: 0; padding-bottom: 6px; margin-bottom: -6px; background: var(--bg) }
-@media (max-width: 799.98px) { #calendar-title { top: 52px } } /* below the header */
+#history #calendar-title { position: sticky; z-index: 1; top: -20px; padding: 12px 0 6px; margin: 18px 0 -6px; background: var(--bg) } /* up to the tabs: the page has 20px above it */
+@media (max-width: 799.98px) { #history #calendar-title { top: 52px; padding-top: 0; margin-top: 30px } } /* below the header */
 #calendar-day { font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums }
 #calendar i.future { background: radial-gradient(circle, var(--line) 1.5px, transparent 2px) } /* only a dot, so the squares stop at today */
 #levels { display: flex; gap: 3px; height: 14px }
