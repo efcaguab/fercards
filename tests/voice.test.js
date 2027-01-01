@@ -177,7 +177,7 @@ test('an iPhone is silent until the first tap, wherever that is. Then the card i
 test('a device can read only after a tap on the speaker, so that music goes on until then', async t => {
   const phone = await device(t, { words: nouns(8), iphone: true });
   await untilQuestionIs('Czech', phone);
-  assert.equal(await phone.switchReading(), false);
+  assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
   const { question } = await phone.card(), voiceUsed = () => phone.page.evaluate(() => window.spoke);
   await phone.tapCard();
@@ -191,41 +191,41 @@ test('a device can read only after a tap on the speaker, so that music goes on u
 test('when a device reads by itself again, it starts with the card on the screen', async t => {
   const phone = await device(t, { words: nouns(8), iphone: true });
   await untilQuestionIs('Czech', phone);
-  assert.equal(await phone.switchReading(), false);
+  assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
   const { question } = await phone.card();
-  assert.equal(await phone.switchReading(), true);
+  assert.equal(await phone.chooseReading('On'), 'On');
   await eventually(() => phone.heard(), [question]);
 });
 
 test('switched on with nothing to read, a later card is still read, also after a swipe', async t => {
   const phone = await device(t, { words: nouns(8), iphone: true });
   await untilQuestionIs('English', phone);
-  assert.equal(await phone.switchReading(), false);
+  assert.equal(await phone.chooseReading('Off'), 'Off');
   await phone.reopen();
-  assert.equal(await phone.switchReading(), true);
+  assert.equal(await phone.chooseReading('On'), 'On');
   while (!isCzech(await phone.card())) await phone.drag(-150);
   await eventually(() => phone.heard(), [(await phone.card()).question]);
 });
 
-test('a browser without a voice has no switch for it', async t => {
+test('a browser without a voice has no choice for it', async t => {
   const phone = await device(t, { words: nouns(3), before: page => page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined })) });
-  const noSwitch = async () => {
+  const noChoice = async () => {
     await phone.press('Menu');
     assert(await phone.sees('Settings'));
-    assert.equal(await phone.page.getByRole('switch').count(), 0);
+    assert.equal(await phone.page.getByRole('group', { name: 'Read aloud' }).count(), 0);
     await phone.key('Escape');
   };
-  await noSwitch();
+  await noChoice();
   await phone.finish();
   await phone.press('3 more cards');
-  await noSwitch();
+  await noChoice();
 });
 
-test('a switch that can’t be stored says so, and stays as it was', async t => {
+test('a choice that can’t be stored says so, and stays as it was', async t => {
   const phone = await device(t, { words: nouns(3) });
   await phone.page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
-  assert.equal(await phone.switchReading(), true);
+  assert.equal(await phone.chooseReading('Off'), 'On');
   assert.match(await phone.message(), /Couldn’t save/);
 });
 
@@ -301,6 +301,6 @@ test('from the first tap on, the sound and the voice ask to leave music from oth
   for (let i = 0; i < 4; i++) await phone.answer(true);
   await phone.heardAfterSound();
   const asked = await phone.page.evaluate(() => window.asked);
-  assert(asked.length > 2);
+  assert(asked.length > 1, `${asked.length}`);  // the sound and the voice
   assert.deepEqual([...new Set(asked)], ['ambient']);
 });

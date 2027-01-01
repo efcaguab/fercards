@@ -117,6 +117,9 @@ class Device {
     const forward = w?.cs === card.question;
     return { ...card, name: `${w?.id} ${forward ? 'f' : 'r'}`, direction: forward ? 'Czech → English' : 'English → Czech' };
   }
+  // Whether the card only lets you hear the question.
+  isHidden = async () => await this.sees('Show word') && !await this.page.locator('#card strong').count();
+  speakerMoves = () => this.page.locator('#question .waves').evaluate(el => getComputedStyle(el).animationName !== 'none');
   position = async () => (await this.card())?.position;
 
   // The bar above the card: the part that is filled with known cards, and the part that is grey with missed ones.
@@ -292,12 +295,13 @@ class Device {
     await this.tap(this.button(name, this.page.locator('nav')));
   }
   openDeck = name => this.inMenu(name);
-  // The switch in the menu. Returns whether it is on now.
-  async switchReading() {
+  // The choice under Read aloud in the menu: Off, On or Listen first. Returns what is chosen after that.
+  async chooseReading(how) {
     if (await this.sees('Menu')) await this.press('Menu');
-    await this.tap(this.page.getByRole('switch', { name: 'Read aloud' }));
-    return await this.page.locator('#read-aloud').getAttribute('aria-checked') === 'true';
+    await this.tap(this.button(how, this.page.getByRole('group', { name: 'Read aloud' })));
+    return this.reading();
   }
+  reading = () => this.page.locator('#read-aloud [aria-pressed=true]').textContent();
   // Makes a deck, maybe from a file: { file, called }. Returns what the window says if it stays open.
   async newDeck(name, { file, called = 'cards.zip' } = {}) {
     await this.inMenu('New deck');
