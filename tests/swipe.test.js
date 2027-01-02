@@ -45,6 +45,29 @@ test('the card follows the finger, and a stamp says what letting go will do', as
   assert.deepEqual([await phone.card(), await phone.stamp(), await phone.offset()], [card, null, 0]);
 });
 
+test('after 20 swipes on the device, only the border still says when letting go counts', async t => {
+  const phone = await device(t, { words: nouns(30) });
+  await phone.answer(true);  // with the buttons, which doesn't count
+  for (let i = 2; i <= 20; i++) {
+    await phone.drag(150);
+    await eventually(() => phone.position(), i < 20 ? `${i + 1} of 20` : undefined);
+  }
+  await phone.press('20 more cards');
+  await phone.drag(150, { end: null });
+  assert.deepEqual(await phone.stamp(), { says: 'Knew it', counts: true }, 'the 20th swipe');
+  await phone.finger('touchEnd');
+  await eventually(() => phone.position(), '22 of 40');
+  for (const again of [false, true]) {
+    if (again) await phone.reopen();
+    await phone.drag(50, { end: null });
+    assert.deepEqual([await phone.stamp(), await phone.darkBorder()], [null, false]);
+    await phone.finger('touchCancel');
+    await phone.drag(150, { end: null });
+    assert.deepEqual([await phone.stamp(), await phone.darkBorder()], [null, true]);
+    await phone.finger('touchCancel');
+  }
+});
+
 test('the card says that you can swipe it, until you have given five answers or have swiped once', async t => {
   const tip = /Swipe right if you knew it/, before = answered({ '2026-11-01': true, '2026-11-02': true, '2026-11-03': true });
   const phone = await device(t, { words: nouns(8) });
