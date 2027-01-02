@@ -2,7 +2,7 @@
 // No screen code here.
 //
 // Which cards are left follows from the answers, see makeRound in schedule.js. That is worked out
-// again every time, so nothing special has to happen when the app was closed, a word was deleted,
+// again whenever something changed, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 // Of that, only where an extra round began outlives closing the app.
 import * as store from './store.js';

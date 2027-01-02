@@ -19,7 +19,7 @@ export function same(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
-  return Object.keys(a).every(k => same(a[k], b[k])) && Object.keys(b).every(k => k in a || b[k] === undefined);
+  return Object.keys(a).every(k => same(a[k], b[k])) && Object.keys(b).every(k => Object.hasOwn(a, k) || b[k] === undefined);
 }
 
 const okAnswer = a => Array.isArray(a) && Number.isInteger(a[0]) && [0, 1, 2].includes(a[1]);
