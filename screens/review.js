@@ -68,7 +68,7 @@ const TIPS = 'fercards-tips';
 const tipsLeft = () => Number(localStorage.getItem(TIPS) ?? 5);
 const setTips = n => { try { localStorage.setItem(TIPS, n); } catch {} };  // on a full device, the answer still counts
 
-// The stamps say what a swipe does, until you have swiped this often on this device. After that, only the border says when letting go counts.
+// The stamps say what a swipe does, until you have swiped this often on this device. After that, only a ring around the card says when letting go counts.
 const SWIPES = 'fercards-swipes', LEARNED = 20;
 const swipes = () => Number(localStorage.getItem(SWIPES) ?? 0);
 const countSwipe = () => { if (swipes() < LEARNED) try { localStorage.setItem(SWIPES, swipes() + 1); } catch {} };

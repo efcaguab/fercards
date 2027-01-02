@@ -45,7 +45,7 @@ test('the card follows the finger, and a stamp says what letting go will do', as
   assert.deepEqual([await phone.card(), await phone.stamp(), await phone.offset()], [card, null, 0]);
 });
 
-test('after 20 swipes on the device, only the border still says when letting go counts', async t => {
+test('after 20 swipes on the device, only a ring around the card says when letting go counts', async t => {
   const phone = await device(t, { words: nouns(30) });
   await phone.answer(true);  // with the buttons, which doesn't count
   for (let i = 2; i <= 20; i++) {
@@ -60,10 +60,10 @@ test('after 20 swipes on the device, only the border still says when letting go 
   for (const again of [false, true]) {
     if (again) await phone.reopen();
     await phone.drag(50, { end: null });
-    assert.deepEqual([await phone.stamp(), await phone.darkBorder()], [null, false]);
+    assert.deepEqual([await phone.stamp(), await phone.ringOnCard()], [null, false]);
     await phone.finger('touchCancel');
     await phone.drag(150, { end: null });
-    assert.deepEqual([await phone.stamp(), await phone.darkBorder()], [null, true]);
+    assert.deepEqual([await phone.stamp(), await phone.ringOnCard()], [null, true]);
     await phone.finger('touchCancel');
   }
 });
