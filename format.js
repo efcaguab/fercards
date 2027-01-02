@@ -13,9 +13,14 @@ export function toCard({ deck, front, back, ...word }) {  // a word has none of 
   return { id, front: cs, back: en, ...rest };
 }
 
-// Whether two things are the same, in whatever order their parts are.
-const inOrder = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
-export const same = (a, b) => JSON.stringify(a, inOrder) === JSON.stringify(b, inOrder);
+// Whether two things are the same, in whatever order their parts are. A part that is undefined counts as missing, as in a file.
+// Every sync asks this for all cards, maybe during a swipe, so it has to be quick.
+export function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
+  return Object.keys(a).every(k => same(a[k], b[k])) && Object.keys(b).every(k => Object.hasOwn(a, k) || b[k] === undefined);
+}
 
 const okAnswer = a => Array.isArray(a) && Number.isInteger(a[0]) && [0, 1, 2].includes(a[1]);
 const okState = s => s == null || (Array.isArray(s.log) && s.log.every(okAnswer) && Number.isFinite(s.at));

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as schedule from '../schedule.js';
+import { same } from '../format.js';
 import { day, word } from './helpers/words.js';
 
 const TODAY = day('2027-01-10');
@@ -213,4 +214,13 @@ test('with one direction, only that one is asked, and today’s answers in the o
   assert(rest.every(card => ![...answered].map(wordOf).includes(wordOf(card))), 'a word still comes once in a round');
   assert(learner.round(TODAY, { goal: 100, asked: ['f'] }).includes(`${wordOf(forgotten)} f`), 'another round has it');
   assert.equal(learner.round(TODAY).at(-1), forgotten, 'with both on again, the forgotten one is back');
+});
+
+test('two copies of a card are the same when only the order of their parts differs, or a missing part is undefined', () => {
+  const card = { id: 'a', note: '', f: { at: 1, log: [[5, 1], [9, 0]] }, r: null };
+  assert(same(card, { r: null, f: { log: [[5, 1], [9, 0]], at: 1 }, note: '', id: 'a', order: undefined }));
+  for (const other of [{ ...card, note: 'x' }, { ...card, r: undefined }, { ...card, order: 3 }, { ...card, constructor: 'x' }, { ...card, f: { at: 1, log: [[5, 1]] } }, { ...card, f: { at: 1, log: [[9, 0], [5, 1]] } }, { ...card, f: null }, undefined]) {
+    assert(!same(card, other), JSON.stringify(other));
+    assert(!same(other, card), JSON.stringify(other));
+  }
 });

@@ -76,7 +76,12 @@ export const everything = () => [...decks.values()].filter(d => d.settings.delet
 // The decks to show. The first deck comes first, and the ids of the others begin with when they were made.
 const isFirst = d => d.id === FIRST;
 export const list = () => [...decks.values()].filter(d => !isDeleted(d)).sort((a, b) => isFirst(b) - isFirst(a) || (a.id < b.id ? -1 : 1));
-export const cardsIn = id => new Map([...cardsOf(id)].filter(([, w]) => !w.deleted));
+// The cards to show of a deck. It gives the same Map until something in that deck changes, so that others can tell, see cardsLeft() in round.js.
+const shown = new Map();  // id of a deck → that Map
+export function cardsIn(id) {
+  if (!shown.has(id)) shown.set(id, new Map([...cardsOf(id)].filter(([, w]) => !w.deleted)));
+  return shown.get(id);
+}
 
 // Whether a deck was deleted, here or on another device.
 export const wasDeleted = id => decks.has(id) && isDeleted(decks.get(id));
@@ -121,6 +126,7 @@ export async function load() {
     return false;
   }
   cards = new Map();
+  shown.clear();
   for (const w of cardList) hold(rescheduled(w));
   decks = new Map(deckList.map(d => [d.id, d]));
   kept = new Set(decks.keys());
@@ -129,6 +135,7 @@ export async function load() {
 }
 
 function hold(w) {
+  shown.delete(w.deck);
   if (!cards.has(w.deck)) cards.set(w.deck, new Map());
   cards.get(w.deck).set(w.id, w);
 }

@@ -88,14 +88,16 @@ progress { appearance: none; -webkit-appearance: none; flex: 1; height: 6px; bor
 progress::-webkit-progress-bar { background: var(--track) }
 progress::-webkit-progress-value { background: var(--ink) }
 progress::-moz-progress-bar { background: var(--ink) }
-#card { position: relative; flex: 1; min-height: 240px; max-height: 760px; display: grid; grid-template-rows: auto 1fr 1fr; border-radius: 18px; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; border: 2px solid var(--line) }
+/* Everything that moves on this screen has a layer of its own (will-change). Without that, Safari draws the whole page again for every step of a
+   swipe and of the waves of the speaker, and swiping stutters. So move things with transform and opacity, and never a part of an svg */
+#card { position: relative; flex: 1; min-height: 240px; max-height: 760px; display: grid; grid-template-rows: auto 1fr 1fr; border-radius: 18px; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; border: 2px solid var(--line); will-change: transform }
 :root:not([data-zoomed]) :is(#card, #card *, #calendar) { touch-action: pan-y pinch-zoom } /* sideways is for swiping the card, and for sliding over the days in History */
 @media (pointer: coarse) { #card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none } } /* holding the card before a swipe would select its text */
 /* A stamp says which answer a swipe gives. It turns solid once letting go counts */
 .stamp { position: absolute; top: 48px; display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--bg); font-size: 22px; font-weight: 500; line-height: 1.3; opacity: 0; pointer-events: none }
 .stamp svg { width: 26px; height: 26px }
 #stamp-knew { left: 16px } #stamp-forgot { right: 16px }
-.to-right #stamp-knew, .to-left #stamp-forgot { opacity: var(--far) }
+.to-right #stamp-knew, .to-left #stamp-forgot { opacity: var(--far); will-change: opacity }
 .gone-right #stamp-knew, .gone-left #stamp-forgot { opacity: 1 }
 :is(.counts, .gone-right, .gone-left) .stamp { background: var(--ink); color: var(--bg); border-color: var(--bg) }
 #card:is(.counts, .gone-right, .gone-left) { border-color: var(--ink) }
@@ -112,6 +114,8 @@ progress::-moz-progress-bar { background: var(--ink) }
 :is(#card, .key) .neuter { color: #161618; background: var(--neuter) }
 #card em { position: absolute; left: 14px; bottom: 17px; font-size: 15px; line-height: 22px; font-style: normal } /* level with the speaker, in the other corner */
 #card section button { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; padding: 11px; border: 0 }
+#card [data-speak] { display: grid }
+#card [data-speak] svg { grid-area: 1 / 1 }
 #card svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 /* A question that you only hear. The card is one face then, and opens into its two sides */
 .listening #card { grid-template-rows: auto 1fr 0fr }
@@ -121,7 +125,7 @@ progress::-moz-progress-bar { background: var(--ink) }
 #card .unseen svg { width: 96px; height: 96px }
 #card .unseen .link { left: 4px; right: auto; bottom: 7px; width: auto; height: auto; padding: 0 10px; font-size: 16px }
 @media (prefers-reduced-motion: no-preference) {
-  [data-reading] #card .waves { animation: waves .7s ease-in-out infinite alternate }
+  [data-reading] #card .waves { will-change: opacity; animation: waves .7s ease-in-out infinite alternate }
   @keyframes waves { from { opacity: .25 } }
   .opened #card { transition: grid-template-rows .22s ease-out }
   .opened #question { transition: background-color .22s }

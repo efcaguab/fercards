@@ -2,7 +2,7 @@
 // No screen code here.
 //
 // Which cards are left follows from the answers, see makeRound in schedule.js. That is worked out
-// again every time, so nothing special has to happen when the app was closed, a word was deleted,
+// again whenever something changed, so nothing special has to happen when the app was closed, a word was deleted,
 // news came in from another device, or a new day began. Only what the answers can't tell is kept here.
 // Of that, only where an extra round began outlives closing the app.
 import * as store from './store.js';
@@ -45,7 +45,7 @@ export function now() {
     ({ card, day, undos } = others.get(deck) ?? {});
   }
   if (day !== today()) start();
-  const cards = makeRound(store.words, day, { size: cardsADay(), earlier: earlierIn(deck), current: card, asked: asked() }), next = cards[0] ?? null;
+  const cards = cardsLeft(store.deck(), card), next = cards[0] ?? null;
   const stays = next && next.id === card?.id && next.dir === card.dir;
   card = stays ? Object.assign(card, next) : next && { ...next, shown: false, read: {} };
   const missed = cards.filter(c => c.missed).length;
@@ -104,7 +104,19 @@ export function another() {
 // How many cards are left today in a deck, which may be another one.
 export function left(d) {
   const its = d.id === deck ? { card, day } : others.get(d.id);
-  return makeRound(store.cardsIn(d.id), today(), { size: cardsADay(d), asked: asked(d), earlier: earlierIn(d.id), current: its?.day === today() ? its.card : null }).length;
+  return cardsLeft(d, its?.day === today() ? its.card : null).length;
+}
+
+// The cards that are left today in a deck, with the one on its screen first. After every answer, the menu asks this for all decks, right
+// when the card starts to slide away, and the Review screen asks it again for the next card. So it is only worked out when something changed.
+const worked = new Map();  // id of a deck → { words, rest, cards }, and its cards are right for as long as the others are the same
+function cardsLeft(d, current) {
+  const now = today(), words = store.cardsIn(d?.id), size = cardsADay(d), directions = asked(d);
+  const rest = JSON.stringify([now, size, directions, extra, current?.id, current?.dir]), before = worked.get(d?.id);
+  if (before?.words === words && before.rest === rest) return before.cards;
+  const cards = makeRound(words, now, { size, asked: directions, earlier: earlierIn(d?.id), current });
+  worked.set(d?.id, { words, rest, cards });
+  return cards;
 }
 
 // For between rounds: what was done today, what can still be done, and the day of the next card.

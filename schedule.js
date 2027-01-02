@@ -124,13 +124,14 @@ export function available(words, day, asked = DIRECTIONS, current = null) {
   }
   const order = c => shuffleKey(cardKey(c.id, c.dir));
   const state = c => words.get(c.id)[c.dir];
-  const mochi = c => words.get(c.id).from === 'mochi';
   due.sort((a, b) => state(a).d - state(b).d || order(a) - order(b));
   // Your own new words come first, then the Mochi ones, and last the ones with a place in a word list, in that order.
-  const place = c => words.get(c.id).order ?? -Infinity;
-  const inList = (a, b) => place(a) === place(b) ? 0 : place(a) - place(b);
-  fresh.sort((a, b) => inList(a, b) || mochi(a) - mochi(b) || order(a) - order(b));
-  return { due, fresh };
+  // A word list can have thousands of words, so what decides is looked up once for each, and not in every comparison.
+  const inOrder = fresh.map(card => {
+    const { order: place = -Infinity, from } = words.get(card.id);
+    return { card, place, mochi: from === 'mochi' };
+  }).sort((a, b) => (a.place === b.place ? 0 : a.place - b.place) || a.mochi - b.mochi || order(a.card) - order(b.card));
+  return { due, fresh: inOrder.map(({ card }) => card) };
 }
 
 // The cards answered on a day, on any device: [{ id, dir, knew, again, at }].

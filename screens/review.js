@@ -26,7 +26,8 @@ export function draw() {
   if (playing) drawCard(round.card, numbers); else drawBetween(numbers);
 }
 
-const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
+// The waves are a picture of their own, on top of the speaker, so that they can move without the page being drawn again, see the style sheet.
+const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/></svg><svg class="waves" viewBox="0 0 24 24"><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>';
 
 // A side that is read aloud has the speaker button, and the colour and name of the gender if the language has one. The back has the note.
 function side(el, w, face) {
