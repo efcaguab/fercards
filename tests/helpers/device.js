@@ -150,9 +150,11 @@ class Device {
     return [ring, behind];
   })).map(colourName);
 
+  // Whether there is a ring around the card, which says that letting go counts.
+  ringOnCard = () => this.page.locator('#card').evaluate(el => getComputedStyle(el).outlineStyle === 'solid');
   // The stamp on a card that is being swiped: { says, counts }, or null. It is solid when letting go counts.
   async stamp() {
-    const [stamp] = await this.page.locator('.stamp').evaluateAll(all => all.map(el => ({ text: el.innerText, ...(({ opacity, backgroundColor }) => ({ opacity, backgroundColor }))(getComputedStyle(el)) })).filter(el => Number(el.opacity)));
+    const [stamp] = await this.page.locator('.stamp').evaluateAll(all => all.map(el => ({ text: el.innerText, ...(({ opacity, backgroundColor, display }) => ({ opacity, backgroundColor, display }))(getComputedStyle(el)) })).filter(el => Number(el.opacity) && el.display !== 'none'));
     return stamp ? { says: stamp.text, counts: colourName(stamp.backgroundColor) === 'black' } : null;
   }
   // How far the card is from its place, in pixels.

@@ -68,6 +68,11 @@ const TIPS = 'fercards-tips';
 const tipsLeft = () => Number(localStorage.getItem(TIPS) ?? 5);
 const setTips = n => { try { localStorage.setItem(TIPS, n); } catch {} };  // on a full device, the answer still counts
 
+// The stamps say what a swipe does, until you have swiped this often on this device. After that, only a ring around the card says when letting go counts.
+const SWIPES = 'fercards-swipes', LEARNED = 20;
+const swipes = () => Number(localStorage.getItem(SWIPES) ?? 0);
+const countSwipe = () => { if (swipes() < LEARNED) try { localStorage.setItem(SWIPES, swipes() + 1); } catch {} };
+
 function drawCard(card, { known, missed, left, canUndo }) {
   const w = store.get(card.id), [question, reply] = card.dir === 'f' ? ['front', 'back'] : ['back', 'front'], total = known + missed + left;
   // First every card once, then the missed ones until each is recalled.
@@ -75,6 +80,7 @@ function drawCard(card, { known, missed, left, canUndo }) {
   $('progress').max = total;
   $('progress').value = known;
   $('progress').style.setProperty('--answered', `${100 * (known + missed) / total}%`);  // the missed part is red
+  $('round').classList.toggle('can-swipe', swipes() >= LEARNED);
   $('direction').textContent = setting('name');
   $('last').textContent = lastText(w[card.dir]);
   card.byEar = card.byEar !== false && canHide(card, w, question);  // a word that has shown is not hidden again
@@ -208,7 +214,7 @@ click('undo-last', undo);
 click('next-round', another);
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => { comeBack(); draw(); });  // a card that came up behind it is read now
 // A finger can swipe the card, also before the answer shows, for a word you are sure about.
-swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); answer(knew); });
+swipeable($('card'), () => moving ? null : round.card, knew => { setTips(0); countSwipe(); answer(knew); });
 
 // These buttons can come up right under a finger: “Forgot” and “Knew it” where “Show answer” was, and all of them behind a window that
 // closes. The second half of a double tap would press them unseen. So they ignore a tap that comes right after one on another button and
